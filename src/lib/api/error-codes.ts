@@ -190,6 +190,8 @@ export const ERROR_MESSAGES = {
   STATS_LOCATION_DENIED: "Bạn chỉ xem được báo cáo của địa điểm mình",
   STOCK_MOVEMENT_ADJUST_HAS_DESTINATION: "Phiếu kiểm kê không có địa điểm nhận",
   STOCK_MOVEMENT_ADJUST_NEGATIVE: "Điều chỉnh làm tồn kho xuống dưới 0",
+  STOCK_MOVEMENT_ADJUST_STALE: "Tồn kho đã thay đổi kể từ lúc lập phiếu. Hãy sửa phiếu để cập nhật số hệ thống rồi đếm lại.",
+  STOCK_MOVEMENT_ADJUST_LOCKED: "Không giảm được: một phần hàng đã đóng gói cho đơn nên không còn trên kệ. Hãy giảm ít hơn hoặc huỷ đơn đã đóng gói.",
   STOCK_MOVEMENT_CANCEL_DENIED: "Bạn không có quyền hủy phiếu này",
   STOCK_MOVEMENT_CANCEL_STATUS_INVALID: "Không thể hủy phiếu ở trạng thái hiện tại",
   STOCK_MOVEMENT_COUNTED_QTY_REQUIRED: "Thiếu số lượng thực đếm cho một hoặc nhiều mặt hàng",

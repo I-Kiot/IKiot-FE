@@ -16,7 +16,7 @@ interface ImportsContextType {
     details: { productItemId: string; quantity: number; importPrice?: number; note?: string }[],
   ) => Promise<void>
   handleShip: (id: string) => Promise<void>
-  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number }[]) => Promise<void>
+  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number }[], note?: string) => Promise<void>
   handleCancel: (id: string) => Promise<void>
 }
 

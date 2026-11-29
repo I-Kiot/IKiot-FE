@@ -58,6 +58,7 @@ export type MovementImportActions = {
   handleReceive: (
     id: string,
     payload: { productItemId: string; receivedQuantity: number }[],
+    note?: string,
   ) => Promise<void>;
   handleCancel: (id: string) => Promise<void>;
 };
@@ -88,6 +89,7 @@ export type MovementTransferActions = {
   handleReceive: (
     id: string,
     payload: { productItemId: string; receivedQuantity: number }[],
+    note?: string,
   ) => Promise<void>;
   handleCancel: (id: string) => Promise<void>;
   /** Tạo phiếu trả ngược từ phiếu hiện tại và xuất đi (chờ nơi gửi gốc nhận). */
@@ -155,6 +157,7 @@ export function MovementExpandedPanel({
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [returnConfirmOpen, setReturnConfirmOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
+  const [receiveNote, setReceiveNote] = useState("");
   const locationKey = useAuthStore((s) => s.locationKey);
   const effectiveScope = useMemo(
     () => getEffectiveLocationScope(locationKey),
@@ -357,6 +360,13 @@ export function MovementExpandedPanel({
     void withRefresh(() => transferActions.handleShip(detail.id));
   };
 
+  // Tổng số nhận thiếu so với số gửi, theo ô đang nhập.
+  const receiveShortfall = detail.details.reduce(
+    (sum, d) =>
+      sum + Math.max(0, d.quantity - (receivedQtys[d.productItemId] ?? d.quantity)),
+    0,
+  );
+
   const onReceive = async (e: React.MouseEvent) => {
     e.stopPropagation();
     const handleReceive =
@@ -371,10 +381,21 @@ export function MovementExpandedPanel({
       toast.error(err);
       return;
     }
+    // Chuyển kho nhận thiếu: bắt buộc ghi lý do để sổ kho có chứng từ cho phần thất lạc.
+    const note = receiveNote.trim();
+    if (mode === "transfer" && receiveShortfall > 0 && !note) {
+      toast.error("Vui lòng nhập lý do nhận thiếu");
+      return;
+    }
     await withRefresh(async () => {
-      await handleReceive(detail.id, payload);
+      await handleReceive(
+        detail.id,
+        payload,
+        mode === "transfer" && receiveShortfall > 0 ? note : undefined,
+      );
       setShowReceiveForm(false);
       setReceivedQtys({});
+      setReceiveNote("");
     });
   };
 
@@ -659,6 +680,9 @@ export function MovementExpandedPanel({
         lockedActions={lockedActions}
         showReceiveForm={showReceiveForm}
         setShowReceiveForm={setShowReceiveForm}
+        receiveShortfall={receiveShortfall}
+        receiveNote={receiveNote}
+        setReceiveNote={setReceiveNote}
         isActionLoading={isActionLoading}
         isSender={isSender}
         receiveTitle={labels?.receiveTitle}

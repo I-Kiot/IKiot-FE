@@ -112,6 +112,8 @@ export interface ReceiveRequestPayload {
     productItemId: string;
     receivedQuantity: number;
   }[];
+  /** Lý do nhận thiếu (phiếu chuyển kho), lưu vào sổ kho cùng số thiếu. */
+  note?: string;
 }
 
 export interface UpdateDetailsPayload {
