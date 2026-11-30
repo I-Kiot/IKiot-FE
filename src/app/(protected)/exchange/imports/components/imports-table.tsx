@@ -47,6 +47,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { MovementExpandedPanel } from "@/app/(protected)/exchange/shared/movement-expanded-panel";
 import { useImports } from "./imports-provider";
 import { importsColumns as columns } from "./imports-columns";
+import { useFocusMovementRow } from "@/app/(protected)/exchange/shared/use-focus-movement-row";
 
 const COLUMN_LABELS: Record<string, string> = {
   id: "Mã đơn",
@@ -141,6 +142,8 @@ export function ImportsTable() {
   const table = useReactTable({
     data: filteredImports,
     columns,
+    // Khoá dòng theo id để giữ trạng thái mở rộng.
+    getRowId: (row) => row.id,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
@@ -177,6 +180,8 @@ export function ImportsTable() {
       expanded,
     },
   });
+
+  useFocusMovementRow(table, setExpanded, imports, isLoading);
 
   const columnCount = table.getVisibleLeafColumns().length;
 
@@ -298,6 +303,7 @@ export function ImportsTable() {
                 return (
                   <Fragment key={row.id}>
                     <TableRow
+                      data-row-id={row.id}
                       data-state={row.getIsSelected() ? "selected" : undefined}
                       onClick={() => row.toggleExpanded()}
                       className={cn(

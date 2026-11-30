@@ -47,6 +47,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { MovementExpandedPanel } from "@/app/(protected)/exchange/shared/movement-expanded-panel";
 import { useTransfers } from "./transfers-provider";
 import { createTransfersColumns } from "./transfers-columns";
+import { useFocusMovementRow } from "@/app/(protected)/exchange/shared/use-focus-movement-row";
 
 export function TransfersTable() {
   const {
@@ -185,6 +186,8 @@ export function TransfersTable() {
     },
   });
 
+  useFocusMovementRow(table, setExpanded, transfers, isLoading);
+
   const columnCount = table.getVisibleLeafColumns().length;
 
   return (
@@ -303,6 +306,7 @@ export function TransfersTable() {
                 return (
                   <Fragment key={row.id}>
                     <TableRow
+                      data-row-id={row.id}
                       data-state={row.getIsSelected() ? "selected" : undefined}
                       onClick={() => row.toggleExpanded()}
                       className={cn(
