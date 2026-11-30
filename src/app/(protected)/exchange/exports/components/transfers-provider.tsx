@@ -39,7 +39,7 @@ interface TransfersContextType {
   ) => Promise<void>
   handleClose: (id: string) => Promise<void>
   handleShip: (id: string) => Promise<void>
-  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number }[]) => Promise<void>
+  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number }[], note?: string) => Promise<void>
   handleCancel: (id: string) => Promise<void>
   handleReturnGoods: (source: StockMovement, reason?: string) => Promise<void>
   labels: ReturnType<typeof getTransferUiLabels>
@@ -175,9 +175,10 @@ export function TransfersProvider({ children }: { children: React.ReactNode }) {
   const handleReceive = async (
     id: string,
     receivedDetails: { productItemId: string; receivedQuantity: number }[],
+    note?: string,
   ) => {
     try {
-      await stockMovementApi.receive(id, { details: receivedDetails })
+      await stockMovementApi.receive(id, { details: receivedDetails, note })
       toast.success(labels.receiveSuccess)
       await fetchTransfers()
     } catch (error) {
