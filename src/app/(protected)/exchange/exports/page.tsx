@@ -1,5 +1,6 @@
 'use client'
 
+import { Suspense } from 'react'
 import { TransfersProvider } from './components/transfers-provider'
 import { TransfersButtonGroup } from './components/transfers-button-group'
 import { TransfersTable } from './components/transfers-table'
@@ -32,8 +33,11 @@ function ExportsPageContent() {
 
 export default function ExportsPage() {
   return (
-    <TransfersProvider>
-      <ExportsPageContent />
-    </TransfersProvider>
+    // Suspense cho `useSearchParams` (mở phiếu theo `?movementId=`).
+    <Suspense fallback={null}>
+      <TransfersProvider>
+        <ExportsPageContent />
+      </TransfersProvider>
+    </Suspense>
   )
 }

@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { AdjustmentsProvider } from "./components/adjustments-provider";
 import { AdjustmentsTable } from "./components/adjustments-table";
 import { AdjustmentsButtonGroup } from "./components/adjustments-button-group";
@@ -7,6 +8,8 @@ import { PageHeader } from "@/components/page-header";
 
 export default function AdjustmentsPage() {
   return (
+    // Suspense cho `useSearchParams` (mở phiếu theo `?movementId=`).
+    <Suspense fallback={null}>
     <AdjustmentsProvider>
       <div className="flex flex-col gap-6 px-4 lg:px-6">
         <PageHeader
@@ -22,5 +25,6 @@ export default function AdjustmentsPage() {
       </div>
       <AdjustmentsDialogs />
     </AdjustmentsProvider>
+    </Suspense>
   );
 }
