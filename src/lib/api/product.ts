@@ -136,7 +136,14 @@ export const productApi = {
   /** Lịch sử đổi giá bán / giá vốn của một phiên bản, mới nhất trước (products:read). */
   getPriceHistory: async (
     itemId: string,
-    params?: { field?: PriceHistoryField; page?: number; limit?: number },
+    params?: {
+      field?: PriceHistoryField;
+      page?: number;
+      limit?: number;
+      /** `YYYY-MM-DD`, cả ngày theo giờ Việt Nam. */
+      fromDate?: string;
+      toDate?: string;
+    },
   ): Promise<ProductPriceHistoryResponse> => {
     const res = await client.get<ProductPriceHistoryResponse>(`/products/items/${itemId}/price-history`, { params });
     const body = res.data;
@@ -157,6 +164,13 @@ export const productApi = {
   ): Promise<ProductAttribute> => {
     const res = await client.post<{ data: ProductAttribute }>(`/products/${productId}/attributes`, payload);
     return res.data.data;
+  },
+
+  /** Xoá thuộc tính của sản phẩm; `itemId` = phiên bản đang xem, giá trị trên nó bị xoá theo. Phiên bản khác còn dùng thì 409. */
+  removeAttribute: async (productId: string, attributeId: string, itemId?: string): Promise<void> => {
+    await client.delete(`/products/${productId}/attributes/${attributeId}`, {
+      params: itemId ? { itemId } : undefined,
+    });
   },
 
   create: async (payload: ProductCreatePayload): Promise<Product> => {
