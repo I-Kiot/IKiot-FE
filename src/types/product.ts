@@ -241,6 +241,8 @@ export interface ProductItemCreatePayload {
 }
 
 export interface ProductItemUpdatePayload {
+  /** `updatedAt` của phiên bản lúc mở form: người khác đã lưu sau đó thì BE trả 409 `PRODUCT_EDIT_STALE`. */
+  expectedUpdatedAt?: string;
   productName?: string;
   productCode?: string;
   sku?: string;
@@ -270,6 +272,8 @@ export interface ProductCreatePayload {
 }
 
 export interface ProductUpdatePayload {
+  /** `updatedAt` của sản phẩm lúc mở form: người khác đã lưu sau đó thì BE trả 409 `PRODUCT_EDIT_STALE`. */
+  expectedUpdatedAt?: string;
   name?: string;
   brandId?: string | null;
   categoryId?: string | null;
