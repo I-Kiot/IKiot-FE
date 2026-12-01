@@ -122,8 +122,17 @@ export const productApi = {
     };
   },
 
-  getById: async (id: string): Promise<ProductDetailResponse> => {
-    const parsed = parseLocationKey(useAuthStore.getState().locationKey);
+  /**
+   * `allLocations: true` bỏ nơi đang xem: `stockDetails` của mỗi phiên bản là MỌI chi nhánh / kho
+   * có dòng tồn (BE chỉ trả nơi đang xem khi có gửi nơi).
+   */
+  getById: async (
+    id: string,
+    options?: { allLocations?: boolean },
+  ): Promise<ProductDetailResponse> => {
+    const parsed = options?.allLocations
+      ? null
+      : parseLocationKey(useAuthStore.getState().locationKey);
     const params = parsed
       ? { locationId: parsed.locationId, locationType: parsed.locationType }
       : {};
