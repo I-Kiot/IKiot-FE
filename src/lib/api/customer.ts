@@ -19,7 +19,12 @@ function mapCustomer(cust: any): Customer {
     address: cust.address || '',
     dob: cust.dob || '',
     createdAt: cust.createdAt || '',
-    orders: cust.orders || [],
+    // BE trả chi nhánh dạng `branch: { id, name }`; bảng lịch sử đọc `branchName`.
+    orders: (cust.orders || []).map((order: any) => ({
+      ...order,
+      code: order.code ?? '',
+      branchName: order.branchName ?? order.branch?.name ?? '',
+    })),
   };
 }
 

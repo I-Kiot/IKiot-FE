@@ -1,5 +1,6 @@
 /** Menu HR hiện theo quyền. */
 import { allows } from "@/components/sidebar/constants/role-permissions";
+import { canViewSchedule } from "./schedule-permissions";
 
 const HR_NAV_PERMISSION = {
   staffList: ["users", "read"],
@@ -14,6 +15,8 @@ export function canAccessHrNavItem(
   userRole?: string | null,
 ): boolean {
   if (!userRole) return false;
+  // Lịch làm: ai cũng có lịch của mình (`read_own` mặc định), cùng quy tắc với màn lịch.
+  if (item === "schedule") return canViewSchedule(userRole);
   const pair = HR_NAV_PERMISSION[item];
   if (!pair) return true;
   return allows(userRole, pair[0], pair[1]);
