@@ -102,7 +102,7 @@ export function RolesMutateDialog({
           <DialogTitle>{isEdit ? "Sửa vai trò" : "Thêm vai trò"}</DialogTitle>
           <DialogDescription>
             {isEdit
-              ? "Thay đổi quyền sẽ áp dụng ngay ở request tiếp theo của những người đang giữ vai trò này - không cần họ đăng nhập lại."
+              ? "Thay đổi quyền sẽ áp dụng ngay."
               : "Đặt tên vai trò và chọn những gì người giữ nó được làm. Sau đó gán vai trò cho nhân viên ở màn hình danh sách nhân viên."}
           </DialogDescription>
         </DialogHeader>
@@ -153,12 +153,6 @@ export function RolesMutateDialog({
               name="permissionKeys"
               render={({ field }) => (
                 <FormItem className="flex flex-col md:min-h-0 md:flex-1">
-                  <FormLabel>
-                    Quyền <span className="text-destructive">*</span>
-                    <span className="text-muted-foreground hidden font-normal md:inline">
-                      - chọn nhóm bên trái, tick những việc vai trò này được làm. Mọi nhân viên luôn xem được sản phẩm, lịch và ca của mình; người phụ trách đơn làm được các bước của đơn mình, trừ &quot;Bắt đầu vận chuyển&quot;.
-                    </span>
-                  </FormLabel>
                   <FormControl>
                     <div className="md:min-h-0 md:flex-1">
                       <PermissionPicker

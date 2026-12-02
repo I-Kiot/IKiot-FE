@@ -1,6 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { Pencil, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -200,7 +201,16 @@ export function CustomersExpandedPanel({
                   <TableBody>
                     {customer.orders.map((order) => (
                       <TableRow key={order.id} className="text-sm">
-                        <TableCell className="font-mono text-xs">{order.id}</TableCell>
+                        <TableCell>
+                          {/* Như cột "Mã đơn" ở màn Đơn hàng: mở chi tiết đơn. */}
+                          <Link
+                            href={`/sales/orders/${order.id}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="font-mono text-sm font-medium text-primary underline-offset-2 hover:underline"
+                          >
+                            {order.code || order.id}
+                          </Link>
+                        </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {order.createdAt}
                         </TableCell>
