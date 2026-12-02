@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Eye, Pencil, Plus, Trash2 } from "lucide-react";
+import Link from "next/link";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -26,8 +27,10 @@ import Image from "next/image";
 import { ProductsEmpty } from "../products-empty";
 import { ComboStockList } from "../combo-stock-list";
 import { ProductsItemMutateDialog } from "../dialogs/products-item-mutate-dialog";
-import { ProductsItemDetailSheet } from "../dialogs/products-item-detail-sheet";
 import { ImageGalleryDialog } from "../image-gallery-dialog";
+import { ProductsItemDetailSheet } from "../dialogs/products-item-detail-sheet";
+import { CopyableText } from "../copyable-text";
+import { StockLocationsPopover } from "./stock-locations-popover";
 import { getCachedUser } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
 import {
@@ -58,11 +61,12 @@ export function ProductsExpandedPanel({
   const canAdd = canCreateProduct(role);
   const [loading, setLoading] = useState(false);
   const [detail, setDetail] = useState<ProductDetailResponse | null>(null);
-  const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
-  const [editOpen, setEditOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  // Nút mắt: xem nhanh trong khung trượt (sửa / xoá / hàng hỏng ngay tại đó). Nút "Chi tiết" mở trang riêng.
   const [viewingItem, setViewingItem] = useState<ProductItem | null>(null);
   const [viewOpen, setViewOpen] = useState(false);
+  const [editingItem, setEditingItem] = useState<ProductItem | null>(null);
+  const [editOpen, setEditOpen] = useState(false);
   // Phiên bản đang xem ảnh trong lightbox; null = đóng.
   const [galleryItem, setGalleryItem] = useState<ProductItem | null>(null);
   // Lần nạp chi tiết gần nhất.
@@ -76,17 +80,25 @@ export function ProductsExpandedPanel({
     if (!isExpanded) return;
 
     const previous = fetchedRef.current;
-    const isSameProduct = previous !== null && previous.productId === product.id;
-    const isSameLocation = isSameProduct && previous.locationKey === locationKey;
+    const isSameProduct =
+      previous !== null && previous.productId === product.id;
+    const isSameLocation =
+      isSameProduct && previous.locationKey === locationKey;
     if (isSameLocation && previous.version === detailVersion) return;
 
-    const isLocationChange = previous !== null && previous.locationKey !== locationKey;
+    const isLocationChange =
+      previous !== null && previous.locationKey !== locationKey;
     // Nạp lại ngầm khi chỉ đổi phiên bản.
     const isRefreshOnly = isSameLocation;
-    fetchedRef.current = { productId: product.id, locationKey, version: detailVersion };
+    fetchedRef.current = {
+      productId: product.id,
+      locationKey,
+      version: detailVersion,
+    };
 
     let cancelled = false;
     const fetchDetail = async () => {
+      // Đổi nơi xem: số tồn trong khung trượt không còn đúng, đóng lại.
       if (isLocationChange) {
         setViewOpen(false);
         setViewingItem(null);
@@ -110,6 +122,9 @@ export function ProductsExpandedPanel({
     };
   }, [isExpanded, product.id, locationKey, detailVersion]);
 
+  const detailHref = (item: ProductItem) =>
+    `${screen.path}/${product.id}/items/${item.id}`;
+
   function handleItemAdded(newItem: ProductItem) {
     setDetail((prev) => {
       if (!prev) return prev;
@@ -122,9 +137,17 @@ export function ProductsExpandedPanel({
       if (!prev) return prev;
       return {
         ...prev,
-        // Giữ danh sách NCC đã có.
+        // Giữ NCC và tồn đang hiện: kết quả PATCH tính tồn cho toàn chuỗi, không theo nơi đang xem.
         items: prev.items.map((i) =>
-          i.id === updated.id ? { ...updated, suppliers: i.suppliers } : i,
+          i.id === updated.id
+            ? {
+                ...updated,
+                suppliers: i.suppliers,
+                stock: i.stock,
+                stockAllLocations: i.stockAllLocations,
+                stockDetails: i.stockDetails,
+              }
+            : i,
         ),
       };
     });
@@ -162,8 +185,8 @@ export function ProductsExpandedPanel({
       toast.success("Đã gỡ vị trí khỏi phiên bản");
     } catch (err) {
       const message =
-        (err as { response?: { data?: { message?: string } } })?.response
-          ?.data?.message || "Gỡ vị trí thất bại";
+        (err as { response?: { data?: { message?: string } } })?.response?.data
+          ?.message || "Gỡ vị trí thất bại";
       toast.error(message);
     }
   }
@@ -185,7 +208,12 @@ export function ProductsExpandedPanel({
 
   if (loading || (isExpanded && !detail)) {
     return (
-      <div className={cn("bg-background px-6 py-4 space-y-4", !isLastRow && "border-b")}>
+      <div
+        className={cn(
+          "bg-background px-6 py-4 space-y-4",
+          !isLastRow && "border-b",
+        )}
+      >
         <div className="flex gap-6">
           <Skeleton className="size-20 rounded-lg shrink-0" />
           <div className="flex-1 grid grid-cols-2 md:grid-cols-4 gap-x-6 gap-y-3">
@@ -208,12 +236,12 @@ export function ProductsExpandedPanel({
 
   return (
     <>
-    <div
-      className={cn(
-        "bg-background px-6 py-4 animate-in fade-in-0 duration-200",
-        !isLastRow && "border-b",
-      )}
-    >
+      <div
+        className={cn(
+          "bg-background px-6 py-4 animate-in fade-in-0 duration-200",
+          !isLastRow && "border-b",
+        )}
+      >
         {detail?.items?.length ? (
           <div className="space-y-3">
             {detail.items.map((item) => (
@@ -222,15 +250,30 @@ export function ProductsExpandedPanel({
                   <div className="absolute top-2 right-2 flex gap-1">
                     <Button
                       size="icon"
-                      variant="ghost"
+                      variant="outline"
                       className="size-7 cursor-pointer"
+                      aria-label="Xem nhanh"
+                      title="Xem nhanh"
                       onClick={(e) => {
                         e.stopPropagation();
                         setViewingItem(item);
                         setViewOpen(true);
                       }}
                     >
-                      <Eye className="size-5" />
+                      <Eye className="size-4" />
+                    </Button>
+                    <Button
+                      asChild
+                      size="sm"
+                      variant="outline"
+                      className="h-7 cursor-pointer"
+                    >
+                      <Link
+                        href={detailHref(item)}
+                        onClick={(e) => e.stopPropagation()}
+                      >
+                        Chi tiết
+                      </Link>
                     </Button>
                   </div>
 
@@ -245,19 +288,30 @@ export function ProductsExpandedPanel({
                       <span className="text-xs text-muted-foreground">
                         Mã hàng
                       </span>
-                      <span className="font-mono font-medium">
-                        {item.productCode}
-                      </span>
+                      <CopyableText
+                        value={item.productCode}
+                        href={detailHref(item)}
+                        label="mã hàng"
+                        className="font-mono font-medium"
+                      />
                     </div>
                     <div className="flex flex-col gap-0.5">
                       <span className="text-xs text-muted-foreground">SKU</span>
-                      <span className="font-mono">{item.sku}</span>
+                      <CopyableText
+                        value={item.sku}
+                        label="SKU"
+                        className="font-mono"
+                      />
                     </div>
                     <div className="flex flex-col gap-0.5">
                       <span className="text-xs text-muted-foreground">
                         Mã vạch
                       </span>
-                      <span className="font-mono">{item.barcode || "-"}</span>
+                      <CopyableText
+                        value={item.barcode}
+                        label="mã vạch"
+                        className="font-mono"
+                      />
                     </div>
 
                     <div className="flex flex-col gap-0.5">
@@ -273,7 +327,11 @@ export function ProductsExpandedPanel({
                         Tên phiên bản
                       </span>
                       <span className="flex min-w-0 items-center gap-2 font-medium">
-                        <span className="truncate">{item.productName}</span>
+                        <CopyableText
+                          value={item.productName}
+                          href={detailHref(item)}
+                          label="tên phiên bản"
+                        />
                         {item.itemType === "COMBO" && (
                           <Badge variant="secondary">Combo</Badge>
                         )}
@@ -292,19 +350,29 @@ export function ProductsExpandedPanel({
                     )}
                     <div className="flex flex-col gap-0.5">
                       <span className="text-xs text-muted-foreground">
-                        {item.itemType === "COMBO" ? "Tồn kho (số bộ)" : "Tồn kho"}
+                        {item.itemType === "COMBO"
+                          ? "Tồn kho (số bộ)"
+                          : "Tồn kho"}
                       </span>
-                      <span
-                        className={cn(
-                          "font-semibold",
-                          (item.stock ?? 0) === 0
-                            ? "text-destructive"
-                            : (item.stock ?? 0) < 10
-                              ? "text-orange-500 dark:text-orange-400"
-                              : "text-emerald-600 dark:text-emerald-400",
+                      <span className="flex items-center gap-0.5">
+                        <span
+                          className={cn(
+                            "font-semibold",
+                            (item.stock ?? 0) === 0
+                              ? "text-destructive"
+                              : (item.stock ?? 0) < 10
+                                ? "text-orange-500 dark:text-orange-400"
+                                : "text-emerald-600 dark:text-emerald-400",
+                          )}
+                        >
+                          {item.stock ?? 0}
+                        </span>
+                        {item.itemType !== "COMBO" && (
+                          <StockLocationsPopover
+                            productId={product.id}
+                            itemId={item.id}
+                          />
                         )}
-                      >
-                        {item.stock ?? 0}
                       </span>
                     </div>
                     {item.warrantyPeriod && (
@@ -325,16 +393,20 @@ export function ProductsExpandedPanel({
                             <Badge
                               key={idx}
                               variant="outline"
-                              className="max-w-[150px] truncate text-xs font-normal"
+                              className="max-w-[200px] justify-start text-xs font-normal"
                               title={`${d.name}: ${d.value}`}
                             >
-                              {d.name}: {d.value}
+                              {/* Badge căn giữa: chữ dài bị cắt cả hai đầu. Cắt trong span con để chỉ ra "…" ở cuối. */}
+                              <span className="truncate">
+                                {d.name}: {d.value}
+                              </span>
                             </Badge>
                           ))}
                         </div>
                       </div>
                     )}
-                    {item.itemType === "COMBO" && item.comboComponents?.length ? (
+                    {item.itemType === "COMBO" &&
+                    item.comboComponents?.length ? (
                       <div className="col-span-full flex flex-col gap-1.5">
                         <span className="text-xs text-muted-foreground">
                           Tồn kho thành phần
@@ -377,33 +449,33 @@ export function ProductsExpandedPanel({
 
           <div className="flex items-center gap-2">
             <PermissionButton
-                allowed={canAdd}
-                permission="products:create"
-                size="sm"
-                variant="outline"
-                className="cursor-pointer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setAddOpen(true);
-                }}
-              >
-                <Plus className="mr-2 size-4" />
-                Thêm phiên bản
-              </PermissionButton>
-              <PermissionButton
-                allowed={canEdit}
-                permission="products:update"
-                size="sm"
-                className="cursor-pointer"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setCurrentRow(product);
-                  setOpen("edit");
-                }}
-              >
-                <Pencil className="mr-2 size-4" />
-                Chỉnh sửa
-              </PermissionButton>
+              allowed={canAdd}
+              permission="products:create"
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                setAddOpen(true);
+              }}
+            >
+              <Plus className="mr-2 size-4" />
+              Thêm phiên bản
+            </PermissionButton>
+            <PermissionButton
+              allowed={canEdit}
+              permission="products:update"
+              size="sm"
+              className="cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation();
+                setCurrentRow(product);
+                setOpen("edit");
+              }}
+            >
+              <Pencil className="mr-2 size-4" />
+              Chỉnh sửa
+            </PermissionButton>
           </div>
         </div>
       </div>
@@ -435,16 +507,6 @@ export function ProductsExpandedPanel({
         onDamagedChanged={handleDamagedChanged}
       />
 
-      <ProductsItemMutateDialog
-        mode="create"
-        productId={product.id}
-        productName={product.name}
-        productType={product.productType ?? 'PRODUCT'}
-        open={addOpen}
-        onOpenChange={setAddOpen}
-        onSuccess={handleItemAdded}
-      />
-
       {editingItem && (
         <ProductsItemMutateDialog
           mode="edit"
@@ -463,6 +525,16 @@ export function ProductsExpandedPanel({
           }}
         />
       )}
+
+      <ProductsItemMutateDialog
+        mode="create"
+        productId={product.id}
+        productName={product.name}
+        productType={product.productType ?? "PRODUCT"}
+        open={addOpen}
+        onOpenChange={setAddOpen}
+        onSuccess={handleItemAdded}
+      />
 
       {galleryItem && (
         <ImageGalleryDialog

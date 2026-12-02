@@ -497,6 +497,8 @@ export interface OrderJourneyQuery extends PageQuery {
   status?: OrderStatus;
   channel?: OrderChannel;
   assigneeId?: string;
+  /** Đơn có dòng là phiên bản này (kể cả món trong combo). */
+  productItemId?: string;
   branchId?: string;
   priority?: OrderPriority;
   /** Lọc theo hình thức giao, vd `STORE_PICKUP` cho đơn chờ khách lấy. */

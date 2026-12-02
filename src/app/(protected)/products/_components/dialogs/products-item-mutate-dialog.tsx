@@ -171,6 +171,8 @@ export function ProductsItemMutateDialog(props: Props) {
         result = await productApi.updateItem(props.item.id, {
           ...payload,
           productName: itemProductName!.trim(),
+          // Người khác đã lưu phiên bản này sau lúc mở form thì BE từ chối (PRODUCT_EDIT_STALE), không đè.
+          expectedUpdatedAt: props.item.updatedAt,
         })
         toast.success('Cập nhật phiên bản thành công')
       } else {
