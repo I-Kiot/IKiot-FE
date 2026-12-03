@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
+import { useLocationLabel } from "@/hooks/use-location-label";
 import { PermissionButton } from "@/components/permission-button";
 import { CountBadge } from "@/components/count-badge";
 import { Button } from "@/components/ui/button";
@@ -38,6 +39,7 @@ const PAGE_DESCRIPTION: Record<InboundSource, string> = {
 
 /** Màn Nhập hàng: hai nguồn NCC và Xưởng, nguồn đọc từ `?source=`. */
 export function ImportsWorkspace() {
+  const locationLabel = useLocationLabel();
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -113,7 +115,7 @@ export function ImportsWorkspace() {
           { label: "Giao dịch" },
           { label: "Nhập hàng" },
         ]}
-        title="Nhập hàng"
+        title={`Nhập hàng - ${locationLabel}`}
         description={PAGE_DESCRIPTION[source]}
         actions={
           <div className="flex flex-wrap items-center gap-2">

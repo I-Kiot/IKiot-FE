@@ -1,13 +1,12 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { Search, Sparkles, AlertCircle, ShoppingBag } from "lucide-react";
+import { Search, AlertCircle, ShoppingBag } from "lucide-react";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 import { useCheckoutProducts, type CheckoutLocation } from "../_hooks/use-checkout-products";
-import { productApi } from "@/lib/api/product";
-import type { MadeToOrderComponent, ProductSearchParams } from "@/types/product";
+import type { MadeToOrderComponent } from "@/types/product";
 import { useAuthStore } from "@/store/auth-store";
 import { getCachedUser } from "@/lib/auth";
 
@@ -42,8 +41,6 @@ interface ProductSearchProps {
   location?: CheckoutLocation | null;
   /** Đơn tay vẫn nhận hàng dù không có trên kệ. */
   allowOutOfStock?: boolean;
-  /** Ẩn các chip "Mua nhanh". */
-  hideQuickItems?: boolean;
 }
 
 const formatVND = (value: number) =>
@@ -89,14 +86,12 @@ export function ProductSearch({
   onProductSelect,
   location,
   allowOutOfStock = false,
-  hideQuickItems = false,
 }: ProductSearchProps) {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
-  const [quickItems, setQuickItems] = useState<Product[]>([]);
 
   const { products, loading } = useCheckoutProducts(query, location);
   const locationKey = useAuthStore((state) => state.locationKey);
@@ -107,56 +102,6 @@ export function ProductSearch({
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [locationKey, location?.id],
   );
-
-  useEffect(() => {
-    if (hideQuickItems) return;
-    const branchId = resolveBranchId();
-    const params: ProductSearchParams = { limit: 10, status: "ACTIVE" };
-    if (location !== undefined) {
-      if (location) {
-        params.locationId = location.id;
-        params.locationType = location.type;
-      }
-    } else if (branchId) {
-      params.locationId = branchId;
-      params.locationType = "BRANCH";
-    }
-
-    productApi
-      .search(params)
-      .then((res) => {
-        const flattened = res.data.flatMap((product) =>
-          (product.items || []).map((item) => ({
-            id: item.id,
-            productCode: item.productCode,
-            sku: item.sku,
-            barcode: item.barcode || "",
-            name: `${product.name} (${item.sku})`,
-            categoryName: product.categoryName || "",
-            brandName: "",
-            retailPrice: item.retailPrice,
-            costPrice: item.costPrice,
-            vat: item.vat || 0,
-            stock: item.stock || 0,
-            stockAllLocations: item.stockAllLocations ?? item.stock ?? 0,
-            availableStock: item.availableStock ?? item.stock ?? 0,
-            status: product.status,
-            isManufacturable: product.isManufacturable ?? false,
-            madeToOrderComponents: item.madeToOrderComponents,
-            imageUrl: (
-              item.images?.find((img) => img.isThumbnail) ||
-              item.images?.[0] ||
-              product.images?.find((img) => img.isThumbnail) ||
-              product.images?.[0]
-            )?.url,
-          })),
-        );
-        setQuickItems(flattened.slice(0, 5));
-      })
-      .catch((err) => {
-        console.error("Failed to load quick items:", err);
-      });
-  }, [locationKey, location?.id, location?.type, hideQuickItems]);
 
   const results = useMemo(() => {
     const flattened = products.flatMap((product) =>
@@ -392,24 +337,6 @@ export function ProductSearch({
           </div>
         )}
       </div>
-
-      {!hideQuickItems && quickItems.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-bold text-muted-foreground flex items-center gap-1">
-            <Sparkles className="size-3 text-primary" /> Mua nhanh:
-          </span>
-          {quickItems.map((product) => (
-            <button
-              key={product.id}
-              type="button"
-              onClick={() => handleSelect(product)}
-              className="text-sm font-semibold px-2.5 py-1 border rounded-full bg-background hover:bg-primary/5 hover:border-primary/40 text-foreground transition-all cursor-pointer shadow-xs max-w-[150px] truncate"
-            >
-              {product.name}
-            </button>
-          ))}
-        </div>
-      )}
     </div>
   );
 }

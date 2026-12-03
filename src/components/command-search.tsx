@@ -3,27 +3,15 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Command as CommandPrimitive } from "cmdk";
-import {
-  Search,
-  LayoutPanelLeft,
-  LayoutDashboard,
-  Mail,
-  CheckSquare,
-  Calendar,
-  Shield,
-  AlertTriangle,
-  Settings,
-  HelpCircle,
-  CreditCard,
-  User,
-  Bell,
-  Link2,
-  Palette,
-  type LucideIcon,
-} from "lucide-react";
+import { Search } from "lucide-react";
 
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
+import { useAuthStore } from "@/store/auth-store";
+import {
+  getSearchableScreens,
+  type SearchableScreen,
+} from "@/components/sidebar/utils/get-sidebar";
 
 const Command = React.forwardRef<
   React.ElementRef<typeof CommandPrimitive>,
@@ -112,11 +100,21 @@ const CommandItem = React.forwardRef<
 ));
 CommandItem.displayName = CommandPrimitive.Item.displayName;
 
-interface SearchItem {
-  title: string;
-  url: string;
-  group: string;
-  icon?: LucideIcon;
+/** Bỏ dấu và viết thường, để gõ "don hang" vẫn ra "Đơn hàng". */
+function foldText(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase();
+}
+
+/** Khớp khi mọi từ gõ vào đều có trong tên màn (hoặc đường dẫn), không phân biệt dấu. */
+function filterScreens(value: string, search: string): number {
+  const haystack = foldText(value);
+  const words = foldText(search).split(/\s+/).filter(Boolean);
+  return words.every((word) => haystack.includes(word)) ? 1 : 0;
 }
 
 interface CommandSearchProps {
@@ -128,106 +126,12 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
   const router = useRouter();
   const commandRef = React.useRef<HTMLDivElement>(null);
 
-  const searchItems: SearchItem[] = [
-    {
-      title: "Dashboard 1",
-      url: "/dashboard",
-      group: "Dashboards",
-      icon: LayoutDashboard,
-    },
-    {
-      title: "Dashboard 2",
-      url: "/dashboard-2",
-      group: "Dashboards",
-      icon: LayoutPanelLeft,
-    },
+  // Theo cả `user` chứ không chỉ `role`: quyền của STAFF nằm trên user và đổi khi /auth/me tải lại.
+  const user = useAuthStore((state) => state.user);
+  // Cùng danh sách với sidebar đã lọc theo quyền, nên không bao giờ gợi ý màn mà guard sẽ chặn.
+  const screens = React.useMemo(() => getSearchableScreens(user?.role), [user]);
 
-    { title: "Mail", url: "/mail", group: "Apps", icon: Mail },
-    { title: "Tasks", url: "/tasks", group: "Apps", icon: CheckSquare },
-    { title: "Calendar", url: "/calendar", group: "Apps", icon: Calendar },
-
-    { title: "Sign In 1", url: "/sign-in", group: "Auth Pages", icon: Shield },
-    { title: "Sign Up 1", url: "/sign-up", group: "Auth Pages", icon: Shield },
-    {
-      title: "Forgot Password",
-      url: "/forgot-password",
-      group: "Auth Pages",
-      icon: Shield,
-    },
-
-    {
-      title: "Unauthorized",
-      url: "/errors/unauthorized",
-      group: "Errors",
-      icon: AlertTriangle,
-    },
-    {
-      title: "Forbidden",
-      url: "/errors/forbidden",
-      group: "Errors",
-      icon: AlertTriangle,
-    },
-    {
-      title: "Not Found",
-      url: "/errors/not-found",
-      group: "Errors",
-      icon: AlertTriangle,
-    },
-    {
-      title: "Internal Server Error",
-      url: "/errors/internal-server-error",
-      group: "Errors",
-      icon: AlertTriangle,
-    },
-    {
-      title: "Under Maintenance",
-      url: "/errors/under-maintenance",
-      group: "Errors",
-      icon: AlertTriangle,
-    },
-
-    {
-      title: "User Settings",
-      url: "/settings/user",
-      group: "Settings",
-      icon: User,
-    },
-    {
-      title: "Account Settings",
-      url: "/settings/account",
-      group: "Settings",
-      icon: Settings,
-    },
-    {
-      title: "Plans & Billing",
-      url: "/settings/billing",
-      group: "Settings",
-      icon: CreditCard,
-    },
-    {
-      title: "Appearance",
-      url: "/settings/appearance",
-      group: "Settings",
-      icon: Palette,
-    },
-    {
-      title: "Notifications",
-      url: "/settings",
-      group: "Settings",
-      icon: Bell,
-    },
-    {
-      title: "Connections",
-      url: "/settings/connections",
-      group: "Settings",
-      icon: Link2,
-    },
-
-    { title: "FAQs", url: "/faqs", group: "Pages", icon: HelpCircle },
-    { title: "Pricing", url: "/pricing", group: "Pages", icon: CreditCard },
-  ];
-
-  const groupedItems = searchItems.reduce(
+  const groupedItems = screens.reduce(
     (acc, item) => {
       if (!acc[item.group]) {
         acc[item.group] = [];
@@ -235,7 +139,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
       acc[item.group].push(item);
       return acc;
     },
-    {} as Record<string, SearchItem[]>,
+    {} as Record<string, SearchableScreen[]>,
   );
 
   const handleSelect = (url: string) => {
@@ -255,14 +159,15 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="overflow-hidden p-0 shadow-2xl border border-zinc-200 dark:border-zinc-800 max-w-[640px]">
-        <DialogTitle className="sr-only">Command Search</DialogTitle>
+        <DialogTitle className="sr-only">Tìm màn hình</DialogTitle>
         <Command
           ref={commandRef}
           className="transition-transform duration-100 ease-out"
+          filter={filterScreens}
         >
-          <CommandInput placeholder="What do you need?" autoFocus />
+          <CommandInput placeholder="Tìm màn hình, vd: đơn hàng, két tiền..." autoFocus />
           <CommandList>
-            <CommandEmpty>No results found.</CommandEmpty>
+            <CommandEmpty>Không tìm thấy màn nào.</CommandEmpty>
             {Object.entries(groupedItems).map(([group, items]) => (
               <CommandGroup key={group} heading={group}>
                 {items.map((item) => {
@@ -270,7 +175,7 @@ export function CommandSearch({ open, onOpenChange }: CommandSearchProps) {
                   return (
                     <CommandItem
                       key={item.url}
-                      value={item.title}
+                      value={`${item.title} ${item.group} ${item.url}`}
                       onSelect={() => handleSelect(item.url)}
                     >
                       {Icon && <Icon className="mr-2 h-4 w-4" />}
@@ -294,8 +199,8 @@ export function SearchTrigger({ onClick }: { onClick: () => void }) {
       className="inline-flex items-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50 border border-input bg-background shadow-sm hover:bg-accent hover:text-accent-foreground h-8 px-3 py-1 relative w-full justify-start text-muted-foreground sm:pr-12 md:w-36 lg:w-56"
     >
       <Search className="mr-2 h-3.5 w-3.5" />
-      <span className="hidden lg:inline-flex">Search...</span>
-      <span className="inline-flex lg:hidden">Search...</span>
+      <span className="hidden lg:inline-flex">Tìm màn hình...</span>
+      <span className="inline-flex lg:hidden">Tìm...</span>
     </button>
   );
 }

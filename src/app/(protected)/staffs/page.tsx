@@ -8,8 +8,11 @@ import { StaffsProvider } from "./components/staffs-provider";
 import { StaffsTable } from "./components/staffs-table";
 
 import { PageHeader } from "@/components/page-header";
+import { useLocationLabel } from "@/hooks/use-location-label";
 
 function StaffsPageContent() {
+  const locationLabel = useLocationLabel();
+
   const canView = canViewStaff(getSessionRole());
 
   if (!canView) {
@@ -32,7 +35,7 @@ function StaffsPageContent() {
           { label: "Nhân viên" },
           { label: "Danh sách" },
         ]}
-        title="Nhân viên"
+        title={`Nhân viên - ${locationLabel}`}
         actions={<StaffsButtonGroup />}
       />
       <StaffsTable />

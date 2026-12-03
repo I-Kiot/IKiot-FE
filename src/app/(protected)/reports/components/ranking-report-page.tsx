@@ -126,7 +126,7 @@ export function RankingReportPage<T extends RankingRow>({
     <div className="flex-1 space-y-6 px-4 lg:px-6">
       <PageHeader
         breadcrumbs={[{ label: "Trang chủ", href: "/dashboard" }, { label: "Báo cáo", href: "/reports" }, { label: pageTitle }]}
-        title={pageTitle}
+        title={`${pageTitle} - ${location.titleLabel}`}
         description={pageDescription}
       />
 

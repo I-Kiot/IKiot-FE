@@ -1,6 +1,8 @@
 "use client";
 
 import * as React from "react";
+import { branchIdOf } from "@/lib/location-key";
+import { useAuthStore } from "@/store/auth-store";
 import { Plus, Search } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { toast } from "sonner";
@@ -73,7 +75,14 @@ export function ReturnsTable() {
   const [creating, setCreating] = React.useState(false);
   const [selected, setSelected] = React.useState<OrderReturn | null>(null);
   // `loading` suy ra từ query.
-  const query = `${page}|${pageSize}|${status}|${term}|${reloads}`;
+  // Chi nhánh đang chọn ở thanh bên (chọn kho thì xem toàn chuỗi, đơn hoàn theo chi nhánh bán).
+  const branchId = branchIdOf(useAuthStore((state) => state.locationKey));
+  const [shownBranchId, setShownBranchId] = React.useState(branchId);
+  if (shownBranchId !== branchId) {
+    setShownBranchId(branchId);
+    setPage(1);
+  }
+  const query = `${page}|${pageSize}|${status}|${term}|${reloads}|${branchId ?? ""}`;
   const [loaded, setLoaded] = React.useState<{
     query: string;
     rows: OrderReturn[];
@@ -107,6 +116,7 @@ export function ReturnsTable() {
         limit: pageSize,
         ...(status !== ALL ? { status: status as OrderReturnStatus } : {}),
         ...(term ? { search: term } : {}),
+        ...(branchId ? { branchId } : {}),
       })
       .then((result) => {
         if (stale) return;
@@ -122,7 +132,7 @@ export function ReturnsTable() {
     return () => {
       stale = true;
     };
-  }, [page, pageSize, status, term, query, liveTick]);
+  }, [page, pageSize, status, term, branchId, query, liveTick]);
 
   const pages = Math.ceil(total / pageSize);
 

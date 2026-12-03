@@ -1070,6 +1070,8 @@ export interface ShipmentQuery extends PageQuery {
   status?: ShipmentStatus;
   carrierType?: CarrierType;
   driverId?: string;
+  /** Nơi xuất hàng của kiện (chi nhánh hoặc kho), theo ô chọn nơi ở thanh bên. */
+  locationId?: string;
   /** `YYYY-MM-DD`, trọn ngày theo giờ Việt Nam. */
   from?: string;
   to?: string;
@@ -1184,6 +1186,8 @@ export interface OrderReturn {
 export interface OrderReturnQuery extends PageQuery {
   status?: OrderReturnStatus;
   orderId?: string;
+  /** Chi nhánh bán của đơn gốc. */
+  branchId?: string;
 }
 
 export interface CreateOrderReturnPayload {

@@ -129,7 +129,7 @@ function Cashflow() {
           { label: 'Báo cáo', href: '/reports' },
           { label: 'Sổ thu chi' },
         ]}
-        title="Sổ thu chi"
+        title={`Sổ thu chi - ${location.titleLabel}`}
         description="Tiền thực vào và ra theo ngày phát sinh, theo quỹ (két, quỹ chủ, ngân hàng); khác Sổ doanh thu ghi theo ngày đơn hoàn thành"
         actions={
           <div className="flex gap-2">

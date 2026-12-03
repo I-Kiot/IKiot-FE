@@ -113,6 +113,9 @@ export interface WorkingScheduleQueryParams {
   page?: number;
   limit?: number;
   userId?: string;
+  /** Lịch của người được gán ở chi nhánh / kho này. */
+  branchId?: string;
+  warehouseId?: string;
   startDate?: string;
   endDate?: string;
   status?: ScheduleStatus;

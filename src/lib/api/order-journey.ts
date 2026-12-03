@@ -183,9 +183,14 @@ export const orderJourneyApi = {
   },
 
   /** Một trang đơn CONFIRMED (chờ đóng gói) trong phạm vi chi nhánh của người gọi. */
-  listPackable: async (page: number, limit = PACK_PAGE_SIZE): Promise<Paginated<PackableOrder>> => {
+  /** `sourceLocationId`: chỉ đơn xuất từ nơi này (nơi đóng gói), theo ô chọn nơi ở thanh bên. */
+  listPackable: async (
+    page: number,
+    limit = PACK_PAGE_SIZE,
+    sourceLocationId?: string,
+  ): Promise<Paginated<PackableOrder>> => {
     const res = await client.get<Paginated<PackableOrder>>('/orders', {
-      params: { status: 'CONFIRMED', page, limit },
+      params: { status: 'CONFIRMED', page, limit, ...(sourceLocationId ? { sourceLocationId } : {}) },
     });
     return { data: res.data.data, pagination: res.data.pagination };
   },
