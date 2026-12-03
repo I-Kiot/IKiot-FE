@@ -222,7 +222,7 @@ export function DeliveryHistory({ initialOpenId = null }: { initialOpenId?: stri
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {CARDS.map((card) => {
           const selected = status === card.status;
           return (
@@ -241,10 +241,6 @@ export function DeliveryHistory({ initialOpenId = null }: { initialOpenId?: stri
             </button>
           );
         })}
-        <div className="rounded-xl border bg-card p-3 shadow-xs">
-          <div className="text-sm text-muted-foreground">Đã thu hộ</div>
-          <div className="text-2xl font-bold tabular-nums">{summary ? formatVND(summary.collectedTotal) : "–"}</div>
-        </div>
       </div>
 
       <div className="flex flex-wrap items-end gap-3">

@@ -1045,6 +1045,8 @@ export interface ShipmentHistorySummary {
   returned: number;
   cancelled: number;
   collectedTotal: number;
+  /** Tiền mặt đã thu mà chủ shop chưa xác nhận nhận (shipper còn đang giữ). */
+  unremittedTotal: number;
 }
 
 export interface ShipmentHistoryQuery extends PageQuery {
