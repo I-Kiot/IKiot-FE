@@ -27,11 +27,6 @@ function RoutePermissionGuard({ children }: { children: React.ReactNode }) {
   // Các đường dẫn luôn được phép với mọi người đã đăng nhập
   const publicProtectedRoutes = [
     "/settings",
-    "/calendar",
-    "/tasks",
-    "/mail",
-    "/faqs",
-    "/pricing",
   ];
 
   const isPublicProtected = publicProtectedRoutes.some(

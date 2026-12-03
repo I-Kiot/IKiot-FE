@@ -42,7 +42,7 @@ export function PricingSection() {
 
   // Đã đăng nhập thì vào trang gói dịch vụ hoặc trang quản lý.
   const signUpHref = (plan: Plan) => {
-    if (user) return plan.price === 0 ? homeHref : "/pricing";
+    if (user) return plan.price === 0 ? homeHref : "/settings/billing";
     if (plan.price === 0) return "/sign-up";
     const yearly = isYearly && plan.billingCycle !== "YEARLY";
     return `/sign-up?plan=${yearly ? `${plan.planCode}_YEARLY` : plan.planCode}`;
