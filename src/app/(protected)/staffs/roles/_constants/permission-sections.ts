@@ -39,8 +39,6 @@ export const ALWAYS_ON_PERMISSIONS: { key: string; label: string }[] = [
   { key: 'inventory:read', label: 'xem tồn kho' },
   { key: 'holidays:read', label: 'xem ngày lễ' },
   { key: 'schedules:read', label: 'xem lịch làm của mình' },
-  { key: 'tickets:read', label: 'xem phản ánh' },
-  { key: 'tickets:create', label: 'gửi phản ánh cho hỗ trợ' },
 ]
 
 const ORDERS_READ = ['orders:read']
