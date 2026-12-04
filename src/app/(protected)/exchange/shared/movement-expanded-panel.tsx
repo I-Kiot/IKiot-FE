@@ -38,6 +38,10 @@ import {
   MovementActionBar,
   MovementDetailsTable,
 } from "@/app/(protected)/exchange/shared/movement-panel-sections";
+import {
+  MovementSerialSection,
+  type SerialScans,
+} from "@/app/(protected)/exchange/shared/movement-serial-section";
 import { stockMovementApi } from "@/lib/api/stock-movement";
 import { isStockMovementConflict } from "@/lib/api/error-codes";
 import { getStockMovementErrorMessage } from "@/app/(protected)/exchange/shared/stock-movement-error";
@@ -85,11 +89,13 @@ export type MovementTransferActions = {
       note?: string;
     }[],
   ) => Promise<void>;
-  handleShip: (id: string) => Promise<void>;
+  /** `serials` tuỳ chọn: không quét thì BE tự gán theo FIFO. */
+  handleShip: (id: string, serials?: string[]) => Promise<void>;
   handleReceive: (
     id: string,
     payload: { productItemId: string; receivedQuantity: number }[],
     note?: string,
+    serials?: string[],
   ) => Promise<void>;
   handleCancel: (id: string) => Promise<void>;
   /** Tạo phiếu trả ngược từ phiếu hiện tại và xuất đi (chờ nơi gửi gốc nhận). */
@@ -158,6 +164,9 @@ export function MovementExpandedPanel({
   const [returnConfirmOpen, setReturnConfirmOpen] = useState(false);
   const [returnReason, setReturnReason] = useState("");
   const [receiveNote, setReceiveNote] = useState("");
+  // Serial đã quét theo từng dòng (productItemId) khi xuất và khi nhận.
+  const [shipScans, setShipScans] = useState<SerialScans>({});
+  const [receiveScans, setReceiveScans] = useState<SerialScans>({});
   const locationKey = useAuthStore((s) => s.locationKey);
   const effectiveScope = useMemo(
     () => getEffectiveLocationScope(locationKey),
@@ -357,7 +366,22 @@ export function MovementExpandedPanel({
   const onTransferShip = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (!transferActions) return;
-    void withRefresh(() => transferActions.handleShip(detail.id));
+    const serials = Object.values(shipScans).flat();
+    void withRefresh(async () => {
+      await transferActions.handleShip(detail.id, serials.length ? serials : undefined);
+      setShipScans({});
+    });
+  };
+
+  // Quét serial nào thì tự điền số nhận của dòng đó bằng số đã quét; xoá hết chip thì về mặc định.
+  const onReceiveScansChange = (productItemId: string, serials: string[]) => {
+    setReceiveScans((prev) => ({ ...prev, [productItemId]: serials }));
+    setReceivedQtys((prev) => {
+      if (serials.length > 0) return { ...prev, [productItemId]: serials.length };
+      const rest = { ...prev };
+      delete rest[productItemId];
+      return rest;
+    });
   };
 
   // Tổng số nhận thiếu so với số gửi, theo ô đang nhập.
@@ -381,6 +405,16 @@ export function MovementExpandedPanel({
       toast.error(err);
       return;
     }
+    // SKU có quét serial thì số nhận phải bằng số chiếc đã quét.
+    const scannedLines = Object.entries(receiveScans).filter(([, list]) => list.length > 0);
+    for (const [productItemId, list] of scannedLines) {
+      const line = payload.find((p) => p.productItemId === productItemId);
+      if (line && line.receivedQuantity !== list.length) {
+        toast.error("Số nhận phải bằng số serial đã quét, hoặc xoá bớt / quét thêm serial");
+        return;
+      }
+    }
+    const serials = scannedLines.flatMap(([, list]) => list);
     // Chuyển kho nhận thiếu: bắt buộc ghi lý do để sổ kho có chứng từ cho phần thất lạc.
     const note = receiveNote.trim();
     if (mode === "transfer" && receiveShortfall > 0 && !note) {
@@ -392,9 +426,11 @@ export function MovementExpandedPanel({
         detail.id,
         payload,
         mode === "transfer" && receiveShortfall > 0 ? note : undefined,
+        mode === "transfer" && serials.length ? serials : undefined,
       );
       setShowReceiveForm(false);
       setReceivedQtys({});
+      setReceiveScans({});
       setReceiveNote("");
     });
   };
@@ -663,6 +699,22 @@ export function MovementExpandedPanel({
         }
         totalQty={totalQty}
         openingTotalQty={openingTotalQty}
+      />
+
+      <MovementSerialSection
+        detail={detail}
+        phase={
+          mode === "transfer" && canShipClosed
+            ? "ship"
+            : showReceiveForm && canReceiveTransit
+              ? "receive"
+              : "view"
+        }
+        shipScans={shipScans}
+        onShipScansChange={(id, list) => setShipScans((prev) => ({ ...prev, [id]: list }))}
+        receiveScans={receiveScans}
+        onReceiveScansChange={onReceiveScansChange}
+        disabled={isActionLoading}
       />
 
       <MovementActionBar
