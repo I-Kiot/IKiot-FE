@@ -37,6 +37,7 @@ import { ImageGalleryDialog } from "../image-gallery-dialog";
 import { ComboComponentsTree } from "../combo-components-tree";
 import { ProductItemSalesChart } from "./product-item-sales-chart";
 import { ProductItemActivity } from "./product-item-activity";
+import { ProductItemUnits } from "./product-item-units";
 import {
   QuickAddAttribute,
   RemoveAttributeButton,
@@ -695,6 +696,18 @@ export function ProductItemDetailBody({
                 canReadOrders={allows(role, "orders", "read")}
                 canReadPrices={allows(role, "products", "read")}
               />
+              {/* Từng chiếc (serial): chỉ hàng hoá thường và người có quyền xem chiếc. */}
+              {item.itemType === "PRODUCT" &&
+                allows(role, "stock_units", "read") && (
+                  <ProductItemUnits
+                    itemId={item.id}
+                    trackingMode={item.trackingMode ?? "NONE"}
+                    locations={(item.stockDetails ?? []).map((d) => ({
+                      id: d.location.id,
+                      name: d.location.name,
+                    }))}
+                  />
+                )}
               {descriptionSection}
             </div>
           </div>

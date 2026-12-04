@@ -164,6 +164,8 @@ export interface StockUnitListResponse {
 
 export interface SetTrackingResult {
   productItemId: string;
+  /** Mã SKU (hoặc mã hàng nếu SKU trống), BE trả kèm. */
+  sku: string;
   trackingMode: TrackingMode;
   createdUnits: number;
 }

@@ -31,7 +31,7 @@ import {
 } from "./product-item-detail-body";
 
 // Tồn của phiên bản đổi khi có nhập / xuất / khoá ở nơi khác.
-const LIVE_RESOURCES = [CHANGE_RESOURCES.INVENTORIES] as const;
+const LIVE_RESOURCES = [CHANGE_RESOURCES.INVENTORIES, CHANGE_RESOURCES.STOCK_UNITS] as const;
 
 type Props = {
   /** Màn danh sách cha (hàng hoá / combo): đường dẫn, breadcrumb, danh từ. */
