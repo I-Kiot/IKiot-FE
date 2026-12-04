@@ -438,7 +438,7 @@ function Cashflow() {
         </CardContent>
       </Card>
 
-      {/* Luôn hiện (chân trang cố định), kể cả khi chưa có giao dịch nào. */}
+      {/* Luôn hiện, kể cả khi chưa có giao dịch nào. */}
       <DataTablePagination
         page={page}
         pageCount={pagination?.totalPages ?? 1}
