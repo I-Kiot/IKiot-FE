@@ -197,7 +197,7 @@ function CashDrawersHistory() {
           { label: "Két tiền", href: "/cash-drawers/today" },
           { label: "Lịch sử" },
         ]}
-        title="Lịch sử két tiền"
+        title={`Lịch sử két tiền - ${location.titleLabel}`}
         description="Mỗi ngày két có đủ tiền không, ca nào làm lệch, chủ đã rút về bao nhiêu"
         actions={
           <div className="flex gap-2">

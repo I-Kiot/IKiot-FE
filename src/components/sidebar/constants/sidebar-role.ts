@@ -89,7 +89,7 @@ export const sidebarRoleConfig: Record<UserRole, NavGroup[]> = {
       sidebarItems.ketTien,
     ]),
     crmGroup,
-    cskhGroup,
+    // Không có CSKH: "Phản ánh" chỉ của chủ shop (BE `OwnerOrAdminGuard`, 2026-12-04).
   ],
 
   CUSTOMER: [],

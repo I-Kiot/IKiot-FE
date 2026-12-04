@@ -13,6 +13,8 @@ export interface CustomerOrderItem {
 
 export interface CustomerOrder {
   id: string
+  /** Mã đơn hiển thị (DH...), như cột "Mã đơn" ở màn Đơn hàng. */
+  code: string
   branchName: string
   status: CustomerOrderStatus
   staffName: string

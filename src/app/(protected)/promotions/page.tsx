@@ -5,8 +5,11 @@ import { canViewPromotions } from '@/components/sidebar/constants/role-permissio
 import { PageHeader } from '@/components/page-header'
 import { PromotionsButtonGroup } from './_components/promotions-button-group'
 import { PromotionsTable } from './_components/table/promotions-table'
+import { useLocationLabel } from '@/hooks/use-location-label'
 
 export default function PromotionsPage() {
+  const locationLabel = useLocationLabel({ branchOnly: true })
+
   const canView = canViewPromotions(getCachedUser()?.role)
 
   if (!canView) {
@@ -30,7 +33,7 @@ export default function PromotionsPage() {
           { label: 'CRM' },
           { label: 'Khuyến mãi' },
         ]}
-        title="Khuyến mãi"
+        title={`Khuyến mãi - ${locationLabel}`}
         description="Quản lý các chương trình khuyến mãi và mã giảm giá"
         actions={<PromotionsButtonGroup />}
       />

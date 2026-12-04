@@ -5,7 +5,6 @@
 import { Suspense, useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
-import { Button } from "@/components/ui/button";
 import { shipmentApi } from "@/lib/api/shipment";
 import { useLiveTick } from "@/hooks/use-live-refresh";
 import { CHANGE_RESOURCES } from "@/types/change-feed";
@@ -13,6 +12,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeliverySheet } from "./components/delivery-sheet";
 import { DeliveryHistory } from "./components/delivery-history";
 import { CurrentDeliveries, type MineState } from "./components/current-deliveries";
+import { CollectionCards } from "./components/collection-cards";
 
 const LIVE_RESOURCES = [CHANGE_RESOURCES.SHIPMENTS, CHANGE_RESOURCES.ORDERS] as const;
 
@@ -54,12 +54,9 @@ function ShipperScreen() {
         breadcrumbs={[{ label: "Trang chủ", href: "/dashboard" }, { label: "Đơn giao của tôi" }]}
         title="Đơn giao của tôi"
         description="Các đơn bạn đang giao, kèm số tiền còn phải thu."
-        actions={
-          <Button variant="outline" onClick={reload}>
-            Tải lại
-          </Button>
-        }
       />
+
+      <CollectionCards reloadKey={reloadKey} />
 
       <Tabs defaultValue={initialTab} className="w-full">
         <TabsList>

@@ -1,6 +1,7 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState } from 'react'
+import Link from 'next/link'
 import { Pencil, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -21,6 +22,8 @@ import {
   GENDER_MAP,
   PAYMENT_LABEL,
 } from '../../_constants/customer.constants'
+import { getCachedUser } from '@/lib/auth'
+import { canDeleteCustomer, canUpdateCustomer } from '@/components/sidebar/constants/role-permissions'
 import { useCustomers } from '../../_context/customers-provider'
 import { orderStatusDisplay } from '@/app/(protected)/sales/orders/shared/order-display'
 
@@ -39,6 +42,9 @@ export function CustomersExpandedPanel({
   isLastRow,
 }: CustomersExpandedPanelProps) {
   const { setOpen, setCurrentRow } = useCustomers()
+  const role = getCachedUser()?.role
+  const canEdit = canUpdateCustomer(role)
+  const canDelete = canDeleteCustomer(role)
   const [loading, setLoading] = useState(false)
   const wasExpandedRef = useRef(false)
 
@@ -149,34 +155,44 @@ export function CustomersExpandedPanel({
               </div>
             )}
           </div>
-          <Separator className="mt-4" />
-          <div className="flex items-center justify-between mt-3">
-            <Button
-              variant="destructive"
-              size="sm"
-              className="cursor-pointer"
-              onClick={(e) => {
-                e.stopPropagation()
-                setCurrentRow(customer)
-                setOpen('delete')
-              }}
-            >
-              <Trash2 className="mr-2 size-4" />
-              Xóa
-            </Button>
-            <Button
-              size="sm"
-              className="cursor-pointer"
-              onClick={(e) => {
-                e.stopPropagation()
-                setCurrentRow(customer)
-                setOpen('edit')
-              }}
-            >
-              <Pencil className="mr-2 size-4" />
-              Chỉnh sửa
-            </Button>
-          </div>
+          {(canEdit || canDelete) && (
+            <>
+              <Separator className="mt-4" />
+              <div className="flex items-center justify-between mt-3">
+                {canDelete ? (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setCurrentRow(customer)
+                      setOpen('delete')
+                    }}
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    Xóa
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setCurrentRow(customer)
+                      setOpen('edit')
+                    }}
+                  >
+                    <Pencil className="mr-2 size-4" />
+                    Chỉnh sửa
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="history">
@@ -200,7 +216,16 @@ export function CustomersExpandedPanel({
                   <TableBody>
                     {customer.orders.map((order) => (
                       <TableRow key={order.id} className="text-sm">
-                        <TableCell className="font-mono text-xs">{order.id}</TableCell>
+                        <TableCell>
+                          {/* Như cột "Mã đơn" ở màn Đơn hàng: mở chi tiết đơn. */}
+                          <Link
+                            href={`/sales/orders/${order.id}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="font-mono text-sm font-medium text-primary underline-offset-2 hover:underline"
+                          >
+                            {order.code || order.id}
+                          </Link>
+                        </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {order.createdAt}
                         </TableCell>

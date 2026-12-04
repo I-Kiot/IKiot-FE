@@ -205,7 +205,14 @@ export function PermissionPicker({ groups, value, onChange, disabled }: Permissi
                               disabled={disabled}
                             />
                             <span className="flex flex-col gap-0.5">
-                              <span className="text-sm">{item.label}</span>
+                              <span className="flex flex-wrap items-center gap-1.5 text-sm">
+                                {item.label}
+                                {item.level === 'manager' && (
+                                  <Badge variant="outline" className="px-1.5 py-0 text-[10px] font-normal">
+                                    Quản lý
+                                  </Badge>
+                                )}
+                              </span>
                               {item.hint && (
                                 <span className="text-muted-foreground text-xs">{item.hint}</span>
                               )}

@@ -16,12 +16,16 @@ import {
   type ShipmentSummary,
 } from "@/types/order-flow";
 import { CHANGE_RESOURCES } from "@/types/change-feed";
+import { parseLocationKey } from "@/lib/location-key";
+import { useAuthStore } from "@/store/auth-store";
 import { PagedTable, usePagedList, type PageParams, type PagedLive } from "./paged-table";
 import { amountDueText, ShipmentStatusBadge } from "./shipment-ui";
 
 /** Bộ lọc của tab (không gồm trang). */
 interface ShipmentFilters {
   status?: ShipmentStatus;
+  /** Nơi xuất hàng đang chọn ở thanh bên; không có ô lọc riêng trên màn. */
+  locationId?: string;
   from?: string;
   to?: string;
   search?: string;
@@ -157,11 +161,17 @@ interface ShipmentsTabProps {
 
 /** Bảng lần giao kèm thanh lọc, phân trang ở server. */
 export function ShipmentsTab({ reloadKey, onOpen, initialStatus }: ShipmentsTabProps) {
+  const locationId = parseLocationKey(useAuthStore((state) => state.locationKey))?.locationId;
   const [query, setQuery] = useState<ShipmentListQuery>({
     page: 1,
     limit: SHIPMENT_PAGE_SIZE,
     status: initialStatus,
+    locationId,
   });
+  // Đổi nơi ở thanh bên thì lọc lại từ trang 1.
+  if (query.locationId !== locationId) {
+    setQuery({ ...query, locationId, page: 1 });
+  }
   const state = usePagedList(loadShipments, query, setQuery, reloadKey, LIVE);
 
   return (
