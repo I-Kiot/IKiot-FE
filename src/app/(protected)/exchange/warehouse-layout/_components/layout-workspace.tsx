@@ -2,21 +2,27 @@
 
 import { useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Loader2, Save, Undo2 } from "lucide-react";
+import { Loader2, Printer, Save, Undo2 } from "lucide-react";
+import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { branchApi } from "@/lib/api/branch";
 import { warehouseApi } from "@/lib/api/warehouse";
 import { useAuthStore } from "@/store/auth-store";
+import { printQrLabels } from "@/lib/labels/print-qr-labels";
+import type { QrLabelLayout } from "@/lib/labels/print-qr-labels";
 import { canUpdateWarehouseLayout } from "@/components/sidebar/constants/role-permissions";
 import { useWarehouseLayout } from "./use-warehouse-layout";
 import { LayoutEditor2D } from "./layout-editor-2d";
 import { NodeInspector } from "./node-inspector";
+import { RackPalette } from "./rack-palette";
+import { allHoldingNodes, toBinLabels } from "./bin-labels";
 import { Warehouse3DView } from "./warehouse-3d-view";
 
 /** Tên nơi cho tiêu đề; biết loại từ `?type=` thì gọi đúng một API, không thì thử kho rồi chi nhánh. */
@@ -103,6 +109,14 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
   const selectedNodeId = selectedIds.length === 1 ? selectedIds[0] : null;
   const selectedNode = selectedNodeId ? (wl.nodes.find((n) => n.id === selectedNodeId) ?? null) : null;
 
+  // In nhãn QR mọi ô chứa hàng của sơ đồ.
+  const printAllLabels = async (layoutKind: QrLabelLayout) => {
+    const bins = allHoldingNodes(wl.nodes);
+    if (bins.length === 0) return void toast.info("Chưa có ô nào để in nhãn");
+    const ok = await printQrLabels(toBinLabels(bins, locationName), { layout: layoutKind, title: "Nhãn tất cả ô" });
+    if (!ok) toast.error("Không mở được cửa sổ in. Hãy cho phép cửa sổ bật lên.");
+  };
+
   const title = locationName ? `Sơ đồ kho - ${locationName}` : "Sơ đồ kho";
 
   return (
@@ -145,8 +159,21 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
               saving={wl.saving}
               onSubmit={(v) => void wl.saveLayoutSize(v)}
             />
+            <div className="flex gap-2">
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button size="sm" variant="outline">
+                    <Printer className="size-4" />
+                    In nhãn tất cả ô
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent>
+                  <DropdownMenuItem onSelect={() => void printAllLabels("label-50x30")}>Khổ 50 × 30 mm</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void printAllLabels("a4-3x8")}>Khổ A4 (3 × 8)</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             {canEdit ? (
-              <div className="flex gap-2">
+              <>
                 <Button size="sm" variant="outline" disabled={!wl.dirty || wl.saving} onClick={wl.discardDraft}>
                   <Undo2 className="size-4" />
                   Bỏ thay đổi
@@ -155,8 +182,9 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
                   {wl.saving ? <Loader2 className="size-4 animate-spin" /> : <Save className="size-4" />}
                   Lưu sắp xếp
                 </Button>
-              </div>
+              </>
             ) : null}
+            </div>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
@@ -165,7 +193,17 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
                 <TabsTrigger value="2d">Mặt bằng 2D</TabsTrigger>
                 <TabsTrigger value="3d">Xem 3D</TabsTrigger>
               </TabsList>
-              <TabsContent value="2d">
+              <TabsContent value="2d" className="flex flex-col gap-3">
+                {canEdit ? (
+                  <RackPalette
+                    locationId={locationId}
+                    layout={wl.layout}
+                    nodes={wl.nodes}
+                    templates={wl.templates}
+                    onChanged={wl.reload}
+                    onCreated={(id) => setSelectedIds([id])}
+                  />
+                ) : null}
                 <LayoutEditor2D
                   layout={wl.layout}
                   nodes={wl.nodes}
@@ -191,6 +229,8 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
               {selectedNode ? (
                 <NodeInspector
                   node={selectedNode}
+                  nodes={wl.nodes}
+                  locationName={locationName}
                   canEdit={canEdit}
                   onMove={wl.moveNode}
                   onChanged={wl.reload}

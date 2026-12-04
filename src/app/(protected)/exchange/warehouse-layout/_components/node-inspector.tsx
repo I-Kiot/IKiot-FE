@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, RotateCw, Trash2 } from "lucide-react";
+import { Hammer, Loader2, Printer, RotateCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -19,6 +19,9 @@ import { storageNodeApi } from "@/lib/api/warehouse-layout";
 import { getApiErrorMessage } from "@/lib/api/staff-mapper";
 import type { StorageNodeDto, StorageNodeType, UpdateNodePayload } from "@/types/warehouse-layout";
 import type { NodeDraft } from "./use-warehouse-layout";
+import { holdingNodesUnder, toBinLabels } from "./bin-labels";
+import { RackRebuildDialog } from "./rack-template-dialog";
+import { printQrLabels } from "@/lib/labels/print-qr-labels";
 import { isRootNode, nodeSize, normalizeAngle, roundMeters } from "./layout-geometry";
 
 const TYPE_LABELS: Record<StorageNodeType, string> = {
@@ -39,6 +42,10 @@ const toNum = (s: string): number | null => {
 
 interface Props {
   node: StorageNodeDto;
+  /** Toàn bộ node của sơ đồ, để tìm các ô con khi in nhãn. */
+  nodes: StorageNodeDto[];
+  /** Tên kho / chi nhánh, in ở dòng phụ của nhãn. */
+  locationName: string | null;
   canEdit: boolean;
   onMove: (id: string, patch: Partial<NodeDraft>) => void;
   /** Tải lại sơ đồ sau khi sửa / xoá. */
@@ -47,12 +54,12 @@ interface Props {
 }
 
 /** Panel chi tiết một node: thông tin sửa qua PATCH, vị trí / góc đi qua bản nháp. */
-export function NodeInspector({ node, canEdit, onMove, onChanged, onDeleted }: Props) {
+export function NodeInspector(props: Props) {
   // Khoá theo id để đổi node thì form tự đặt lại.
-  return <InspectorForm key={node.id} node={node} canEdit={canEdit} onMove={onMove} onChanged={onChanged} onDeleted={onDeleted} />;
+  return <InspectorForm key={props.node.id} {...props} />;
 }
 
-function InspectorForm({ node, canEdit, onMove, onChanged, onDeleted }: Props) {
+function InspectorForm({ node, nodes, locationName, canEdit, onMove, onChanged, onDeleted }: Props) {
   const isRack = node.type === "RACK" && !!node.rackSpec;
   const root = isRootNode(node);
   const size = nodeSize(node);
@@ -66,6 +73,8 @@ function InspectorForm({ node, canEdit, onMove, onChanged, onDeleted }: Props) {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [rebuildOpen, setRebuildOpen] = useState(false);
+  const printable = node.type === "RACK" || node.type === "AREA" || node.type === "FLOOR_ZONE" || node.type === "DISPLAY_ZONE";
 
   const sizeEditable = canEdit && !isRack && (root || node.type === "BIN" || node.type === "LEVEL");
 
@@ -114,6 +123,14 @@ function InspectorForm({ node, canEdit, onMove, onChanged, onDeleted }: Props) {
     } finally {
       setDeleting(false);
     }
+  };
+
+  // In nhãn QR của mọi ô chứa hàng dưới node đang chọn.
+  const printLabels = async () => {
+    const bins = holdingNodesUnder(nodes, node.id);
+    if (bins.length === 0) return void toast.info("Chưa có ô nào để in nhãn");
+    const ok = await printQrLabels(toBinLabels(bins, locationName), { title: `Nhãn ô ${node.code}` });
+    if (!ok) toast.error("Không mở được cửa sổ in. Hãy cho phép cửa sổ bật lên.");
   };
 
   const field = (label: string, value: string, set: (v: string) => void, opts?: { disabled?: boolean; type?: string }) => (
@@ -190,6 +207,29 @@ function InspectorForm({ node, canEdit, onMove, onChanged, onDeleted }: Props) {
       {isRack ? <p className="-mt-1 text-xs text-muted-foreground">Kích thước kệ tính từ khoang, tầng và số mặt.</p> : null}
 
       {field("Sức chứa", capacity, setCapacity, { type: "number" })}
+
+      {printable ? (
+        <Button size="sm" variant="outline" onClick={() => void printLabels()}>
+          <Printer className="size-4" />
+          In nhãn ô
+        </Button>
+      ) : null}
+      {canEdit && isRack && node.rackSpec ? (
+        <>
+          <Button size="sm" variant="outline" onClick={() => setRebuildOpen(true)}>
+            <Hammer className="size-4" />
+            Dựng lại kệ
+          </Button>
+          <RackRebuildDialog
+            open={rebuildOpen}
+            onOpenChange={setRebuildOpen}
+            rackId={node.id}
+            rackCode={node.code}
+            spec={node.rackSpec}
+            onDone={onChanged}
+          />
+        </>
+      ) : null}
 
       {canEdit ? (
         <div className="flex gap-2">
