@@ -1,11 +1,14 @@
 import { sidebarRoleConfig } from "../constants/sidebar-role";
 import { CircleUser, CreditCard, Settings, ShoppingCart } from "lucide-react";
 import { type UserRole, type NavGroup, type NavItem } from "../constants/types";
-import { allows, canViewBilling } from "../constants/role-permissions";
+import { allows, canViewBilling, isPureShipper } from "../constants/role-permissions";
 import { filterLeafNavItems } from "../constants/nav-leaf-permissions";
 import { filterOrderFlowNavItems } from "../constants/nav-order-flow-permissions";
 import { filterHrNavItems } from "@/app/(protected)/staffs/shared/nav-hr-permissions";
 import { filterExchangeNavItems } from "@/app/(protected)/exchange/shared/nav-exchange-permissions";
+
+/** Mục cha "Hàng hóa" (Danh sách, Combo, Danh mục, Thương hiệu). */
+const CATALOGUE_URL = "/products";
 
 export function getSidebar(role?: string): NavGroup[] {
   if (!role) return [];
@@ -14,10 +17,13 @@ export function getSidebar(role?: string): NavGroup[] {
 
 /** Lọc sidebar theo loại tài khoản và quyền; dùng chung cho sidebar và RoutePermissionGuard. */
 export function getFilteredSidebar(role?: string | null): NavGroup[] {
+  // Shipper thuần không làm gì với hàng hoá; BE vẫn cấp `products:read` vì ô tìm hàng ở form đơn cần nó.
+  const hideCatalogue = isPureShipper(role);
   return getSidebar(role ?? undefined)
     .map((group) => ({
       ...group,
       items: filterLeafNavItems(group.items, role)
+        .filter((item) => !(hideCatalogue && item.url === CATALOGUE_URL))
         .map((item) =>
           item.items
             ? {
@@ -39,7 +45,7 @@ export function getFilteredSidebar(role?: string | null): NavGroup[] {
 
 export function getHomeRoute(role?: string | null): string {
   if (role === "ADMIN") return "/admin/dashboard";
-  if (role === "STAFF") return "/products";
+  if (role === "STAFF") return isPureShipper(role) ? "/shipper" : "/products";
   return "/dashboard";
 }
 

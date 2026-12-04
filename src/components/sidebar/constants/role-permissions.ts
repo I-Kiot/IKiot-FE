@@ -18,6 +18,37 @@ export function allows(
   return getCachedUser()?.permissions?.includes(`${resource}:${action}`) ?? false;
 }
 
+/**
+ * Bản sao `AUTO_GRANTED_PERMISSIONS` của BE (`src/common/constants/system-role.ts`): quyền BE tự cấp theo loại
+ * tài khoản, không do role. Sửa bên đó thì sửa cả đây.
+ */
+const AUTO_GRANTED_STAFF_PERMISSIONS: ReadonlySet<string> = new Set([
+  "profile:read",
+  "products:read",
+  "categories:read",
+  "brands:read",
+  "schedules:read_own",
+  "cash_drawers:read_own",
+  "branches:read_own",
+  "warehouses:read_own",
+  "customers:read",
+  "customers:create",
+  "production:deliver",
+]);
+
+/**
+ * Nhân viên chỉ đi giao: role chỉ cấp quyền nhóm giao hàng (`shipments:*`) và có `shipments:deliver`.
+ * Shipper kiêm bán hàng, kho... thì không tính.
+ */
+export function isPureShipper(role?: string | null): boolean {
+  if (role !== "STAFF") return false;
+  const permissions = getCachedUser()?.permissions ?? [];
+  if (!permissions.includes("shipments:deliver")) return false;
+  return permissions.every(
+    (permission) => AUTO_GRANTED_STAFF_PERMISSIONS.has(permission) || permission.startsWith("shipments:"),
+  );
+}
+
 export function canViewProducts(role?: string | null): boolean {
   return allows(role, 'products', 'read');
 }
