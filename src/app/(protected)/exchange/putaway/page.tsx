@@ -1,14 +1,15 @@
 import { PageHeader } from "@/components/page-header";
+import { PutawayScanner } from "./_components/putaway-scanner";
 
-// Trang cất hàng / đổi ô thật làm ở FE-10; hiện chỉ là route để menu không dẫn tới 404.
 export default function PutawayPage() {
   return (
-    <div className="flex flex-col gap-6 px-4 lg:px-6">
+    <div className="flex flex-col gap-4 px-4 lg:px-6">
       <PageHeader
         breadcrumbs={[{ label: "Trang chủ", href: "/dashboard" }, { label: "Giao dịch" }, { label: "Cất hàng / đổi ô" }]}
         title="Cất hàng / đổi ô"
+        description="Quét mã ô rồi quét từng chiếc để cất vào ô hoặc đổi sang ô khác."
       />
-      <p className="text-sm text-muted-foreground">Màn này đang được xây dựng.</p>
+      <PutawayScanner />
     </div>
   );
 }

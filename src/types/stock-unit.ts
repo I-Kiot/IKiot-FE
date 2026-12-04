@@ -143,6 +143,8 @@ export interface StockUnitQueryParams {
   storageNodeId?: string;
   /** Chiếc nhận / chuyển trên phiếu này, dùng để in nhãn. */
   movementId?: string;
+  /** Chỉ chiếc IN_STOCK chưa có ô. */
+  unplaced?: boolean;
   /** Tìm theo serial. */
   q?: string;
   page?: number;
@@ -181,5 +183,7 @@ export interface MoveUnitsPayload {
 
 export interface MoveUnitsResult {
   moved: number;
+  /** Mã ô đích; null khi bỏ khỏi ô. */
+  toCode?: string | null;
   units: StockUnit[];
 }
