@@ -130,7 +130,7 @@ function SalesJournal() {
           { label: 'Báo cáo', href: '/reports' },
           { label: 'Sổ doanh thu' },
         ]}
-        title="Sổ doanh thu"
+        title={`Sổ doanh thu - ${location.titleLabel}`}
         description="Doanh thu ghi theo ngày đơn hoàn thành; hàng trả ghi âm vào ngày trả. Đơn cũ trước khi có sổ không nằm ở đây"
         actions={
           <div className="flex gap-2">

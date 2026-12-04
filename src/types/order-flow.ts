@@ -1045,6 +1045,8 @@ export interface ShipmentHistorySummary {
   returned: number;
   cancelled: number;
   collectedTotal: number;
+  /** Tiền mặt đã thu mà chủ shop chưa xác nhận nhận (shipper còn đang giữ). */
+  unremittedTotal: number;
 }
 
 export interface ShipmentHistoryQuery extends PageQuery {
@@ -1060,7 +1062,32 @@ export interface ShipmentHistoryPage extends Paginated<ShipmentHistoryItem> {
 }
 
 /** `GET /shipments/:id` và kết quả mọi thao tác ghi – kèm nhật trình. */
-export interface Shipment extends ShipmentSummary {
+/** Một dòng hàng trong kiện của lần giao. */
+export interface ShipmentItem {
+  orderItemId: string;
+  productName: string | null;
+  sku: string | null;
+  variantLabel: string | null;
+  quantity: number;
+  /** Tên combo khi dòng là món trong combo. */
+  comboName: string | null;
+  isCustom: boolean;
+  customization: {
+    note: string | null;
+    specs: { name: string; value: string; unit: string | null }[];
+  } | null;
+}
+
+export interface Shipment extends Omit<ShipmentSummary, "order"> {
+  order: ShipmentSummary["order"] & {
+    grandTotal: number;
+    shippingFee: number;
+    /** Khách đã trả (cọc + các khoản đã nhận). */
+    paidAmount: number;
+    note: string | null;
+  };
+  /** Hàng trong kiện của lần giao này. */
+  items: ShipmentItem[];
   events: ShipmentEvent[];
   /** Khoản thu QR lúc giao (nếu đã chọn QR), để mở lại mã QR; `null` khi không có. */
   payment: ShipmentQrPayment | null;
@@ -1070,6 +1097,8 @@ export interface ShipmentQuery extends PageQuery {
   status?: ShipmentStatus;
   carrierType?: CarrierType;
   driverId?: string;
+  /** Nơi xuất hàng của kiện (chi nhánh hoặc kho), theo ô chọn nơi ở thanh bên. */
+  locationId?: string;
   /** `YYYY-MM-DD`, trọn ngày theo giờ Việt Nam. */
   from?: string;
   to?: string;
@@ -1184,6 +1213,8 @@ export interface OrderReturn {
 export interface OrderReturnQuery extends PageQuery {
   status?: OrderReturnStatus;
   orderId?: string;
+  /** Chi nhánh bán của đơn gốc. */
+  branchId?: string;
 }
 
 export interface CreateOrderReturnPayload {

@@ -13,6 +13,7 @@ import { ReadyOrdersTab } from "./components/ready-orders-tab";
 import { ShipmentDetailSheet } from "./components/shipment-detail-sheet";
 import { ShipmentsTab } from "./components/shipments-tab";
 import { shipmentActions } from "./components/shipment-ui";
+import { useLocationLabel } from "@/hooks/use-location-label";
 
 /** Trạng thái lấy từ URL; giá trị lạ coi như không lọc. */
 function shipmentStatusFromUrl(value: string | null): ShipmentStatus | undefined {
@@ -29,6 +30,8 @@ export default function ShipmentsPage() {
 }
 
 function ShipmentsScreen() {
+  const locationLabel = useLocationLabel();
+
   // Mở tab và chi tiết theo URL.
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "shipments" ? "shipments" : "ready";
@@ -48,7 +51,7 @@ function ShipmentsScreen() {
     <div className="flex flex-col gap-6 px-4 lg:px-6">
       <PageHeader
         breadcrumbs={[{ label: "Trang chủ", href: "/dashboard" }, { label: "Vận hành" }, { label: "Giao hàng" }]}
-        title="Giao hàng"
+        title={`Giao hàng - ${locationLabel}`}
         description="Giao đơn đã đóng gói cho shipper và theo dõi từng lần giao."
         actions={
           <Button variant="outline" onClick={reload}>

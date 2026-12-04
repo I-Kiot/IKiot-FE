@@ -675,7 +675,6 @@ function OrderDraftForm({
             }
             location={stockLocation}
             allowOutOfStock
-            hideQuickItems
           />
           <p className="text-xs text-muted-foreground">
             Tồn kho chỉ để tham khảo
