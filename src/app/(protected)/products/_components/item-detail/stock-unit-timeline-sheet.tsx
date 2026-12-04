@@ -66,7 +66,7 @@ function eventRef(
     case "ORDER_RETURN":
       return {
         label: code ? `Đơn hoàn ${code}` : "Đơn hoàn",
-        href: allows(role, "order_returns", "read") ? "/order-returns" : null,
+        href: allows(role, "returns", "read") ? "/order-returns" : null,
       };
     case "PRODUCTION_REQUEST":
       return {
