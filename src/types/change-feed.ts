@@ -13,6 +13,8 @@ export const CHANGE_RESOURCES = {
   PRODUCTION_DELIVERIES: "production-deliveries",
   STOCK_MOVEMENTS: "stock-movements",
   ORDER_RETURNS: "order-returns",
+  STOCK_UNITS: "stock-units",
+  WAREHOUSE_LAYOUTS: "warehouse-layouts",
 } as const;
 
 export type ChangeResource = (typeof CHANGE_RESOURCES)[keyof typeof CHANGE_RESOURCES];
@@ -78,7 +80,17 @@ export type ChangeAction =
   | "RETURN_RECEIVED"
   | "RETURN_INSPECTED"
   | "RETURN_CANCELLED"
-  | "RETURN_REPLACEMENT_LINKED";
+  | "RETURN_REPLACEMENT_LINKED"
+  // Theo dõi từng chiếc
+  | "STOCK_UNIT_TRACKING_CHANGED"
+  | "STOCK_UNITS_MOVED"
+  // Sơ đồ kho
+  | "WAREHOUSE_LAYOUT_UPDATED"
+  | "STORAGE_NODE_CREATED"
+  | "STORAGE_NODE_UPDATED"
+  | "STORAGE_NODE_DELETED"
+  | "STORAGE_PLACEMENT_CHANGED"
+  | "RACK_TEMPLATE_CHANGED";
 
 export interface EntityChangedEvent {
   /** Một cho mỗi request / lần phát; dùng để hai màn hình không hiện hai toast cho cùng một sự kiện. */

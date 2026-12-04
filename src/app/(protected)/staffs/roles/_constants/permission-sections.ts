@@ -245,6 +245,33 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
           },
         ],
       },
+      {
+        title: 'Từng chiếc & sơ đồ kho',
+        items: [
+          { keys: ['stock_units:read'], label: 'Xem từng chiếc (serial)', hint: 'Tra serial, xem đường đi và lịch sử từng chiếc' },
+          {
+            keys: ['stock_units:manage'],
+            label: 'Bật / tắt theo dõi từng chiếc',
+            hint: 'Sinh serial cho tồn hiện có của một sản phẩm',
+            requires: ['stock_units:read'],
+            level: 'manager',
+          },
+          {
+            keys: ['stock_units:move'],
+            label: 'Cất hàng và đổi ô',
+            hint: 'Đặt chiếc vào ô trong kho, chuyển chiếc sang ô khác',
+            requires: ['stock_units:read'],
+          },
+          { keys: ['warehouse_layout:read'], label: 'Xem sơ đồ kho', hint: 'Mặt bằng 2D, 3D và nội dung từng ô' },
+          {
+            keys: ['warehouse_layout:update'],
+            label: 'Sửa sơ đồ kho',
+            hint: 'Vẽ mặt bằng, thêm kệ / khu, sửa mẫu kệ và hàng đặt trong ô',
+            requires: ['warehouse_layout:read'],
+            level: 'manager',
+          },
+        ],
+      },
     ],
   },
   {

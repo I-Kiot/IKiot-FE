@@ -415,6 +415,29 @@ export const ERROR_MESSAGES = {
   SALES_CHANNEL_AUTH_FAILED: "Kết nối với sàn thất bại",
   SALES_CHANNEL_NOT_CONFIGURED: "Kết nối sàn chưa được cấu hình trên máy chủ",
   SALES_CHANNEL_NOT_FOUND: "Không tìm thấy kênh bán",
+  // Theo dõi từng chiếc (serial)
+  STOCK_UNIT_NOT_FOUND: "Không tìm thấy chiếc hàng này",
+  STOCK_UNIT_WRONG_ITEM: "Serial này thuộc sản phẩm khác, không đúng mặt hàng đang thao tác",
+  STOCK_UNIT_NOT_AVAILABLE: "Chiếc này không còn sẵn sàng (đã bán, đang giao hoặc không ở nơi này)",
+  STOCK_UNIT_DUPLICATE_IN_REQUEST: "Có serial bị trùng trong cùng một lần quét",
+  STOCK_UNIT_COUNT_EXCEEDS: "Số serial quét vượt quá số lượng của dòng hàng",
+  STOCK_UNIT_COUNT_MISMATCH: "Số serial quét phải bằng đúng số lượng của dòng hàng",
+  STOCK_UNIT_STATE_CONFLICT: "Trạng thái chiếc hàng vừa thay đổi, vui lòng tải lại và thử lại",
+  STOCK_UNIT_TRACKING_IN_USE: "Không tắt được theo dõi từng chiếc vì vẫn còn chiếc đang tồn, đang đóng gói hoặc đang vận chuyển",
+  STOCK_UNIT_TRACKING_UNSUPPORTED: "Combo và dịch vụ không theo dõi được từng chiếc",
+  STOCK_UNIT_OPENING_TOO_LARGE: "Tồn hiện tại quá nhiều để bật theo dõi từng chiếc một lần (tối đa 5000 chiếc)",
+  // Sơ đồ kho
+  STORAGE_NODE_NOT_FOUND: "Không tìm thấy vị trí trong sơ đồ kho",
+  STORAGE_NODE_CODE_TAKEN: "Mã vị trí đã tồn tại trong sơ đồ này",
+  STORAGE_NODE_NOT_EMPTY: "Vị trí vẫn còn hàng nên không thể xoá hoặc dựng lại",
+  STORAGE_NODE_NOT_HOLDING: "Vị trí này không phải ô chứa hàng (cần chọn ô, khu sàn hoặc khu trưng bày)",
+  STORAGE_NODE_WRONG_LOCATION: "Vị trí này thuộc kho hoặc chi nhánh khác",
+  STORAGE_NODE_FULL: "Ô đã đầy, vượt quá sức chứa",
+  STORAGE_LAYOUT_STALE: "Sơ đồ vừa được người khác chỉnh sửa. Hãy tải lại rồi sắp xếp lại",
+  STORAGE_LAYOUT_LOCATION_DENIED: "Bạn không có quyền thao tác sơ đồ của nơi này",
+  RACK_TEMPLATE_NOT_FOUND: "Không tìm thấy mẫu kệ",
+  RACK_TEMPLATE_INVALID: "Thông số mẫu kệ không hợp lệ",
+  RACK_TEMPLATE_NAME_TAKEN: "Đã có mẫu kệ cùng tên",
 } as const;
 
 export type ApiErrorCode = keyof typeof ERROR_MESSAGES;
