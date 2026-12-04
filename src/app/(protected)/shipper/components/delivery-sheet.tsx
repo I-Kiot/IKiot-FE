@@ -20,6 +20,7 @@ import { useCountdown } from "@/hooks/use-countdown";
 import { QrCountdown } from "@/components/qr-countdown";
 import {
   type Shipment,
+  type ShipmentItem,
   type ShipmentQrPayment,
 } from "@/types/order-flow";
 import { ShipmentNoteDialog } from "../../shipments/components/shipment-detail-sheet";
@@ -69,6 +70,42 @@ function Field({
       <span className="text-muted-foreground">{label}</span>
       <span>{children || "—"}</span>
     </div>
+  );
+}
+
+/** Hàng trong kiện: tên, phân loại, SKU, số lượng, thông số làm riêng. */
+function ShipmentItems({ items }: { items: ShipmentItem[] }) {
+  if (items.length === 0) {
+    return <p className="text-sm text-muted-foreground">Không có dòng hàng nào.</p>;
+  }
+  return (
+    <ul className="divide-y rounded-md border">
+      {items.map((item) => (
+        <li key={item.orderItemId} className="flex gap-3 p-3 text-sm">
+          <div className="min-w-0 flex-1 space-y-0.5">
+            <p className="font-medium">{item.productName ?? item.sku ?? "—"}</p>
+            {item.comboName && (
+              <p className="text-xs text-muted-foreground">Thuộc combo: {item.comboName}</p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              {[item.variantLabel, item.sku].filter(Boolean).join(" · ")}
+            </p>
+            {item.isCustom && item.customization && (
+              <div className="mt-1 rounded bg-muted px-2 py-1 text-xs">
+                <span className="font-medium">Làm riêng: </span>
+                {item.customization.specs
+                  .map((spec) => `${spec.name}: ${spec.value}${spec.unit ? ` ${spec.unit}` : ""}`)
+                  .join("; ")}
+                {item.customization.note && (
+                  <p className="text-muted-foreground">{item.customization.note}</p>
+                )}
+              </div>
+            )}
+          </div>
+          <span className="shrink-0 font-semibold">×{item.quantity}</span>
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -311,12 +348,27 @@ export function DeliverySheet({
               <Field label="Lắp đặt">
                 {shipment.requiresInstallation ? "Có" : "Không"}
               </Field>
+              <Field label="Ghi chú giao">{shipment.note}</Field>
+              <Field label="Ghi chú đơn">{shipment.order.note}</Field>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Hàng trong kiện</p>
+              <ShipmentItems items={shipment.items} />
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm font-medium">Tiền</p>
+              <Field label="Tổng đơn">{formatVND(shipment.order.grandTotal)}</Field>
+              {shipment.order.shippingFee > 0 && (
+                <Field label="Gồm phí ship">{formatVND(shipment.order.shippingFee)}</Field>
+              )}
+              <Field label="Khách đã trả">{formatVND(shipment.order.paidAmount)}</Field>
               <Field label="Còn phải thu">
                 <span className="font-semibold">
                   {amountDueText(shipment)}
                 </span>
               </Field>
-              <Field label="Ghi chú">{shipment.note}</Field>
             </div>
 
             {/* Mới được gán: tới kho lấy hàng rồi xác nhận thì đơn mới sang ĐVVC đã lấy hàng (chốt 2026-10-15). */}
