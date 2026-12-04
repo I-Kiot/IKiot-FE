@@ -63,10 +63,12 @@ interface Props {
   onSelect: (ids: string[]) => void;
   onMove: (id: string, patch: Partial<NodeDraft>) => void;
   canEdit: boolean;
+  /** Node (kể cả ô con) khớp tìm kiếm; ô con hiện bằng kệ chứa nó. */
+  highlightIds?: readonly string[];
 }
 
 /** Mặt bằng 2D bằng SVG thuần, đơn vị mét: kéo nền để pan, lăn chuột để zoom, kéo node gốc có snap. */
-export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, canEdit }: Props) {
+export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, canEdit, highlightIds }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; h: number } | null>(null);
   // Null = chưa chỉnh tay, dùng khung vừa sàn.
@@ -76,6 +78,18 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
   const rootNodes = useMemo(() => nodes.filter(isRootNode), [nodes]);
   const violations = useMemo(() => findViolations(nodes, layout.width, layout.depth), [nodes, layout]);
   const selected = useMemo(() => new Set(selectedIds), [selectedIds]);
+  // Quy mọi node khớp về node gốc hiện trên mặt bằng.
+  const litRoots = useMemo(() => {
+    if (!highlightIds?.length) return null;
+    const byId = new Map(nodes.map((n) => [n.id, n]));
+    const set = new Set<string>();
+    for (const id of highlightIds) {
+      let cur = byId.get(id);
+      while (cur && !isRootNode(cur) && cur.parentId) cur = byId.get(cur.parentId);
+      if (cur) set.add(cur.id);
+    }
+    return set;
+  }, [highlightIds, nodes]);
 
   // Theo dõi kích thước khung để viewBox luôn khớp tỉ lệ pixel.
   useEffect(() => {
@@ -288,6 +302,7 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
                   node={node}
                   bad={violations.has(node.id)}
                   isSelected={selected.has(node.id)}
+                  lit={litRoots ? litRoots.has(node.id) : null}
                   editable={canEdit}
                   onPointerDown={(e) => startNodeDrag(e, node)}
                 />
@@ -337,12 +352,15 @@ function NodeShape({
   node,
   bad,
   isSelected,
+  lit,
   editable,
   onPointerDown,
 }: {
   node: StorageNodeDto;
   bad: boolean;
   isSelected: boolean;
+  /** Null = không đang tìm; true sáng nổi, false mờ. */
+  lit: boolean | null;
   editable: boolean;
   onPointerDown: (e: React.PointerEvent) => void;
 }) {
@@ -356,6 +374,7 @@ function NodeShape({
     <g
       onPointerDown={onPointerDown}
       className={editable ? "cursor-move" : "cursor-pointer"}
+      opacity={lit === false ? 0.3 : 1}
     >
       <g transform={`translate(${r.cx} ${r.cy}) rotate(${r.rotation})`}>
         <rect
@@ -392,6 +411,19 @@ function NodeShape({
             strokeWidth={1}
             strokeDasharray="4 3"
             vectorEffect="non-scaling-stroke"
+          />
+        ) : null}
+        {lit ? (
+          <rect
+            x={-r.w / 2 - 0.1}
+            y={-r.d / 2 - 0.1}
+            width={r.w + 0.2}
+            height={r.d + 0.2}
+            fill="none"
+            className="stroke-amber-500"
+            strokeWidth={4}
+            vectorEffect="non-scaling-stroke"
+            pointerEvents="none"
           />
         ) : null}
         {isSelected ? (
