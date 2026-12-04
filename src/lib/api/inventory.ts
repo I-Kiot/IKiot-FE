@@ -4,6 +4,8 @@ import client from "@/lib/api/client";
 export interface DamagedStockPayload {
   quantity: number;
   orderItemId?: string;
+  /** Serial các chiếc thao tác (SKU theo dõi từng chiếc); có thì `quantity` bằng số serial. */
+  serials?: string[];
   note?: string;
 }
 

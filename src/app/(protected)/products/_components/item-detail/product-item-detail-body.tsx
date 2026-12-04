@@ -29,6 +29,7 @@ import {
   allows,
   canRemoveInventoryLocation,
   canManageDamaged,
+  canReadStockUnits,
   canUpdateProduct,
 } from "@/components/sidebar/constants/role-permissions";
 import { DamagedStockDialog } from "../dialogs/damaged-stock-dialog";
@@ -698,14 +699,13 @@ export function ProductItemDetailBody({
               />
               {/* Từng chiếc (serial): chỉ hàng hoá thường và người có quyền xem chiếc. */}
               {item.itemType === "PRODUCT" &&
-                allows(role, "stock_units", "read") && (
+                canReadStockUnits(role) && (
                   <ProductItemUnits
                     itemId={item.id}
                     trackingMode={item.trackingMode ?? "NONE"}
-                    locations={(item.stockDetails ?? []).map((d) => ({
-                      id: d.location.id,
-                      name: d.location.name,
-                    }))}
+                    stockDetails={item.stockDetails ?? []}
+                    sku={item.sku}
+                    onItemChanged={onDamagedChanged}
                   />
                 )}
               {descriptionSection}
