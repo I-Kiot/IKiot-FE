@@ -15,6 +15,9 @@ import { warehouseApi } from "@/lib/api/warehouse";
 import { useAuthStore } from "@/store/auth-store";
 import { canUpdateWarehouseLayout } from "@/components/sidebar/constants/role-permissions";
 import { useWarehouseLayout } from "./use-warehouse-layout";
+import { LayoutEditor2D } from "./layout-editor-2d";
+import { NodeInspector } from "./node-inspector";
+import { Warehouse3DView } from "./warehouse-3d-view";
 
 /** Tên nơi cho tiêu đề; biết loại từ `?type=` thì gọi đúng một API, không thì thử kho rồi chi nhánh. */
 function useLocationName(locationId: string, type: string | null): string | null {
@@ -95,8 +98,10 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
   const canEdit = canUpdateWarehouseLayout(role);
   const locationName = useLocationName(locationId, searchParams.get("type"));
   const wl = useWarehouseLayout(locationId);
-  // Node đang chọn, FE-6 / FE-8 / FE-9 điền vào.
-  const [selectedNodeId] = useState<string | null>(null);
+  // Các node đang chọn (Shift chọn nhiều); chọn đúng một node thì mới hiện chi tiết.
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const selectedNodeId = selectedIds.length === 1 ? selectedIds[0] : null;
+  const selectedNode = selectedNodeId ? (wl.nodes.find((n) => n.id === selectedNodeId) ?? null) : null;
 
   const title = locationName ? `Sơ đồ kho - ${locationName}` : "Sơ đồ kho";
 
@@ -161,22 +166,41 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
                 <TabsTrigger value="3d">Xem 3D</TabsTrigger>
               </TabsList>
               <TabsContent value="2d">
-                {/* FE-6: thay bằng LayoutEditor2D (nodes, drafts, moveNode, selectedNodeId). */}
-                <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                  Mặt bằng 2D ({wl.nodes.length} vị trí)
-                </div>
+                <LayoutEditor2D
+                  layout={wl.layout}
+                  nodes={wl.nodes}
+                  selectedIds={selectedIds}
+                  onSelect={setSelectedIds}
+                  onMove={wl.moveNode}
+                  canEdit={canEdit}
+                />
               </TabsContent>
               <TabsContent value="3d">
-                {/* FE-8: thay bằng Warehouse3DView (nodes, occupancy, selectedNodeId). */}
-                <div className="flex h-96 items-center justify-center rounded-lg border border-dashed text-sm text-muted-foreground">
-                  Xem 3D
-                </div>
+                <Warehouse3DView
+                  layout={wl.layout}
+                  nodes={wl.nodes}
+                  occupancy={wl.occupancy?.nodes}
+                  selectedNodeId={selectedNodeId}
+                  onSelect={(id) => setSelectedIds([id])}
+                />
               </TabsContent>
             </Tabs>
 
             {/* Panel bên phải: FE-6 (NodeInspector), FE-9 (BinContentsPanel). */}
             <aside className="rounded-lg border p-3 text-sm text-muted-foreground">
-              {selectedNodeId ? null : "Chọn một kệ hoặc ô để xem chi tiết."}
+              {selectedNode ? (
+                <NodeInspector
+                  node={selectedNode}
+                  canEdit={canEdit}
+                  onMove={wl.moveNode}
+                  onChanged={wl.reload}
+                  onDeleted={() => setSelectedIds([])}
+                />
+              ) : selectedIds.length > 1 ? (
+                `Đang chọn ${selectedIds.length} vị trí. Nhấn R để xoay 90°.`
+              ) : (
+                "Chọn một kệ hoặc ô để xem chi tiết."
+              )}
             </aside>
           </div>
         </>
