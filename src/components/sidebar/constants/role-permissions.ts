@@ -62,6 +62,13 @@ export function canDeleteProduct(role?: string | null): boolean {
   return allows(role, 'products', 'delete');
 }
 
+export function canUpdateCustomer(role?: string | null): boolean {
+  return allows(role, 'customers', 'update');
+}
+export function canDeleteCustomer(role?: string | null): boolean {
+  return allows(role, 'customers', 'delete');
+}
+
 export function canViewBrands(role?: string | null): boolean {
   return allows(role, 'brands', 'read');
 }
