@@ -16,7 +16,6 @@ import {
 } from "@/components/sidebar/utils/get-sidebar";
 import { canViewBilling } from "@/components/sidebar/constants/role-permissions";
 import { UnauthorizedPage } from "@/components/unauthorized";
-import { PageFooterProvider, PageFooterSlot } from "@/components/layouts/page-footer";
 
 function RoutePermissionGuard({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
@@ -115,9 +114,8 @@ export default function DashboardLayout({
               />
               {/* min-w-0 để bảng rộng cuộn trong khung. */}
               <SidebarInset className="h-svh min-w-0 overflow-hidden">
-                <PageFooterProvider>
                   <SiteHeader />
-                  {/* Chỉ vùng này cuộn: header và chân trang (phân trang) đứng yên, thanh cuộn không lên tới header. */}
+                  {/* Chỉ vùng này cuộn: header đứng yên, thanh cuộn không lên tới header. */}
                   <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="@container/main flex flex-1 flex-col gap-2">
                       <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
@@ -125,16 +123,13 @@ export default function DashboardLayout({
                       </div>
                     </div>
                   </div>
-                  <PageFooterSlot />
-                </PageFooterProvider>
               </SidebarInset>
             </>
           ) : (
             <>
               <SidebarInset className="h-svh min-w-0 overflow-hidden">
-                <PageFooterProvider>
                   <SiteHeader />
-                  {/* Chỉ vùng này cuộn: header và chân trang (phân trang) đứng yên, thanh cuộn không lên tới header. */}
+                  {/* Chỉ vùng này cuộn: header đứng yên, thanh cuộn không lên tới header. */}
                   <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="@container/main flex flex-1 flex-col gap-2">
                       <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
@@ -142,8 +137,6 @@ export default function DashboardLayout({
                       </div>
                     </div>
                   </div>
-                  <PageFooterSlot />
-                </PageFooterProvider>
               </SidebarInset>
               <AppSidebar
                 variant={config.variant}

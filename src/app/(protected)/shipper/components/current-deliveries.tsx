@@ -3,6 +3,9 @@
 // Tab "Đang giao": lọc trên trình duyệt, khoảng ngày theo ngày hẹn giao.
 
 import { useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { DataTableEmpty } from "@/components/data-table/data-table-empty";
+import { DataTableLoading } from "@/components/data-table/data-table-loading";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -58,8 +61,23 @@ function amountDueCell(shipment: ShipmentSummary): string {
   return amountDueText(shipment);
 }
 
-/** Bảng các đơn đang giao. */
-function CurrentTable({ shipments, onOpen }: { shipments: ShipmentSummary[]; onOpen: (id: string) => void }) {
+const COLUMN_COUNT = 6;
+
+/** Thông báo trong dòng gộp khi bảng không có dòng nào. */
+type EmptyState = { title: string; description?: ReactNode | null };
+
+/** Bảng các đơn đang giao; không có dòng nào thì vẫn hiện tiêu đề cột và một dòng thông báo. */
+function CurrentTable({
+  shipments,
+  loading,
+  empty,
+  onOpen,
+}: {
+  shipments: ShipmentSummary[];
+  loading: boolean;
+  empty: EmptyState;
+  onOpen: (id: string) => void;
+}) {
   return (
     <div className="overflow-x-auto rounded-md border bg-card">
       <Table>
@@ -100,6 +118,10 @@ function CurrentTable({ shipments, onOpen }: { shipments: ShipmentSummary[]; onO
               </TableCell>
             </TableRow>
           ))}
+          {loading && <DataTableLoading columnCount={COLUMN_COUNT} />}
+          {!loading && shipments.length === 0 && (
+            <DataTableEmpty columnCount={COLUMN_COUNT} title={empty.title} description={empty.description} />
+          )}
         </TableBody>
       </Table>
     </div>
@@ -193,6 +215,25 @@ export function CurrentDeliveries({ state, onOpen }: { state: MineState; onOpen:
     setSearch("");
     setPage(1);
   };
+
+  // Ngày sai đã có câu báo lỗi đỏ phía trên, ở đây chỉ nói vì sao bảng trống.
+  let emptyState: EmptyState;
+  if (state.status === "error") {
+    emptyState = { title: "Không tải được danh sách", description: "Bấm Tải lại để thử lại" };
+  } else if (dateInvalid) {
+    emptyState = { title: "Không có đơn nào", description: "Sửa lại khoảng ngày để xem đơn" };
+  } else if (shipments.length === 0) {
+    emptyState = { title: "Bạn không có đơn nào cần giao", description: "Đơn được giao cho bạn sẽ hiện ở đây" };
+  } else {
+    emptyState = {
+      title: "Không có đơn nào khớp bộ lọc",
+      description: (
+        <button className="cursor-pointer underline" onClick={clearFilters}>
+          Bỏ lọc
+        </button>
+      ),
+    };
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -293,31 +334,17 @@ export function CurrentDeliveries({ state, onOpen }: { state: MineState; onOpen:
         </p>
       )}
 
-      {state.status === "loading" && <p className="text-center text-muted-foreground">Đang tải...</p>}
-      {state.status === "error" && (
-        <p className="text-center text-muted-foreground">Không tải được danh sách - bấm Tải lại để thử lại</p>
-      )}
-      {ready && shipments.length === 0 && (
-        <p className="text-center text-muted-foreground">Bạn không có đơn nào cần giao</p>
-      )}
-      {ready && shipments.length > 0 && !dateInvalid && visible.length === 0 && (
-        <p className="text-center text-muted-foreground">
-          Không có đơn nào khớp bộ lọc -{" "}
-          <button className="underline" onClick={clearFilters}>
-            bỏ lọc
-          </button>
+      {ready && !dateInvalid && visible.length > 0 && filtered && (
+        <p className="text-sm text-muted-foreground">
+          {visible.length}/{shipments.length} đơn
         </p>
       )}
-      {ready && !dateInvalid && visible.length > 0 && (
-        <>
-          {filtered && (
-            <p className="text-sm text-muted-foreground">
-              {visible.length}/{shipments.length} đơn
-            </p>
-          )}
-          <CurrentTable shipments={pageRows} onOpen={onOpen} />
-        </>
-      )}
+      <CurrentTable
+        shipments={ready && !dateInvalid ? pageRows : []}
+        loading={state.status === "loading"}
+        empty={emptyState}
+        onOpen={onOpen}
+      />
 
       {ready && !dateInvalid && (
         <DataTablePagination

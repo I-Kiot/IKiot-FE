@@ -22,6 +22,14 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
@@ -30,6 +38,7 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
 
 const ORDERS_URL = "/sales/orders";
@@ -74,6 +83,9 @@ export function NavMain({
   }[];
 }) {
   const pathname = usePathname();
+  // Thu gọn còn icon thì danh sách con bị ẩn, nên mục cha mở một menu bật sang phải thay vì xổ xuống.
+  const { state: sidebarState, isMobile } = useSidebar();
+  const iconOnly = sidebarState === "collapsed" && !isMobile;
   const activeUrl = activeMenuUrl(
     pathname,
     items.flatMap((item) => [item.url, ...(item.items ?? []).map((subItem) => subItem.url)]),
@@ -230,7 +242,45 @@ export function NavMain({
             className="group/collapsible"
           >
             <SidebarMenuItem>
-              {item.items?.length ? (
+              {item.items?.length && iconOnly ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <SidebarMenuButton
+                      tooltip={item.title}
+                      className="relative cursor-pointer"
+                      isActive={item.items.some((subItem) => subItem.url === activeUrl)}
+                    >
+                      {item.icon && <item.icon />}
+                      <span>{item.title}</span>
+                      {parentAlertCount(item.items) > 0 && (
+                        <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-rose-500" />
+                      )}
+                    </SidebarMenuButton>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-52">
+                    <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {item.items.map((subItem) => (
+                      <DropdownMenuItem
+                        key={subItem.title}
+                        asChild
+                        className={`cursor-pointer ${subItem.url === activeUrl ? "bg-accent font-medium" : ""}`}
+                      >
+                        <Link href={subItem.url}>
+                          <span className="min-w-0 flex-1">{subItem.title}</span>
+                          {alertByUrl[subItem.url] && (
+                            <CountBadge
+                              className="ml-auto"
+                              count={alertByUrl[subItem.url].count}
+                              label={alertByUrl[subItem.url].label}
+                            />
+                          )}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : item.items?.length ? (
                 <>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton tooltip={item.title} className="cursor-pointer">

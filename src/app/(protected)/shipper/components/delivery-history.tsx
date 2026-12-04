@@ -3,6 +3,9 @@
 // Tab "Lịch sử giao".
 
 import { useEffect, useMemo, useState } from "react";
+import type { ReactNode } from "react";
+import { DataTableEmpty } from "@/components/data-table/data-table-empty";
+import { DataTableLoading } from "@/components/data-table/data-table-loading";
 import { DataTablePagination } from "@/components/data-table/data-table-pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -60,14 +63,23 @@ const formatDateTime = (iso: string) =>
     year: "numeric",
   });
 
-/** Bảng lịch sử giao. */
+const COLUMN_COUNT = 6;
+
+/** Thông báo trong dòng gộp khi bảng không có dòng nào. */
+type EmptyState = { title: string; description?: ReactNode | null };
+
+/** Bảng lịch sử giao; không có dòng nào thì vẫn hiện tiêu đề cột và một dòng thông báo. */
 function HistoryTable({
   items,
   dimmed,
+  loading,
+  empty,
   onOpen,
 }: {
   items: ShipmentHistoryItem[];
   dimmed: boolean;
+  loading: boolean;
+  empty: EmptyState;
   onOpen: (id: string) => void;
 }) {
   return (
@@ -118,6 +130,10 @@ function HistoryTable({
               </TableRow>
             );
           })}
+          {loading && <DataTableLoading columnCount={COLUMN_COUNT} />}
+          {!loading && items.length === 0 && (
+            <DataTableEmpty columnCount={COLUMN_COUNT} title={empty.title} description={empty.description} />
+          )}
         </TableBody>
       </Table>
     </div>
@@ -193,6 +209,23 @@ export function DeliveryHistory({ initialOpenId = null }: { initialOpenId?: stri
   const loading = !dateInvalid && result?.key !== requestKey;
   // Giữ số liệu lần trước trong lúc tải lại để các thẻ không nhấp nháy.
   const latest = result && !result.error ? result.page : null;
+
+  // Ngày sai đã có câu báo lỗi đỏ phía trên, ở đây chỉ nói vì sao bảng trống.
+  let emptyState: EmptyState;
+  if (result?.key === requestKey && result.error) {
+    emptyState = {
+      title: "Không tải được lịch sử",
+      description: (
+        <button className="cursor-pointer underline" onClick={() => setReloadKey((key) => key + 1)}>
+          Thử lại
+        </button>
+      ),
+    };
+  } else if (dateInvalid) {
+    emptyState = { title: "Không có đơn nào", description: "Sửa lại khoảng ngày để xem lịch sử" };
+  } else {
+    emptyState = { title: "Không có đơn nào trong khoảng này", description: "Thử đổi khoảng ngày hoặc từ khoá tìm kiếm" };
+  }
   const summary = latest?.summary;
 
   const pickStatus = (next: StatusFilter) => {
@@ -299,21 +332,13 @@ export function DeliveryHistory({ initialOpenId = null }: { initialOpenId?: stri
       </div>
       {dateInvalid && <p className="text-sm text-destructive">Ngày bắt đầu phải trước ngày kết thúc.</p>}
 
-      {!dateInvalid && loading && !latest && <p className="text-center text-muted-foreground">Đang tải...</p>}
-      {!dateInvalid && result?.key === requestKey && result.error && (
-        <p className="text-center text-muted-foreground">
-          Không tải được lịch sử -{" "}
-          <button className="underline" onClick={() => setReloadKey((key) => key + 1)}>
-            thử lại
-          </button>
-        </p>
-      )}
-      {!dateInvalid && latest && result?.key === requestKey && latest.data.length === 0 && (
-        <p className="text-center text-muted-foreground">Không có đơn nào trong khoảng này</p>
-      )}
-      {!dateInvalid && latest && latest.data.length > 0 && (
-        <HistoryTable items={latest.data} dimmed={loading} onOpen={setOpenId} />
-      )}
+      <HistoryTable
+        items={!dateInvalid && latest ? latest.data : []}
+        dimmed={loading}
+        loading={!dateInvalid && loading && !latest}
+        empty={emptyState}
+        onOpen={setOpenId}
+      />
 
       {!dateInvalid && (
         <DataTablePagination
