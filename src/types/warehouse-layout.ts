@@ -104,3 +104,147 @@ export interface StorageLayoutDto {
   nodes: StorageNodeDto[];
   templates: RackTemplate[];
 }
+
+/** Loại node tạo tay qua `POST /nodes` (kệ đi qua `/racks`). */
+export type PlainNodeType = "AREA" | "AISLE" | "FLOOR_ZONE" | "DISPLAY_ZONE";
+
+/** `PUT /warehouse-layouts/:locationId`. */
+export interface StorageLayoutPayload {
+  width: number;
+  depth: number;
+  height?: number;
+  gridStep?: number;
+  /** Gửi khi sửa layout đã có, để BE phát hiện sửa chồng. */
+  version?: number;
+}
+
+/** Một node gốc đổi vị trí trong `PUT /arrangement`. */
+export interface ArrangementNodeInput {
+  id: string;
+  posX: number;
+  posY: number;
+  rotation: number;
+  parentId?: string | null;
+}
+
+export interface ArrangementPayload {
+  version: number;
+  nodes: ArrangementNodeInput[];
+}
+
+/** Kết quả `PUT /arrangement`. */
+export interface ArrangementResult {
+  version: number;
+  nodes: StorageNodeDto[];
+}
+
+export interface CreateNodePayload {
+  type: PlainNodeType;
+  parentId?: string | null;
+  code: string;
+  name?: string;
+  posX: number;
+  posY: number;
+  width: number;
+  depth: number;
+  height?: number;
+  rotation?: number;
+  capacity?: number | null;
+}
+
+export interface CreateRackPayload {
+  parentId?: string | null;
+  code: string;
+  name?: string;
+  posX: number;
+  posY: number;
+  rotation?: number;
+  templateId?: string;
+  spec?: RackSpec;
+}
+
+export interface CreateRackResult {
+  rack: StorageNodeDto;
+  children: StorageNodeDto[];
+}
+
+export interface UpdateNodePayload {
+  code?: string;
+  name?: string | null;
+  status?: string;
+  capacity?: number | null;
+  pickSequence?: number | null;
+  posX?: number;
+  posY?: number;
+  posZ?: number;
+  width?: number;
+  depth?: number;
+  height?: number;
+  rotation?: number;
+}
+
+/** Độ đầy một node (`GET /occupancy`). */
+export interface NodeOccupancy {
+  nodeId: string;
+  unitCount: number;
+  damagedCount: number;
+  placementQty: number;
+  skuCount: number;
+  capacity: number | null;
+  /** Null khi node không có sức chứa. */
+  fill: number | null;
+}
+
+export interface OccupancyDto {
+  nodes: NodeOccupancy[];
+  /** Số chiếc IN_STOCK của nơi này chưa được cất vào ô nào. */
+  unplacedUnits: number;
+}
+
+export interface LayoutSearchMatch {
+  nodeId: string;
+  kind: "UNIT" | "PLACEMENT";
+  serialCode?: string;
+  productItemId: string;
+  sku: string;
+  productName: string;
+  quantity: number;
+}
+
+export interface LayoutSearchResult {
+  matches: LayoutSearchMatch[];
+}
+
+/** Một chiếc trong `GET /storage-nodes/:id/contents` (như item của `GET /stock-units`). */
+export interface NodeContentUnit {
+  id: string;
+  serialCode: string;
+  manufacturerSerial: string | null;
+  status: string;
+  isSellable: boolean;
+  transferCount: number;
+  receivedAt: string;
+  lastMovedAt: string | null;
+  productItem: { id: string; sku: string | null; productName: string; productCode: string | null };
+  location: { id: string; name: string; type: string } | null;
+  storageNode: { id: string; code: string; name: string | null } | null;
+}
+
+export interface NodePlacement {
+  productItemId: string;
+  sku: string;
+  productName: string;
+  quantity: number | null;
+  isDefault: boolean;
+}
+
+export interface NodeContentsDto {
+  node: StorageNodeDto;
+  units: NodeContentUnit[];
+  placements: NodePlacement[];
+}
+
+export interface PlacementPayload {
+  quantity?: number | null;
+  isDefault?: boolean;
+}
