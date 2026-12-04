@@ -24,6 +24,8 @@ const LEAF_NAV_PERMISSION: Record<string, PermissionPair | readonly PermissionPa
   // Khách hàng: chỉ người bán hàng (`orders:create`). Không dùng `customers:read`: mọi STAFF đều có nó trong
   // STAFF_BASE_PERMISSIONS, vì ô tìm khách ở form tạo đơn và quầy bán gọi cùng API; BE vì thế không chặn thêm.
   "/customers": ["orders", "create"],
+  // Hoá đơn: BE gate `GET /invoices` bằng `orders:read`, không có quyền thì màn chỉ toàn lỗi 403.
+  "/sales/invoices": ["orders", "read"],
   // Khuyến mãi: cần "Xem danh sách khuyến mãi" (`promotions:read`).
   "/promotions": ["promotions", "read"],
   // Két tiền: chỉ người có một trong hai quyền nhóm "Ca thu ngân" (mở/chốt két, hoặc nhận/bàn giao ca).
