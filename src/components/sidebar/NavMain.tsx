@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -40,6 +40,70 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
+
+/** Grace period for the pointer to cross the gap between the icon and its submenu. */
+const HOVER_CLOSE_DELAY_MS = 150;
+
+/**
+ * Submenu of a collapsed-sidebar icon that opens on hover rather than on click.
+ * - `modal={false}`: a modal menu sets `pointer-events: none` on the page, which fires
+ *   mouseleave on the icon and closes the menu the moment it opens.
+ * - A mouse press is swallowed so clicking an icon that is already open from hover does not
+ *   toggle it shut; touch and the keyboard keep Radix's own open/close.
+ * - No tooltip on the icon: the menu's label already names it.
+ * - `onCloseAutoFocus` is prevented: handing focus back to the icon would open its focus
+ *   styles/tooltip after an item was picked, until the next click elsewhere.
+ */
+function HoverDropdown({ trigger, children }: { trigger: React.ReactElement; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }, []);
+  const show = useCallback(() => {
+    cancelClose();
+    setOpen(true);
+  }, [cancelClose]);
+  const hideSoon = useCallback(() => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_DELAY_MS);
+  }, [cancelClose]);
+
+  useEffect(() => cancelClose, [cancelClose]);
+
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenuTrigger
+        asChild
+        onMouseEnter={show}
+        onMouseLeave={hideSoon}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse") {
+            e.preventDefault();
+            show();
+          }
+        }}
+      >
+        {trigger}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        className="min-w-52"
+        onMouseEnter={show}
+        onMouseLeave={hideSoon}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 const ORDERS_URL = "/sales/orders";
 const IMPORTS_URL = "/exchange/imports";
@@ -243,10 +307,9 @@ export function NavMain({
           >
             <SidebarMenuItem>
               {item.items?.length && iconOnly ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
+                <HoverDropdown
+                  trigger={
                     <SidebarMenuButton
-                      tooltip={item.title}
                       className="relative cursor-pointer"
                       isActive={item.items.some((subItem) => subItem.url === activeUrl)}
                     >
@@ -256,8 +319,8 @@ export function NavMain({
                         <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-rose-500" />
                       )}
                     </SidebarMenuButton>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent side="right" align="start" sideOffset={8} className="min-w-52">
+                  }
+                >
                     <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
                     <DropdownMenuSeparator />
                     {item.items.map((subItem) => (
@@ -278,8 +341,7 @@ export function NavMain({
                         </Link>
                       </DropdownMenuItem>
                     ))}
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                </HoverDropdown>
               ) : item.items?.length ? (
                 <>
                   <CollapsibleTrigger asChild>
