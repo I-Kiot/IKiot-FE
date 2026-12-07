@@ -1,22 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { branchApi } from "@/lib/api/branch";
-import { getCachedUser } from "@/lib/auth";
+import { branchIdOf } from "@/lib/location-key";
 import { useAuthStore } from "@/store/auth-store";
 import type { Branch } from "@/types/branch";
-
-/** Chi nhánh bán hàng của quầy; rỗng thì người bán tự chọn. */
-function lockedBranchId(): string {
-  const user = getCachedUser() as { branchId?: string } | null;
-  if (user?.branchId) return user.branchId;
-  if (typeof window !== "undefined") {
-    const id = localStorage.getItem("activeSwitcherItemId");
-    if (id && localStorage.getItem("activeSwitcherItemType") === "branch" && id !== "all-branches") {
-      return id;
-    }
-  }
-  return "";
-}
 
 /** Một nơi bán: chi nhánh ở /check-out, chi nhánh hoặc kho ở màn tạo đơn. */
 export interface SalesPlace {
@@ -42,9 +29,8 @@ export function useSalesBranch(): SalesBranch {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [ready, setReady] = useState(false);
   const [picked, setPicked] = useState("");
-  // `locationKey` chỉ là tín hiệu switcher đã đổi; giá trị thật được đọc từ storage.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const locked = useMemo(() => lockedBranchId(), [locationKey]);
+  // Chi nhánh ghim ở ô chọn nơi (nhân viên luôn bị ghim vào chi nhánh được gán); rỗng thì người bán tự chọn.
+  const locked = branchIdOf(locationKey) ?? "";
 
   useEffect(() => {
     let stale = false;

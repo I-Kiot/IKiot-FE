@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 import { useCheckoutProducts, type CheckoutLocation } from "../_hooks/use-checkout-products";
 import type { MadeToOrderComponent } from "@/types/product";
 import { useAuthStore } from "@/store/auth-store";
-import { getCachedUser } from "@/lib/auth";
+import { branchIdOf } from "@/lib/location-key";
 
 interface Product {
   id: string;
@@ -68,20 +68,6 @@ function matchRank(
   return 5;
 }
 
-/** Chi nhánh phạm vi bán: chi nhánh gán cho tài khoản, nếu không thì theo switcher sidebar. */
-function resolveBranchId(): string {
-  const cachedUser = getCachedUser() as { branchId?: string } | null;
-  if (cachedUser?.branchId) return cachedUser.branchId;
-  if (typeof window !== "undefined") {
-    const activeSwitcherItemId = localStorage.getItem("activeSwitcherItemId");
-    const activeSwitcherItemType = localStorage.getItem("activeSwitcherItemType");
-    if (activeSwitcherItemId && activeSwitcherItemType === "branch" && activeSwitcherItemId !== "all-branches") {
-      return activeSwitcherItemId;
-    }
-  }
-  return "";
-}
-
 export function ProductSearch({
   onProductSelect,
   location,
@@ -96,12 +82,7 @@ export function ProductSearch({
   const { products, loading } = useCheckoutProducts(query, location);
   const locationKey = useAuthStore((state) => state.locationKey);
   // `stock` là tồn của một chi nhánh hay của toàn shop; quyết định cách ghi nhãn tồn trên badge.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const hasBranchScope = useMemo(
-    () => (location !== undefined ? Boolean(location) : Boolean(resolveBranchId())),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [locationKey, location?.id],
-  );
+  const hasBranchScope = location !== undefined ? Boolean(location) : Boolean(branchIdOf(locationKey));
 
   const results = useMemo(() => {
     const flattened = products.flatMap((product) =>

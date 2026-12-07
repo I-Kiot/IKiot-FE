@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { type User, getCachedUser, setCachedUser } from "@/lib/auth";
+import { ACTIVE_LOCATION_KEY, type User, getCachedUser, setCachedUser } from "@/lib/auth";
 import { getMe, logout as apiLogout } from "@/lib/api/auth";
 import { disablePushNotifications } from "@/lib/fcm";
 import { useNotificationInboxStore } from "@/store/notification-inbox-store";
@@ -9,7 +9,7 @@ function getInitialLocationKey(user: User | null): string {
   if (!user) return "all";
   if (user.role === "TENANT_OWNER") {
     if (typeof window !== "undefined") {
-      return localStorage.getItem("activeLocationKey") || "all";
+      return localStorage.getItem(ACTIVE_LOCATION_KEY) || "all";
     }
     return "all";
   } else {
@@ -58,7 +58,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   setLocationKey: (key: string) => {
     set({ locationKey: key });
     if (typeof window !== "undefined") {
-      localStorage.setItem("activeLocationKey", key);
+      localStorage.setItem(ACTIVE_LOCATION_KEY, key);
     }
   },
 
@@ -97,10 +97,8 @@ export const useAuthStore = create<AuthState>((set) => ({
       }
 
       await apiLogout();
+      // apiLogout đã xoá localStorage (clearCachedUser); ở đây chỉ đặt lại state trong bộ nhớ.
       set({ user: null, isLoading: false, locationKey: "all" });
-      if (typeof window !== "undefined") {
-        localStorage.removeItem("activeLocationKey");
-      }
     } catch (err: any) {
       console.error("Logout error:", err);
       set({ isLoading: false });

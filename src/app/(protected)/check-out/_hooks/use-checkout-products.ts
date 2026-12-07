@@ -3,7 +3,7 @@ import { productApi } from '@/lib/api/product'
 import type { Product, ProductSearchParams } from '@/types/product'
 import { toast } from 'sonner'
 import { useAuthStore } from '@/store/auth-store'
-import { getCachedUser } from '@/lib/auth'
+import { branchIdOf } from '@/lib/location-key'
 
 export type CheckoutLocation = { id: string; type: 'BRANCH' | 'WAREHOUSE' }
 
@@ -19,23 +19,10 @@ export function useCheckoutProducts(searchQuery: string, location?: CheckoutLoca
       return
     }
 
-    const resolveBranchId = (): string => {
-      const cachedUser = getCachedUser() as any;
-      if (cachedUser?.branchId) return cachedUser.branchId;
-      if (typeof window !== "undefined") {
-        const activeSwitcherItemId = localStorage.getItem("activeSwitcherItemId");
-        const activeSwitcherItemType = localStorage.getItem("activeSwitcherItemType");
-        if (activeSwitcherItemId && activeSwitcherItemType === "branch" && activeSwitcherItemId !== "all-branches") {
-          return activeSwitcherItemId;
-        }
-      }
-      return "";
-    };
-
     const delayDebounceFn = setTimeout(async () => {
       setLoading(true)
       try {
-        const branchId = resolveBranchId()
+        const branchId = branchIdOf(locationKey)
         const params: ProductSearchParams = { q: searchQuery, limit: 20, status: 'ACTIVE' }
         if (location !== undefined) {
           if (location) {

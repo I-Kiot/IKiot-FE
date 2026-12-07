@@ -32,6 +32,8 @@ export function useBranchSwitcher() {
   const [dbBranches, setDbBranches] = React.useState<Branch[]>([]);
   const [dbWarehouses, setDbWarehouses] = React.useState<DWBWarehouse[]>([]);
   const [loading, setLoading] = React.useState(true);
+  // Danh sách đầy đủ của chủ shop đã tải thành công; chỉ khi đó mới đủ căn cứ để bỏ nơi đã lưu.
+  const [ownerListsLoaded, setOwnerListsLoaded] = React.useState(false);
   const [activeItem, setActiveItem] = React.useState<SwitcherItem | null>(null);
   const [role, setRole] = React.useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
@@ -100,6 +102,7 @@ export function useBranchSwitcher() {
 
         setDbBranches(fetchedBranches);
         setDbWarehouses(fetchedWarehouses);
+        setOwnerListsLoaded(true);
       } else {
         // Không phải TENANT_OWNER: lấy chi nhánh/kho được gán để hiện tên và địa chỉ
         if (user?.branchId) {
@@ -142,6 +145,25 @@ export function useBranchSwitcher() {
       window.removeEventListener("branches-updated", handleBranchesUpdated);
     };
   }, [fetchBranches]);
+
+  // Nơi đã lưu từ lần trước có thể đã bị xoá hoặc ngừng hoạt động: lúc chọn thì bị chặn, lúc khôi phục thì không.
+  // Chỉ áp dụng cho chủ shop (nhân viên luôn theo nơi được gán) và chỉ khi danh sách tải được, để lỗi mạng
+  // không xoá lựa chọn.
+  React.useEffect(() => {
+    if (!ownerListsLoaded) return;
+    const parsed = parseLocationKey(locationKey);
+    if (!parsed) return;
+    const list: { id: string; name: string; status?: string }[] =
+      parsed.locationType === "BRANCH" ? dbBranches : dbWarehouses;
+    const match = list.find((l) => l.id === parsed.locationId);
+    if (match && match.status !== "INACTIVE") return;
+    setLocationKey("all");
+    toast.info(
+      match
+        ? `"${match.name}" đã ngừng hoạt động, chuyển về xem toàn chuỗi`
+        : "Nơi đang chọn không còn tồn tại, chuyển về xem toàn chuỗi",
+    );
+  }, [ownerListsLoaded, locationKey, dbBranches, dbWarehouses, setLocationKey]);
 
   // Đồng bộ activeItem với locationKey toàn cục
   React.useEffect(() => {
@@ -192,9 +214,6 @@ export function useBranchSwitcher() {
     }
     const key = item.id === "all-branches" ? "all" : `${item.type}-${item.id}`;
     setLocationKey(key);
-    // Tương thích ngược:
-    localStorage.setItem("activeSwitcherItemId", item.id);
-    localStorage.setItem("activeSwitcherItemType", item.type);
     toast.success(`Đã chuyển sang: ${item.name}`);
   };
 

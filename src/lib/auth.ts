@@ -181,8 +181,18 @@ export function setCachedUser(user: User): void {
   localStorage.setItem("user", JSON.stringify(user));
 }
 
-/** Xoá user đã cache. */
+/** Nơi đang chọn ở ô chọn nơi; gắn với người đăng nhập nên xoá cùng user. */
+export const ACTIVE_LOCATION_KEY = "activeLocationKey";
+// Khoá cũ của ô chọn nơi, không còn được đọc hay ghi; xoá để không sót trên máy đã dùng bản trước.
+const LEGACY_LOCATION_KEYS = ["activeSwitcherItemId", "activeSwitcherItemType"];
+
+/**
+ * Xoá user đã cache và nơi đang chọn. Mọi đường đăng xuất đều qua đây (đăng xuất thường, kể cả khi API lỗi,
+ * và refresh token thất bại), nên người đăng nhập sau không thừa hưởng nơi của người trước.
+ */
 export function clearCachedUser(): void {
   if (typeof window === "undefined") return;
   localStorage.removeItem("user");
+  localStorage.removeItem(ACTIVE_LOCATION_KEY);
+  for (const key of LEGACY_LOCATION_KEYS) localStorage.removeItem(key);
 }
