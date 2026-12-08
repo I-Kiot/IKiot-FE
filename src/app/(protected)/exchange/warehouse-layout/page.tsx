@@ -7,8 +7,15 @@ import { Boxes, Building2, Warehouse as WarehouseIcon } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import { branchApi } from "@/lib/api/branch";
 import { warehouseApi } from "@/lib/api/warehouse";
 import { warehouseLayoutApi } from "@/lib/api/warehouse-layout";
@@ -90,47 +97,104 @@ export default function WarehouseLayoutListPage() {
         title="Sơ đồ kho"
         description="Chọn kho hoặc chi nhánh để xem và sắp xếp mặt bằng, kệ và ô chứa hàng."
       />
-      {rows === null ? (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {[0, 1, 2].map((i) => (
-            <Skeleton key={i} className="h-28 w-full" />
-          ))}
-        </div>
-      ) : rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">Bạn chưa được gán kho hoặc chi nhánh nào.</p>
-      ) : (
-        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {rows.map((loc) => {
-            const dto = loc.id in summaries ? summaries[loc.id] : undefined;
-            const Icon = loc.type === "warehouse" ? WarehouseIcon : Building2;
-            return (
-              <Card key={loc.id}>
-                <CardContent className="flex flex-col gap-3 p-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-2">
-                      <Icon className="size-4 shrink-0 text-muted-foreground" />
-                      <span className="truncate font-medium">{loc.name}</span>
-                    </div>
-                    <Badge variant="outline">{loc.type === "warehouse" ? "Kho" : "Chi nhánh"}</Badge>
-                  </div>
-                  {loc.address ? <p className="truncate text-xs text-muted-foreground">{loc.address}</p> : null}
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="flex items-center gap-1 text-sm text-muted-foreground">
-                      <Boxes className="size-4" />
-                      {summarize(dto)}
-                    </span>
-                    <Button asChild size="sm" variant="outline">
-                      <Link href={`/exchange/warehouse-layout/${loc.id}?type=${loc.type}`}>
-                        {dto && !dto.layout && canUpdateWarehouseLayout(role) ? "Tạo sơ đồ" : "Mở"}
-                      </Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+      <div className="rounded-md border">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Tên</TableHead>
+              <TableHead>Loại</TableHead>
+              <TableHead>Địa chỉ</TableHead>
+              <TableHead>Sơ đồ</TableHead>
+              <TableHead className="w-32 text-right" />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <LocationRows rows={rows} summaries={summaries} canCreateLayout={canUpdateWarehouseLayout(role)} />
+          </TableBody>
+        </Table>
+      </div>
     </div>
+  );
+}
+
+const COLUMN_COUNT = 5;
+
+/** Thân bảng: dòng skeleton khi đang tải, dòng thông báo khi trống, còn lại mỗi nơi một dòng. */
+function LocationRows({
+  rows,
+  summaries,
+  canCreateLayout,
+}: {
+  rows: LocationRow[] | null;
+  summaries: Record<string, StorageLayoutDto | null>;
+  canCreateLayout: boolean;
+}) {
+  if (rows === null) {
+    return [0, 1, 2].map((i) => (
+      <TableRow key={i}>
+        <TableCell colSpan={COLUMN_COUNT}>
+          <Skeleton className="h-6 w-full" />
+        </TableCell>
+      </TableRow>
+    ));
+  }
+
+  if (rows.length === 0) {
+    return (
+      <TableRow>
+        <TableCell colSpan={COLUMN_COUNT} className="h-24 text-center text-muted-foreground">
+          Bạn chưa được gán kho hoặc chi nhánh nào.
+        </TableCell>
+      </TableRow>
+    );
+  }
+
+  return rows.map((loc) => {
+    // undefined = tóm tắt của nơi này chưa tải xong.
+    const dto = loc.id in summaries ? summaries[loc.id] : undefined;
+    return <LocationTableRow key={loc.id} loc={loc} dto={dto} canCreateLayout={canCreateLayout} />;
+  });
+}
+
+/** Một dòng kho/chi nhánh: tên, loại, địa chỉ, tóm tắt sơ đồ và nút mở. */
+function LocationTableRow({
+  loc,
+  dto,
+  canCreateLayout,
+}: {
+  loc: LocationRow;
+  dto: StorageLayoutDto | null | undefined;
+  canCreateLayout: boolean;
+}) {
+  const isWarehouse = loc.type === "warehouse";
+  const Icon = isWarehouse ? WarehouseIcon : Building2;
+  // Chỉ mời "Tạo sơ đồ" khi đã biết chắc nơi này chưa có sơ đồ và người dùng được phép tạo.
+  const hasNoLayout = Boolean(dto) && !dto?.layout;
+  const actionLabel = hasNoLayout && canCreateLayout ? "Tạo sơ đồ" : "Mở";
+
+  return (
+    <TableRow>
+      <TableCell>
+        <div className="flex items-center gap-2 font-medium">
+          <Icon className="size-4 shrink-0 text-muted-foreground" />
+          {loc.name}
+        </div>
+      </TableCell>
+      <TableCell>
+        <Badge variant="outline">{isWarehouse ? "Kho" : "Chi nhánh"}</Badge>
+      </TableCell>
+      <TableCell className="max-w-xs truncate text-muted-foreground">{loc.address || "—"}</TableCell>
+      <TableCell>
+        <span className="flex items-center gap-1 text-muted-foreground">
+          <Boxes className="size-4" />
+          {summarize(dto)}
+        </span>
+      </TableCell>
+      <TableCell className="text-right">
+        <Button asChild size="sm" variant="outline">
+          <Link href={`/exchange/warehouse-layout/${loc.id}?type=${loc.type}`}>{actionLabel}</Link>
+        </Button>
+      </TableCell>
+    </TableRow>
   );
 }

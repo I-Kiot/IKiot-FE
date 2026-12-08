@@ -8,6 +8,7 @@ import { PageHeader } from "@/components/page-header";
 import { shipmentApi } from "@/lib/api/shipment";
 import { useLiveTick } from "@/hooks/use-live-refresh";
 import { CHANGE_RESOURCES } from "@/types/change-feed";
+import { History, Truck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { DeliverySheet } from "./components/delivery-sheet";
 import { DeliveryHistory } from "./components/delivery-history";
@@ -59,9 +60,15 @@ function ShipperScreen() {
       <CollectionCards reloadKey={reloadKey} />
 
       <Tabs defaultValue={initialTab} className="w-full">
-        <TabsList>
-          <TabsTrigger value="current">Đang giao</TabsTrigger>
-          <TabsTrigger value="history">Lịch sử giao</TabsTrigger>
+        <TabsList className="w-fit">
+          <TabsTrigger value="current" className="cursor-pointer">
+            <Truck />
+            Đang giao
+          </TabsTrigger>
+          <TabsTrigger value="history" className="cursor-pointer">
+            <History />
+            Lịch sử giao
+          </TabsTrigger>
         </TabsList>
 
         <TabsContent value="current" className="outline-none">

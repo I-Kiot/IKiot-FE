@@ -6,6 +6,7 @@ import { Suspense, useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { PackageCheck, Truck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SHIPMENT_STATUS_LABELS, type HandOverReadyOrder, type ShipmentStatus, type ShipmentSummary } from "@/types/order-flow";
 import { HandOverDialog } from "./components/hand-over-dialog";
@@ -61,9 +62,15 @@ function ShipmentsScreen() {
       />
 
       <Tabs defaultValue={initialTab}>
-        <TabsList>
-          <TabsTrigger value="ready">Chờ vận chuyển</TabsTrigger>
-          <TabsTrigger value="shipments">Theo dõi đơn hàng</TabsTrigger>
+        <TabsList className="w-fit">
+          <TabsTrigger value="ready" className="cursor-pointer">
+            <PackageCheck />
+            Chờ vận chuyển
+          </TabsTrigger>
+          <TabsTrigger value="shipments" className="cursor-pointer">
+            <Truck />
+            Theo dõi đơn hàng
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="ready" className="mt-4">
           <ReadyOrdersTab reloadKey={reloadKey} canHandOver={canHandOver} onHandOver={openHandOver} />
