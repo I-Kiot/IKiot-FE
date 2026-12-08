@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useSearchParams } from "next/navigation";
-import { Loader2, Printer, Save, Undo2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { LayoutGrid, Loader2, PackagePlus, Printer, Save, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { PageHeader } from "@/components/page-header";
@@ -26,7 +26,9 @@ import { allHoldingNodes, toBinLabels } from "./bin-labels";
 import { Warehouse3DView } from "./warehouse-3d-view";
 import { LayoutSearch } from "./layout-search";
 import { BinContentsPanel } from "./bin-contents-panel";
+import { PutawayPanel, isPutawayTarget } from "./putaway-panel";
 import type { LocationType } from "@/types/location";
+import type { StorageNodeDto } from "@/types/warehouse-layout";
 
 /** Tên nơi cho tiêu đề; biết loại từ `?type=` thì gọi đúng một API, không thì thử kho rồi chi nhánh. */
 function useLocationName(locationId: string, type: string | null): string | null {
@@ -103,9 +105,14 @@ function LayoutSizeForm({
 
 export function LayoutWorkspace({ locationId }: { locationId: string }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
   const role = useAuthStore((state) => state.user?.role);
-  const canEdit = canUpdateWarehouseLayout(role);
   const canMove = canMoveStockUnits(role);
+  // Hai chế độ trên cùng một sơ đồ: sắp xếp (sửa kệ) và cất hàng (`?mode=putaway`).
+  const putaway = canMove && searchParams.get("mode") === "putaway";
+  // Đang cất hàng thì khoá kéo thả / sửa kệ để khỏi lỡ tay.
+  const canEdit = canUpdateWarehouseLayout(role) && !putaway;
   const typeParam = searchParams.get("type")?.toUpperCase();
   const locationType: LocationType | null = typeParam === "BRANCH" || typeParam === "WAREHOUSE" ? typeParam : null;
   const locationName = useLocationName(locationId, searchParams.get("type"));
@@ -118,6 +125,56 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
   const [focusIds, setFocusIds] = useState<string[]>([]);
   const [tab, setTab] = useState("2d");
   const selectedNode = selectedNodeId ? (wl.nodes.find((n) => n.id === selectedNodeId) ?? null) : null;
+
+  // Chế độ cất hàng: ô đích và kệ đang mở lưới ô.
+  const [targetId, setTargetId] = useState<string | null>(null);
+  const [rackId, setRackId] = useState<string | null>(null);
+  const target = useMemo(() => {
+    const node = targetId ? wl.nodes.find((n) => n.id === targetId) : null;
+    return node && isPutawayTarget(node) ? node : null;
+  }, [targetId, wl.nodes]);
+  const rack = rackId ? (wl.nodes.find((n) => n.id === rackId && n.type === "RACK") ?? null) : null;
+
+  /** Bấm trên sơ đồ: ô chứa hàng thì làm ô đích, kệ thì mở lưới ô của kệ. */
+  const selectOnMap = (ids: string[]) => {
+    setSelectedIds(ids);
+    if (!putaway || ids.length !== 1) return;
+    const node = wl.nodes.find((n) => n.id === ids[0]);
+    if (!node) return;
+    if (isPutawayTarget(node)) {
+      setTargetId(node.id);
+      if (node.parentId) setRackId(rackOf(node.id) ?? null);
+    } else if (node.type === "RACK") {
+      setRackId(node.id);
+    }
+  };
+
+  /** Kệ chứa một node (đi ngược cha tới RACK). */
+  const rackOf = (id: string): string | undefined => {
+    const byId = new Map(wl.nodes.map((n) => [n.id, n]));
+    for (let cur = byId.get(id); cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) {
+      if (cur.type === "RACK") return cur.id;
+    }
+    return undefined;
+  };
+
+  const pickTarget = (node: StorageNodeDto | null) => {
+    setTargetId(node?.id ?? null);
+    if (!node) return;
+    setRackId(rackOf(node.id) ?? null);
+    setSelectedIds([node.id]);
+    setFocusIds([node.id]);
+  };
+
+  const setMode = (next: "layout" | "putaway") => {
+    const params = new URLSearchParams(searchParams.toString());
+    if (next === "putaway") params.set("mode", "putaway");
+    else params.delete("mode");
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  };
+
+  // Ô đích sáng trên sơ đồ cùng kết quả tìm.
+  const litIds = useMemo(() => (putaway && target ? [...matchIds, target.id] : matchIds), [putaway, target, matchIds]);
 
   // In nhãn QR mọi ô chứa hàng của sơ đồ.
   const printAllLabels = async (layoutKind: QrLabelLayout) => {
@@ -139,6 +196,20 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
           { label: locationName ?? "Chi tiết" },
         ]}
         title={title}
+        actions={
+          canMove && wl.layout ? (
+            <Tabs value={putaway ? "putaway" : "layout"} onValueChange={(v) => setMode(v as "layout" | "putaway")}>
+              <TabsList>
+                <TabsTrigger value="layout">
+                  <LayoutGrid className="size-4" /> Sắp xếp sơ đồ
+                </TabsTrigger>
+                <TabsTrigger value="putaway">
+                  <PackagePlus className="size-4" /> Cất hàng / đổi ô
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
+          ) : undefined
+        }
       />
 
       {wl.loading ? (
@@ -161,6 +232,7 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
         </div>
       ) : (
         <>
+          {putaway ? null : (
           <div className="flex flex-wrap items-end justify-between gap-3 rounded-lg border p-3">
             <LayoutSizeForm
               key={wl.version}
@@ -196,6 +268,7 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
             ) : null}
             </div>
           </div>
+          )}
 
           <div className="rounded-lg border p-3">
             <LayoutSearch
@@ -203,7 +276,7 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
               nodes={wl.nodes}
               onMatchIds={setMatchIds}
               onPick={(id) => {
-                setSelectedIds([id]);
+                selectOnMap([id]);
                 setFocusIds([id]);
               }}
               onGoto={(ids) => {
@@ -214,7 +287,7 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
             />
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-[1fr_320px]">
+          <div className={`grid gap-4 ${putaway ? "lg:grid-cols-[minmax(0,1fr)_380px]" : "lg:grid-cols-[minmax(0,1fr)_320px]"}`}>
             <Tabs value={tab} onValueChange={setTab}>
               <TabsList>
                 <TabsTrigger value="2d">Mặt bằng 2D</TabsTrigger>
@@ -238,10 +311,10 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
                   layout={wl.layout}
                   nodes={wl.nodes}
                   selectedIds={selectedIds}
-                  onSelect={setSelectedIds}
+                  onSelect={selectOnMap}
                   onMove={wl.moveNode}
                   canEdit={canEdit}
-                  highlightIds={matchIds}
+                  highlightIds={litIds}
                 />
               </TabsContent>
               <TabsContent value="3d">
@@ -250,16 +323,26 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
                   nodes={wl.nodes}
                   occupancy={wl.occupancy?.nodes}
                   selectedNodeId={selectedNodeId}
-                  onSelect={(id) => setSelectedIds([id])}
-                  highlightIds={matchIds}
+                  onSelect={(id) => selectOnMap([id])}
+                  highlightIds={litIds}
                   focusNodeIds={focusIds}
                 />
               </TabsContent>
             </Tabs>
 
             {/* Panel bên phải: FE-6 (NodeInspector), FE-9 (BinContentsPanel). */}
-            <aside className="flex flex-col gap-3 self-start rounded-lg border p-3 text-sm text-muted-foreground">
-              {selectedNode ? (
+            <aside className="flex flex-col gap-3 self-start rounded-lg border p-3 text-sm text-muted-foreground max-lg:order-first">
+              {putaway ? (
+                <PutawayPanel
+                  locationId={locationId}
+                  nodes={wl.nodes}
+                  occupancy={wl.occupancy}
+                  target={target}
+                  onTargetChange={pickTarget}
+                  rack={rack}
+                  onMoved={wl.reload}
+                />
+              ) : selectedNode ? (
                 <>
                 <NodeInspector
                   node={selectedNode}
