@@ -26,9 +26,8 @@ const LEAF_NAV_PERMISSION: Record<string, PermissionPair | readonly PermissionPa
   "/customers": ["orders", "create"],
   // Hoá đơn: BE gate `GET /invoices` bằng `orders:read`, không có quyền thì màn chỉ toàn lỗi 403.
   "/sales/invoices": ["orders", "read"],
-  // Sơ đồ kho cần `warehouse_layout:read`; cất hàng / đổi ô cần `stock_units:move`.
+  // Sơ đồ kho cần `warehouse_layout:read`; cất hàng / đổi ô là chế độ trong màn này (cần thêm `stock_units:move`).
   "/exchange/warehouse-layout": ["warehouse_layout", "read"],
-  "/exchange/putaway": ["stock_units", "move"],
   // Khuyến mãi: cần "Xem danh sách khuyến mãi" (`promotions:read`).
   "/promotions": ["promotions", "read"],
   // Két tiền: chỉ người có một trong hai quyền nhóm "Ca thu ngân" (mở/chốt két, hoặc nhận/bàn giao ca).
