@@ -201,12 +201,12 @@ export function ProductItemUnits({
   if (!tracked) {
     return (
       <DetailBlock title="Từng chiếc (serial)">
-        <div className="rounded-lg border px-4 py-6 text-center text-sm text-muted-foreground">
-          Phiên bản này chưa theo dõi từng chiếc. Bật theo dõi để mỗi chiếc có
-          mã riêng, biết đang ở kho nào, ô nào và đã đi qua những đâu.
-        </div>
-        {canManage && (
-          <div className="mt-2 flex justify-center">
+        <div className="flex flex-col items-center gap-3 rounded-lg border px-4 py-6 text-center text-sm text-muted-foreground">
+          <p>
+            Phiên bản này chưa theo dõi từng chiếc. Bật theo dõi để mỗi chiếc có
+            mã riêng, biết đang ở kho nào, ô nào và đã đi qua những đâu.
+          </p>
+          {canManage && (
             <UnitTrackingToggle
               itemId={itemId}
               mode="NONE"
@@ -214,8 +214,8 @@ export function ProductItemUnits({
               sku={sku}
               onChanged={afterChange}
             />
-          </div>
-        )}
+          )}
+        </div>
       </DetailBlock>
     );
   }

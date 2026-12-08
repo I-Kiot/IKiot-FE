@@ -105,7 +105,7 @@ export function UnitTrackingToggle({ itemId, mode, stockDetails, sku, onChanged 
         className="h-7 text-xs"
         onClick={() => setOpen(true)}
       >
-        {enabling ? "Theo dõi từng chiếc" : "Tắt theo dõi"}
+        {enabling ? "Bật theo dõi từng chiếc" : "Tắt theo dõi"}
       </Button>
       <Dialog open={open} onOpenChange={(v) => !saving && setOpen(v)}>
         <DialogContent className="sm:max-w-md">
