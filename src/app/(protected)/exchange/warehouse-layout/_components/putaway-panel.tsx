@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Loader2, MapPin, MousePointerClick, X } from "lucide-react";
+import { Loader2, MousePointerClick, ScanLine } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +23,7 @@ import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import { stockUnitApi } from "@/lib/api/stock-unit";
 import { CHANGE_RESOURCES } from "@/types/change-feed";
 import { UNIT_STATUS_LABELS, type MoveUnitsPayload, type StockUnit } from "@/types/stock-unit";
-import { STOCK_HOLDING_TYPES, type NodeOccupancy, type OccupancyDto, type StorageNodeDto } from "@/types/warehouse-layout";
+import { STOCK_HOLDING_TYPES, type OccupancyDto, type StorageNodeDto } from "@/types/warehouse-layout";
 import { SerialScanField, type SerialCheckResult } from "../../shared/serial-scan-field";
 
 // Mảng hằng ở cấp module để tham chiếu ổn định.
@@ -43,116 +43,89 @@ function fullFreeOf(error: unknown): number | null {
   return typeof free === "number" ? free : null;
 }
 
-/** Mọi node con cháu của `rootId`. */
-function descendantsOf(rootId: string, nodes: StorageNodeDto[]): StorageNodeDto[] {
-  const byParent = new Map<string, StorageNodeDto[]>();
-  for (const n of nodes) {
-    if (!n.parentId) continue;
-    const list = byParent.get(n.parentId) ?? [];
-    list.push(n);
-    byParent.set(n.parentId, list);
-  }
-  const out: StorageNodeDto[] = [];
-  const stack = [...(byParent.get(rootId) ?? [])];
-  while (stack.length) {
-    const n = stack.pop()!;
-    out.push(n);
-    stack.push(...(byParent.get(n.id) ?? []));
-  }
-  return out;
-}
-
-/** Màu ô theo độ đầy, cùng thang với chú thích 3D. */
-function fillClass(occ: NodeOccupancy | undefined): string {
-  if (!occ || occ.unitCount + occ.placementQty === 0) return "border-border bg-muted/40";
-  if (occ.damagedCount > 0) return "border-red-500/60 bg-red-500/15";
-  if (occ.fill == null || occ.fill < 0.7) return "border-emerald-500/60 bg-emerald-500/15";
-  if (occ.fill < 1) return "border-amber-500/60 bg-amber-500/15";
-  return "border-red-500/60 bg-red-500/25";
-}
-
-/** Lưới ô của một kệ, tầng cao ở trên; bấm một ô để chọn làm ô đích. */
-function RackBinGrid({
-  rack,
+/** Cất hàng khi chưa chọn ô: quét mã ô để mở ô đó (rồi quét chiếc ở chi tiết ô). */
+export function PutawayStart({
   nodes,
-  occupancyById,
-  targetId,
+  occupancy,
   onPick,
 }: {
-  rack: StorageNodeDto;
   nodes: StorageNodeDto[];
-  occupancyById: Map<string, NodeOccupancy>;
-  targetId: string | null;
+  occupancy: OccupancyDto | null;
+  /** Mở ô vừa quét ở panel chi tiết. */
   onPick: (node: StorageNodeDto) => void;
 }) {
-  const levels = useMemo(() => {
-    const bins = descendantsOf(rack.id, nodes).filter(isPutawayTarget);
-    const byLevel = new Map<number, StorageNodeDto[]>();
-    for (const b of bins) {
-      const key = b.levelIndex ?? 0;
-      byLevel.set(key, [...(byLevel.get(key) ?? []), b]);
-    }
-    return [...byLevel.entries()]
-      .sort(([a], [b]) => b - a)
-      .map(([level, list]) => ({
-        level,
-        bins: list.sort((a, b) => (a.bayIndex ?? 0) - (b.bayIndex ?? 0) || (a.slotIndex ?? 0) - (b.slotIndex ?? 0) || a.code.localeCompare(b.code)),
-      }));
-  }, [rack.id, nodes]);
+  const [nodeText, setNodeText] = useState("");
+  const [nodeError, setNodeError] = useState<string | null>(null);
+  const hasHolding = useMemo(() => nodes.some(isPutawayTarget), [nodes]);
 
-  if (levels.length === 0) return <p className="text-xs text-muted-foreground">Kệ {rack.code} chưa có ô chứa hàng.</p>;
+  if (!hasHolding) {
+    return <p className="text-sm text-muted-foreground">Sơ đồ chưa có ô chứa hàng nào. Đặt kệ hoặc khu sàn trên sơ đồ trước khi cất hàng.</p>;
+  }
+
+  /** Tra mã ô quét / gõ trong nodes của nơi. */
+  function pickNode(raw: string) {
+    const code = raw.trim().toLowerCase();
+    if (!code) return;
+    const node = nodes.find((n) => n.code.toLowerCase() === code);
+    setNodeText("");
+    if (!node) return setNodeError(`Không có ô mã ${raw.trim()} ở nơi này`);
+    if (!STOCK_HOLDING_TYPES.includes(node.type)) return setNodeError(`${node.code} không phải ô chứa hàng, hãy quét mã ô (BIN) hoặc khu sàn`);
+    if (node.status !== "ACTIVE") return setNodeError(`Ô ${node.code} đã ngừng dùng`);
+    setNodeError(null);
+    onPick(node);
+  }
+
+  const unplacedCount = occupancy?.unplacedUnits ?? 0;
 
   return (
-    <div className="flex flex-col gap-1.5 rounded-md border p-2">
-      <span className="text-xs text-muted-foreground">Ô trong kệ {rack.code}</span>
-      {levels.map(({ level, bins }) => (
-        <div key={level} className="flex items-center gap-1.5">
-          <span className="w-7 shrink-0 text-[10px] text-muted-foreground">T{level}</span>
-          <div className="flex flex-1 flex-wrap gap-1">
-            {bins.map((b) => {
-              const occ = occupancyById.get(b.id);
-              const active = b.id === targetId;
-              return (
-                <button
-                  key={b.id}
-                  type="button"
-                  title={`${b.code} · ${occ?.unitCount ?? 0}${occ?.capacity != null ? `/${occ.capacity}` : ""} chiếc`}
-                  onClick={() => onPick(b)}
-                  className={`h-8 min-w-11 rounded border px-1.5 font-mono text-[11px] transition-colors hover:border-primary ${fillClass(occ)} ${
-                    active ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""
-                  }`}
-                >
-                  {b.code.startsWith(`${rack.code}-`) ? b.code.slice(rack.code.length + 1).replace(/^L\d+-/, "") : b.code}
-                  {occ?.unitCount ? <span className="ml-1 text-muted-foreground">{occ.unitCount}</span> : null}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      ))}
+    <div className="flex flex-col gap-2 text-foreground">
+      <span className="flex items-center gap-1.5 font-medium">
+        <ScanLine className="size-4" /> Cất hàng
+      </span>
+      <Input
+        className="h-11"
+        value={nodeText}
+        placeholder="Quét hoặc nhập mã ô rồi Enter"
+        aria-label="Mã ô"
+        onChange={(e) => setNodeText(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") {
+            e.preventDefault();
+            pickNode(nodeText);
+          }
+        }}
+      />
+      {nodeError ? <p className="text-xs text-destructive">{nodeError}</p> : null}
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        <MousePointerClick className="size-3.5" /> Hoặc bấm một kệ / ô trên sơ đồ để xem và cất hàng vào đó.
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {unplacedCount > 0 ? (
+          <>
+            Còn <span className="font-medium text-foreground">{unplacedCount} chiếc</span> chưa cất vào ô nào.
+          </>
+        ) : (
+          "Mọi chiếc ở nơi này đã có ô."
+        )}
+      </p>
     </div>
   );
 }
 
-interface Props {
+interface IntoProps {
   locationId: string;
-  /** Sơ đồ và độ đầy lấy từ màn sơ đồ, không tải lại riêng. */
-  nodes: StorageNodeDto[];
+  /** Ô đang xem: cất thẳng vào đây. */
+  node: StorageNodeDto;
   occupancy: OccupancyDto | null;
-  /** Ô đích: chọn bằng cách bấm trên sơ đồ hoặc quét mã ô ở panel. */
-  target: StorageNodeDto | null;
-  onTargetChange: (node: StorageNodeDto | null) => void;
-  /** Kệ đang chọn trên sơ đồ: hiện lưới ô của kệ để bấm chọn. */
-  rack?: StorageNodeDto | null;
-  /** Gọi sau khi cất xong để sơ đồ tải lại độ đầy. */
+  /** Gọi sau khi cất xong để sơ đồ tải lại độ đầy và nội dung ô. */
   onMoved: () => void;
 }
 
-/** Panel cất hàng / đổi ô gắn bên phải màn sơ đồ kho. */
-export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetChange, rack, onMoved }: Props) {
-  const [nodeText, setNodeText] = useState("");
-  const [nodeError, setNodeError] = useState<string | null>(null);
-
+/**
+ * Cất hàng vào ô đang xem: quét chiếc, hoặc chọn trong danh sách chiếc chưa cất. Ô đích luôn là ô đang mở ở panel
+ * chi tiết, nên không còn bước «chọn ô» riêng. Cha nên khoá theo `node.id` để đổi ô là xoá danh sách đã quét.
+ */
+export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoProps) {
   const [serials, setSerials] = useState<string[]>([]);
   // Mã ô hiện tại của chiếc đã quét (null = chưa cất), theo serial.
   const [scannedNode, setScannedNode] = useState<Record<string, string | null>>({});
@@ -189,30 +162,14 @@ export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetCha
     };
   }, [locationId, unplacedPage, tick]);
 
-  const occupancyById = useMemo(() => new Map((occupancy?.nodes ?? []).map((n) => [n.nodeId, n])), [occupancy]);
-  const hasHolding = useMemo(() => nodes.some(isPutawayTarget), [nodes]);
-
   const focusScan = useCallback(() => {
     setTimeout(() => scanBoxRef.current?.querySelector("input")?.focus(), 50);
   }, []);
 
-  // Chọn ô (kể cả bấm trên sơ đồ) thì đưa con trỏ vào ô quét chiếc.
+  // Mở ô (bấm trên sơ đồ hoặc quét mã ô) thì đưa con trỏ vào ô quét chiếc.
   useEffect(() => {
-    if (target) focusScan();
-  }, [target, focusScan]);
-
-  /** Tra mã ô quét / gõ trong nodes của nơi. */
-  function pickNode(raw: string) {
-    const code = raw.trim().toLowerCase();
-    if (!code) return;
-    const node = nodes.find((n) => n.code.toLowerCase() === code);
-    setNodeText("");
-    if (!node) return setNodeError(`Không có ô mã ${raw.trim()} ở nơi này`);
-    if (!STOCK_HOLDING_TYPES.includes(node.type)) return setNodeError(`${node.code} không phải ô chứa hàng, hãy quét mã ô (BIN) hoặc khu sàn`);
-    if (node.status !== "ACTIVE") return setNodeError(`Ô ${node.code} đã ngừng dùng`);
-    setNodeError(null);
-    onTargetChange(node);
-  }
+    focusScan();
+  }, [node.id, focusScan]);
 
   /** Kiểm một serial: tồn tại, IN_STOCK, đúng nơi. */
   const check = useCallback(
@@ -242,7 +199,7 @@ export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetCha
     setSaving(true);
     try {
       const res = await stockUnitApi.move(payload);
-      toast.success(`Đã cất ${res.moved} chiếc vào ${res.toCode ?? target?.code ?? "ô"}`);
+      toast.success(`Đã cất ${res.moved} chiếc vào ${res.toCode ?? node.code}`);
       setAskFull(null);
       onDone();
       setLocalTick((t) => t + 1);
@@ -262,17 +219,17 @@ export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetCha
   }
 
   function putScanned() {
-    if (!target || serials.length === 0) return;
-    void submit({ serials, toStorageNodeId: target.id }, serials.length, () => {
+    if (serials.length === 0) return;
+    void submit({ serials, toStorageNodeId: node.id }, serials.length, () => {
       setSerials([]);
       setScannedNode({});
     });
   }
 
   function putPicked() {
-    if (!target || picked.size === 0) return;
+    if (picked.size === 0) return;
     const unitIds = [...picked];
-    void submit({ unitIds, toStorageNodeId: target.id }, unitIds.length, () => setPicked(new Set()));
+    void submit({ unitIds, toStorageNodeId: node.id }, unitIds.length, () => setPicked(new Set()));
   }
 
   function togglePick(id: string) {
@@ -284,63 +241,14 @@ export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetCha
     });
   }
 
-  if (!hasHolding) {
-    return <p className="text-sm text-muted-foreground">Sơ đồ chưa có ô chứa hàng nào. Chuyển sang “Sắp xếp sơ đồ” để đặt kệ trước khi cất hàng.</p>;
-  }
+  if (!isPutawayTarget(node)) return <p className="text-xs text-muted-foreground">Ô này đã ngừng dùng, không cất thêm được.</p>;
 
-  const occ = target ? occupancyById.get(target.id) : undefined;
-  const capacity = target?.capacity ?? occ?.capacity ?? null;
   const unplacedCount = occupancy?.unplacedUnits ?? 0;
 
   return (
     <div className="flex flex-col gap-3 text-foreground">
-      {/* Bước 1: chọn ô (quét hoặc bấm trên sơ đồ) */}
-      <section className="flex flex-col gap-2">
-        <span className="text-sm font-medium">1. Chọn ô</span>
-        {target ? (
-          <div className="flex items-center justify-between gap-2 rounded-md border border-primary/60 bg-primary/5 px-3 py-2">
-            <div className="flex min-w-0 items-center gap-2">
-              <MapPin className="size-5 shrink-0 text-primary" />
-              <div className="min-w-0">
-                <p className="truncate font-mono text-base font-semibold">{target.code}</p>
-                <p className="text-xs text-muted-foreground">
-                  {capacity != null ? `${occ?.unitCount ?? 0}/${capacity} chiếc` : `${occ?.unitCount ?? 0} chiếc, không giới hạn sức chứa`}
-                  {target.name ? ` · ${target.name}` : ""}
-                </p>
-              </div>
-            </div>
-            <Button size="icon" variant="ghost" className="size-9 shrink-0" title="Bỏ chọn ô" onClick={() => onTargetChange(null)}>
-              <X className="size-4" />
-            </Button>
-          </div>
-        ) : (
-          <>
-            <Input
-              className="h-11"
-              value={nodeText}
-              placeholder="Quét hoặc nhập mã ô rồi Enter"
-              aria-label="Mã ô"
-              onChange={(e) => setNodeText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  pickNode(nodeText);
-                }
-              }}
-            />
-            <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              <MousePointerClick className="size-3.5" /> Hoặc bấm vào một ô trên sơ đồ.
-            </p>
-          </>
-        )}
-        {nodeError && !target && <p className="text-xs text-destructive">{nodeError}</p>}
-        {rack ? (
-          <RackBinGrid rack={rack} nodes={nodes} occupancyById={occupancyById} targetId={target?.id ?? null} onPick={onTargetChange} />
-        ) : null}
-      </section>
-
       <Tabs defaultValue="scan">
-        <TabsList className="grid h-10 w-full grid-cols-2">
+        <TabsList className="grid h-9 w-full grid-cols-2">
           <TabsTrigger value="scan">Quét chiếc</TabsTrigger>
           <TabsTrigger value="unplaced">
             Chưa cất <Badge variant="secondary" className="ml-1.5">{unplacedCount}</Badge>
@@ -349,32 +257,24 @@ export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetCha
 
         <TabsContent value="scan" className="flex flex-col gap-3">
           <div ref={scanBoxRef}>
-            <SerialScanField
-              label="2. Quét chiếc"
-              max={MAX_UNITS}
-              value={serials}
-              onChange={setSerials}
-              check={check}
-              disabled={!target || saving}
-              hint={target ? undefined : "Chọn ô trước"}
-            />
+            <SerialScanField label="Quét serial để cất vào ô này" max={MAX_UNITS} value={serials} onChange={setSerials} check={check} disabled={saving} />
           </div>
           {serials.length > 0 && (
-            <ul className="max-h-64 divide-y overflow-y-auto rounded-md border text-sm">
+            <ul className="max-h-48 divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
               {serials.map((s) => {
                 const cur = scannedNode[s];
                 return (
-                  <li key={s} className="flex items-center justify-between gap-2 px-3 py-2">
-                    <span className="font-mono">{s}</span>
+                  <li key={s} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                    <span className="font-mono text-xs">{s}</span>
                     <span className="text-xs text-muted-foreground">{cur ? `Đang ở ${cur}` : "Chưa cất"}</span>
                   </li>
                 );
               })}
             </ul>
           )}
-          <Button className="h-11" disabled={!target || serials.length === 0 || saving} onClick={putScanned}>
+          <Button disabled={serials.length === 0 || saving} onClick={putScanned}>
             {saving && <Loader2 className="size-4 animate-spin" />}
-            Cất vào ô{target ? ` ${target.code}` : ""}
+            Cất vào {node.code}
             {serials.length ? ` (${serials.length})` : ""}
           </Button>
         </TabsContent>
@@ -385,13 +285,13 @@ export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetCha
           ) : unplaced.length === 0 ? (
             <p className="py-4 text-center text-sm text-muted-foreground">Không còn chiếc nào chưa cất.</p>
           ) : (
-            <ul className="max-h-80 divide-y overflow-y-auto rounded-md border">
+            <ul className="max-h-64 divide-y overflow-y-auto overscroll-contain rounded-md border">
               {unplaced.map((u) => (
                 <li key={u.id}>
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 px-3 py-1.5">
+                  <label className="flex min-h-10 cursor-pointer items-center gap-3 px-3 py-1.5">
                     <Checkbox checked={picked.has(u.id)} onCheckedChange={() => togglePick(u.id)} />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate font-mono text-sm">{u.serialCode}</span>
+                      <span className="block truncate font-mono text-xs">{u.serialCode}</span>
                       <span className="block truncate text-xs text-muted-foreground">
                         {u.productItem.productName} · {u.productItem.sku || u.productItem.productCode}
                       </span>
@@ -414,10 +314,9 @@ export function PutawayPanel({ locationId, nodes, occupancy, target, onTargetCha
               </Button>
             </div>
           )}
-          {!target && picked.size > 0 && <p className="text-xs text-muted-foreground">Chọn ô ở bước 1 để cất.</p>}
-          <Button className="h-11" disabled={!target || picked.size === 0 || saving} onClick={putPicked}>
+          <Button disabled={picked.size === 0 || saving} onClick={putPicked}>
             {saving && <Loader2 className="size-4 animate-spin" />}
-            Cất {picked.size || ""} chiếc đã chọn{target ? ` vào ${target.code}` : ""}
+            Cất {picked.size || ""} chiếc vào {node.code}
           </Button>
         </TabsContent>
       </Tabs>

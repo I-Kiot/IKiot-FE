@@ -21,6 +21,7 @@ import { rackTemplateApi, storageNodeApi } from "@/lib/api/warehouse-layout";
 import { RACK_TYPE_LABELS } from "@/types/warehouse-layout";
 import type { RackSpec, RackTemplate, RackTemplatePayload, RackType } from "@/types/warehouse-layout";
 import { rackSize, roundMeters } from "./layout-geometry";
+import { layoutErrorMessage } from "./layout-errors";
 
 /** Giới hạn khớp BE `RACK_LIMITS`. */
 const LIMITS = { bays: 60, levels: 20, slotsPerBay: 20 };
@@ -45,28 +46,30 @@ const DEFAULT_DRAFT: SpecDraft = {
   slotsPerBay: "1",
   bayWidth: "2.7",
   depth: "1.1",
-  levelHeights: ["0.2", "1.7", "3.2", "4.7"],
+  levelHeights: ["1.5", "1.5", "1.5", "1.5"],
   sides: 1,
   binCapacity: "",
 };
 
-/** Chiều cao các tầng cách đều nhau, tầng đầu cách sàn 0.2 m. */
-function evenHeights(levels: number): string[] {
-  return Array.from({ length: levels }, (_, i) => String(roundMeters(0.2 + i * 1.5)));
+const DEFAULT_LEVEL_HEIGHT = "1.5";
+
+/**
+ * `levelHeights` là chiều cao của **từng tầng** (BE cộng lại thành chiều cao kệ, 3D xếp chồng theo đó),
+ * không phải độ cao tính từ sàn. Form cũ hiểu là từ sàn (mặc định 0.2 / 1.7 / 3.2 / 4.7), nên kệ 4 tầng mặc định
+ * thành cao 9.8 m.
+ */
+function evenHeights(levels: number, current: string[]): string[] {
+  const first = Number(current[0]);
+  const h = Number.isFinite(first) && first > 0 ? current[0] : DEFAULT_LEVEL_HEIGHT;
+  return Array.from({ length: levels }, () => h);
 }
 
-/** Đổi số tầng thì giữ phần đã nhập, thiếu thì nối tiếp theo bước của hai tầng cuối. */
+/** Đổi số tầng thì giữ phần đã nhập, tầng thêm lấy chiều cao của tầng trên cùng. */
 function resizeHeights(current: string[], levels: number): string[] {
   if (levels <= current.length) return current.slice(0, levels);
-  const nums = current.map(Number);
-  const step = nums.length >= 2 && nums[nums.length - 1] > nums[nums.length - 2] ? nums[nums.length - 1] - nums[nums.length - 2] : 1.5;
-  const out = [...current];
-  let last = nums.length ? nums[nums.length - 1] : -step + 0.2;
-  while (out.length < levels) {
-    last = last + step;
-    out.push(String(roundMeters(last)));
-  }
-  return out;
+  const top = current[current.length - 1];
+  const h = top && Number(top) > 0 ? top : DEFAULT_LEVEL_HEIGHT;
+  return [...current, ...Array.from({ length: levels - current.length }, () => h)];
 }
 
 export function specToDraft(spec: RackSpec): SpecDraft {
@@ -119,8 +122,40 @@ export function draftToSpec(d: SpecDraft): RackSpec | string {
   return { rackType: d.rackType, bays, levels, slotsPerBay: slots, bayWidth, depth, levelHeights: heights, sides: d.sides, binCapacity };
 }
 
+/** Kiểm thêm của nơi gọi (vd. kệ cao hơn mặt bằng, đè vật khác); trả câu lỗi hoặc null. */
+export type SpecCheck = (spec: RackSpec) => string | null;
+
+/** Lỗi đang chặn lưu của form: thông số sai, hoặc kiểm thêm của nơi gọi không qua. */
+export function specBlocker(draft: SpecDraft, check?: SpecCheck): string | null {
+  const spec = draftToSpec(draft);
+  if (typeof spec === "string") return spec;
+  return check?.(spec) ?? null;
+}
+
+/** Tổng chiều cao kệ: các tầng xếp chồng nên cộng lại. */
+export function rackHeight(spec: Pick<RackSpec, "levelHeights">): number {
+  return roundMeters(spec.levelHeights.reduce((a, b) => a + b, 0));
+}
+
+/** Kiểm chiều cao kệ so với chiều cao mặt bằng. */
+export function heightCheck(maxHeight: number | undefined): SpecCheck | undefined {
+  if (maxHeight == null) return undefined;
+  return (spec) => {
+    const h = rackHeight(spec);
+    return h > maxHeight + 1e-6 ? `Kệ cao ${h} m, vượt chiều cao mặt bằng ${roundMeters(maxHeight)} m` : null;
+  };
+}
+
 /** Phần nhập thông số kệ, dùng chung cho mẫu kệ và dựng lại kệ. */
-export function RackSpecFields({ value, onChange }: { value: SpecDraft; onChange: (v: SpecDraft) => void }) {
+export function RackSpecFields({
+  value,
+  onChange,
+  check,
+}: {
+  value: SpecDraft;
+  onChange: (v: SpecDraft) => void;
+  check?: SpecCheck;
+}) {
   const set = (patch: Partial<SpecDraft>) => onChange({ ...value, ...patch });
   const cantilever = value.rackType === "CANTILEVER";
 
@@ -188,7 +223,7 @@ export function RackSpecFields({ value, onChange }: { value: SpecDraft; onChange
 
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
-          <Label className="text-xs">Chiều cao từng tầng từ sàn (m)</Label>
+          <Label className="text-xs">Chiều cao mỗi tầng (m)</Label>
           <Button
             type="button"
             size="sm"
@@ -196,7 +231,7 @@ export function RackSpecFields({ value, onChange }: { value: SpecDraft; onChange
             className="h-6 px-2 text-xs"
             onClick={() => {
               const n = int(value.levels);
-              if (n >= 1 && n <= LIMITS.levels) set({ levelHeights: evenHeights(n) });
+              if (n >= 1 && n <= LIMITS.levels) set({ levelHeights: evenHeights(n, value.levelHeights) });
             }}
           >
             Đều nhau
@@ -219,23 +254,26 @@ export function RackSpecFields({ value, onChange }: { value: SpecDraft; onChange
         </div>
       </div>
 
-      <SpecPreview draft={value} />
+      <SpecPreview draft={value} check={check} />
     </div>
   );
 }
 
 /** Xem trước: kích thước tổng và số ô sẽ sinh. */
-function SpecPreview({ draft }: { draft: SpecDraft }) {
+function SpecPreview({ draft, check }: { draft: SpecDraft; check?: SpecCheck }) {
   const spec = draftToSpec(draft);
   if (typeof spec === "string") {
     return <p className="rounded-md border border-dashed p-2 text-xs text-muted-foreground">{spec}</p>;
   }
   const size = rackSize(spec);
-  const top = Math.max(...spec.levelHeights);
+  const blocker = check?.(spec) ?? null;
   return (
-    <div className="rounded-md border bg-muted/40 p-2 text-xs">
-      Kích thước {roundMeters(size.width)} × {roundMeters(size.depth)} m, cao khoảng {roundMeters(top)} m. Sẽ sinh{" "}
-      <b>{countBins(spec)}</b> ô ({spec.levels} tầng{spec.sides === 2 ? ", 2 mặt" : ""}).
+    <div className="flex flex-col gap-1">
+      <div className="rounded-md border bg-muted/40 p-2 text-xs">
+        Kích thước {roundMeters(size.width)} × {roundMeters(size.depth)} m, cao {rackHeight(spec)} m. Sẽ sinh{" "}
+        <b>{countBins(spec)}</b> ô ({spec.levels} tầng{spec.sides === 2 ? ", 2 mặt" : ""}).
+      </div>
+      {blocker ? <p className="text-xs text-destructive">{blocker}</p> : null}
     </div>
   );
 }
@@ -245,15 +283,25 @@ interface TemplateDialogProps {
   onOpenChange: (open: boolean) => void;
   /** Null là tạo mới. */
   template: RackTemplate | null;
+  /** Chiều cao mặt bằng đang mở: mẫu không được cao hơn. */
+  maxHeight?: number;
   onSaved: (template: RackTemplate | null) => void;
 }
 
 /** Tạo / sửa / xoá mẫu kệ. */
-export function RackTemplateDialog({ open, onOpenChange, template, onSaved }: TemplateDialogProps) {
+export function RackTemplateDialog({ open, onOpenChange, template, maxHeight, onSaved }: TemplateDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        {open ? <TemplateForm key={template?.id ?? "new"} template={template} onClose={() => onOpenChange(false)} onSaved={onSaved} /> : null}
+        {open ? (
+          <TemplateForm
+            key={template?.id ?? "new"}
+            template={template}
+            check={heightCheck(maxHeight)}
+            onClose={() => onOpenChange(false)}
+            onSaved={onSaved}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -261,10 +309,12 @@ export function RackTemplateDialog({ open, onOpenChange, template, onSaved }: Te
 
 function TemplateForm({
   template,
+  check,
   onClose,
   onSaved,
 }: {
   template: RackTemplate | null;
+  check?: SpecCheck;
   onClose: () => void;
   onSaved: (template: RackTemplate | null) => void;
 }) {
@@ -278,6 +328,8 @@ function TemplateForm({
     const spec = draftToSpec(draft);
     if (!name.trim()) return void toast.error("Nhập tên mẫu kệ");
     if (typeof spec === "string") return void toast.error(spec);
+    const blocked = check?.(spec);
+    if (blocked) return void toast.error(blocked);
     const payload: RackTemplatePayload = {
       name: name.trim(),
       rackType: spec.rackType,
@@ -342,7 +394,7 @@ function TemplateForm({
             />
           </div>
         </div>
-        <RackSpecFields value={draft} onChange={setDraft} />
+        <RackSpecFields value={draft} onChange={setDraft} check={check} />
       </div>
       <DialogFooter className="sm:justify-between">
         {template ? (
@@ -369,7 +421,7 @@ function TemplateForm({
           <Button variant="outline" onClick={onClose} disabled={saving}>
             Huỷ
           </Button>
-          <Button onClick={() => void save()} disabled={saving}>
+          <Button onClick={() => void save()} disabled={saving || !!specBlocker(draft, check)}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             Lưu
           </Button>
@@ -385,15 +437,19 @@ interface RebuildDialogProps {
   rackId: string;
   rackCode: string;
   spec: RackSpec;
+  /** Kệ dựng lại phải còn vừa chỗ cũ và dưới trần (nơi gọi biết sơ đồ). */
+  check?: SpecCheck;
   onDone: () => void;
 }
 
 /** Sửa thông số một kệ đã đặt rồi dựng lại các tầng và ô. */
-export function RackRebuildDialog({ open, onOpenChange, rackId, rackCode, spec, onDone }: RebuildDialogProps) {
+export function RackRebuildDialog({ open, onOpenChange, rackId, rackCode, spec, check, onDone }: RebuildDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
-        {open ? <RebuildForm rackId={rackId} rackCode={rackCode} spec={spec} onClose={() => onOpenChange(false)} onDone={onDone} /> : null}
+        {open ? (
+          <RebuildForm rackId={rackId} rackCode={rackCode} spec={spec} check={check} onClose={() => onOpenChange(false)} onDone={onDone} />
+        ) : null}
       </DialogContent>
     </Dialog>
   );
@@ -403,12 +459,14 @@ function RebuildForm({
   rackId,
   rackCode,
   spec,
+  check,
   onClose,
   onDone,
 }: {
   rackId: string;
   rackCode: string;
   spec: RackSpec;
+  check?: SpecCheck;
   onClose: () => void;
   onDone: () => void;
 }) {
@@ -418,6 +476,8 @@ function RebuildForm({
   const submit = async () => {
     const next = draftToSpec(draft);
     if (typeof next === "string") return void toast.error(next);
+    const blocked = check?.(next);
+    if (blocked) return void toast.error(blocked);
     setSaving(true);
     try {
       await storageNodeApi.setRackSpec(rackId, next);
@@ -425,8 +485,8 @@ function RebuildForm({
       onDone();
       onClose();
     } catch (e) {
-      // STORAGE_NODE_NOT_EMPTY được đổi sang câu tiếng Việt theo mã lỗi.
-      toast.error(getApiErrorMessage(e));
+      // STORAGE_NODE_NOT_EMPTY được đổi sang câu tiếng Việt theo mã lỗi; lỗi không gian nói rõ đè lên vật nào.
+      toast.error(layoutErrorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -440,12 +500,12 @@ function RebuildForm({
           Các tầng và ô cũ bị xoá rồi sinh lại theo thông số mới. Kệ còn hàng thì không dựng lại được.
         </DialogDescription>
       </DialogHeader>
-      <RackSpecFields value={draft} onChange={setDraft} />
+      <RackSpecFields value={draft} onChange={setDraft} check={check} />
       <DialogFooter>
         <Button variant="outline" onClick={onClose} disabled={saving}>
           Huỷ
         </Button>
-        <Button onClick={() => void submit()} disabled={saving}>
+        <Button onClick={() => void submit()} disabled={saving || !!specBlocker(draft, check)}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : null}
           Dựng lại
         </Button>

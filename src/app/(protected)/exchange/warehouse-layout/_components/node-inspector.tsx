@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Hammer, Loader2, Printer, RotateCw, Trash2 } from "lucide-react";
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Hammer, Loader2, MoreHorizontal, Pencil, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -13,99 +13,108 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Progress } from "@/components/ui/progress";
 import { storageNodeApi } from "@/lib/api/warehouse-layout";
-import { getApiErrorMessage } from "@/lib/api/staff-mapper";
-import type { StorageNodeDto, StorageNodeType, UpdateNodePayload } from "@/types/warehouse-layout";
-import type { NodeDraft } from "./use-warehouse-layout";
-import { holdingNodesUnder, toBinLabels } from "./bin-labels";
-import { RackRebuildDialog } from "./rack-template-dialog";
 import { printQrLabels } from "@/lib/labels/print-qr-labels";
-import { isRootNode, nodeSize, normalizeAngle, roundMeters } from "./layout-geometry";
-
-const TYPE_LABELS: Record<StorageNodeType, string> = {
-  AREA: "Khu vực",
-  AISLE: "Lối đi",
-  RACK: "Kệ",
-  LEVEL: "Tầng kệ",
-  BIN: "Ô",
-  FLOOR_ZONE: "Khu sàn",
-  DISPLAY_ZONE: "Khu trưng bày",
-};
-
-const toNum = (s: string): number | null => {
-  if (s.trim() === "") return null;
-  const n = Number(s);
-  return Number.isFinite(n) ? n : null;
-};
+import { RACK_TYPE_LABELS, STOCK_HOLDING_TYPES, type NodeOccupancy, type StorageLayout, type StorageNodeDto } from "@/types/warehouse-layout";
+import { holdingNodesUnder, toBinLabels } from "./bin-labels";
+import { layoutErrorMessage } from "./layout-errors";
+import { firstSpaceConflict, isRootNode, nodeSize, rackSize, roundMeters, spaceConflictText, spaceItemOf } from "./layout-geometry";
+import { NodeEditDialog } from "./node-edit-dialog";
+import { NODE_TYPE_LABELS } from "./node-labels";
+import { heightCheck, rackHeight, RackRebuildDialog } from "./rack-template-dialog";
+import type { SpecCheck } from "./rack-template-dialog";
 
 interface Props {
   node: StorageNodeDto;
-  /** Toàn bộ node của sơ đồ, để tìm các ô con khi in nhãn. */
+  /** Toàn bộ node của sơ đồ: tìm kệ cha, các ô con. */
   nodes: StorageNodeDto[];
+  layout: StorageLayout;
+  occupancyById: Map<string, NodeOccupancy>;
   /** Tên kho / chi nhánh, in ở dòng phụ của nhãn. */
   locationName: string | null;
   canEdit: boolean;
-  onMove: (id: string, patch: Partial<NodeDraft>) => void;
-  /** Tải lại sơ đồ sau khi sửa / xoá. */
+  /** Mở một vị trí khác ở panel (quay về kệ cha). */
+  onSelect: (id: string) => void;
   onChanged: () => void;
   onDeleted: () => void;
 }
 
-/** Panel chi tiết một node: thông tin sửa qua PATCH, vị trí / góc đi qua bản nháp. */
-export function NodeInspector(props: Props) {
-  // Khoá theo id để đổi node thì form tự đặt lại.
-  return <InspectorForm key={props.node.id} {...props} />;
+/** Số liệu tóm tắt của một vị trí, cộng dồn các ô chứa hàng bên dưới. */
+function summaryOf(node: StorageNodeDto, nodes: StorageNodeDto[], occupancyById: Map<string, NodeOccupancy>) {
+  const bins = holdingNodesUnder(nodes, node.id);
+  let units = 0;
+  let damaged = 0;
+  let capacity = 0;
+  let allCapped = bins.length > 0;
+  for (const b of bins) {
+    const occ = occupancyById.get(b.id);
+    units += occ?.unitCount ?? 0;
+    damaged += occ?.damagedCount ?? 0;
+    const cap = occ?.capacity ?? b.capacity;
+    if (cap == null) allCapped = false;
+    else capacity += cap;
+  }
+  return { bins: bins.length, units, damaged, capacity: allCapped ? capacity : null };
 }
 
-function InspectorForm({ node, nodes, locationName, canEdit, onMove, onChanged, onDeleted }: Props) {
-  const isRack = node.type === "RACK" && !!node.rackSpec;
-  const root = isRootNode(node);
-  const size = nodeSize(node);
-
-  const [code, setCode] = useState(node.code);
-  const [name, setName] = useState(node.name ?? "");
-  const [capacity, setCapacity] = useState(node.capacity == null ? "" : String(node.capacity));
-  const [width, setWidth] = useState(String(roundMeters(size.width)));
-  const [depth, setDepth] = useState(String(roundMeters(size.depth)));
-  const [height, setHeight] = useState(String(node.height));
-  const [saving, setSaving] = useState(false);
+/** Đầu panel chi tiết: chỉ để xem. Sửa đi qua dialog «Sửa», các việc khác nằm trong menu ⋯. */
+export function NodeInspector({ node, nodes, layout, occupancyById, locationName, canEdit, onSelect, onChanged, onDeleted }: Props) {
+  const [editOpen, setEditOpen] = useState(false);
+  const [rebuildOpen, setRebuildOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const [rebuildOpen, setRebuildOpen] = useState(false);
-  const printable = node.type === "RACK" || node.type === "AREA" || node.type === "FLOOR_ZONE" || node.type === "DISPLAY_ZONE";
 
-  const sizeEditable = canEdit && !isRack && (root || node.type === "BIN" || node.type === "LEVEL");
+  const isRack = node.type === "RACK" && !!node.rackSpec;
+  const holding = STOCK_HOLDING_TYPES.includes(node.type);
+  const root = isRootNode(node);
+  const byId = useMemo(() => new Map(nodes.map((n) => [n.id, n])), [nodes]);
+  const sum = useMemo(() => summaryOf(node, nodes, occupancyById), [node, nodes, occupancyById]);
 
-  const save = async () => {
-    const payload: UpdateNodePayload = {};
-    if (code.trim() && code.trim() !== node.code) payload.code = code.trim();
-    if (name.trim() !== (node.name ?? "")) payload.name = name.trim() || null;
-    const cap = toNum(capacity);
-    if (cap !== node.capacity) payload.capacity = cap;
-    if (sizeEditable) {
-      const w = toNum(width);
-      const d = toNum(depth);
-      const h = toNum(height);
-      if (w && w > 0 && w !== node.width) payload.width = w;
-      if (d && d > 0 && d !== node.depth) payload.depth = d;
-      if (h && h > 0 && h !== node.height) payload.height = h;
-    }
-    if (Object.keys(payload).length === 0) {
-      toast.info("Không có thay đổi");
-      return;
-    }
-    setSaving(true);
-    try {
-      await storageNodeApi.update(node.id, payload);
-      toast.success("Đã lưu thông tin");
-      onChanged();
-    } catch (e) {
-      toast.error(getApiErrorMessage(e));
-    } finally {
-      setSaving(false);
-    }
+  // Đường dẫn ngược lên vị trí gốc (kệ › tầng › ô).
+  const ancestors: StorageNodeDto[] = [];
+  for (let cur = node.parentId ? byId.get(node.parentId) : undefined; cur; cur = cur.parentId ? byId.get(cur.parentId) : undefined) {
+    ancestors.unshift(cur);
+  }
+  const parentRoot = [...ancestors].reverse().find((a) => isRootNode(a));
+
+  const size = nodeSize(node);
+  const dims = `${roundMeters(size.width)} × ${roundMeters(size.depth)} × ${roundMeters(node.height)} m`;
+  const subtitle =
+    isRack && node.rackSpec
+      ? `${RACK_TYPE_LABELS[node.rackSpec.rackType]} · ${node.rackSpec.levels} tầng × ${node.rackSpec.bays} khoang${node.rackSpec.sides === 2 ? " · 2 mặt" : ""} · ${dims}`
+      : node.type === "BIN"
+        ? [node.levelIndex != null ? `Tầng ${node.levelIndex}` : null, node.bayIndex != null ? `Khoang ${node.bayIndex}` : null, dims]
+            .filter(Boolean)
+            .join(" · ")
+        : dims;
+
+  const fillPct = sum.capacity ? Math.round((sum.units / sum.capacity) * 100) : null;
+  const canPrint = sum.bins > 0;
+  const canDelete = canEdit && root;
+  const canRebuild = canEdit && isRack;
+
+  // Dựng lại kệ: không cao hơn trần, và kệ mới (to / nhỏ hơn) vẫn vừa chỗ đang đứng.
+  const rebuildCheck: SpecCheck = (spec) => {
+    const tooTall = heightCheck(layout.height)?.(spec);
+    if (tooTall) return tooTall;
+    const s = rackSize(spec);
+    const conflict = firstSpaceConflict([spaceItemOf(node, { width: s.width, depth: s.depth, height: rackHeight(spec) })], nodes, layout);
+    return conflict ? spaceConflictText(conflict) : null;
+  };
+
+  const printLabels = async () => {
+    const bins = holdingNodesUnder(nodes, node.id);
+    if (bins.length === 0) return void toast.info("Chưa có ô nào để in nhãn");
+    const ok = await printQrLabels(toBinLabels(bins, locationName), { title: `Nhãn ô ${node.code}` });
+    if (!ok) toast.error("Không mở được cửa sổ in. Hãy cho phép cửa sổ bật lên.");
   };
 
   const remove = async () => {
@@ -117,140 +126,143 @@ function InspectorForm({ node, nodes, locationName, canEdit, onMove, onChanged, 
       onDeleted();
       onChanged();
     } catch (e) {
-      // STORAGE_NODE_NOT_EMPTY được getApiErrorMessage đổi sang câu tiếng Việt theo mã lỗi.
-      toast.error(getApiErrorMessage(e));
+      // STORAGE_NODE_NOT_EMPTY được đổi sang câu tiếng Việt theo mã lỗi.
+      toast.error(layoutErrorMessage(e));
       setConfirmDelete(false);
     } finally {
       setDeleting(false);
     }
   };
 
-  // In nhãn QR của mọi ô chứa hàng dưới node đang chọn.
-  const printLabels = async () => {
-    const bins = holdingNodesUnder(nodes, node.id);
-    if (bins.length === 0) return void toast.info("Chưa có ô nào để in nhãn");
-    const ok = await printQrLabels(toBinLabels(bins, locationName), { title: `Nhãn ô ${node.code}` });
-    if (!ok) toast.error("Không mở được cửa sổ in. Hãy cho phép cửa sổ bật lên.");
-  };
-
-  const field = (label: string, value: string, set: (v: string) => void, opts?: { disabled?: boolean; type?: string }) => (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs">{label}</Label>
-      <Input
-        className="h-8"
-        type={opts?.type ?? "text"}
-        step="any"
-        value={value}
-        disabled={opts?.disabled || !canEdit}
-        onChange={(e) => set(e.target.value)}
-      />
-    </div>
-  );
-
-  // Nhập số hợp lệ thì ghi thẳng vào bản nháp.
-  const numField = (label: string, value: number, key: keyof NodeDraft, normalize?: (n: number) => number) => (
-    <div className="flex flex-col gap-1">
-      <Label className="text-xs">{label}</Label>
-      <Input
-        className="h-8"
-        type="number"
-        step="any"
-        value={roundMeters(value)}
-        disabled={!canEdit}
-        onChange={(e) => {
-          const n = toNum(e.target.value);
-          if (n !== null) onMove(node.id, { [key]: normalize ? normalize(n) : n });
-        }}
-      />
-    </div>
-  );
-
   return (
-    <div className="flex flex-col gap-3 text-sm">
-      <div className="flex items-center justify-between">
-        <span className="font-medium">{TYPE_LABELS[node.type]}</span>
-        <span className="text-xs text-muted-foreground">{node.code}</span>
-      </div>
-
-      {field("Mã", code, setCode)}
-      {field("Tên", name, setName)}
-
-      {root ? (
-        <>
-          <div className="grid grid-cols-2 gap-2">
-            {numField("Vị trí X (m)", node.posX, "posX")}
-            {numField("Vị trí Y (m)", node.posY, "posY")}
-          </div>
-          <div className="flex items-end gap-2">
-            <div className="flex-1">{numField("Góc xoay (độ)", node.rotation ?? 0, "rotation", normalizeAngle)}</div>
-            {canEdit ? (
-              <Button
-                size="icon"
-                variant="outline"
-                className="size-8"
-                title="Xoay 90°"
-                onClick={() => onMove(node.id, { rotation: normalizeAngle((node.rotation ?? 0) + 90) })}
-              >
-                <RotateCw className="size-4" />
-              </Button>
-            ) : null}
-          </div>
-          <p className="-mt-1 text-xs text-muted-foreground">Vị trí và góc xoay lưu bằng nút «Lưu sắp xếp».</p>
-        </>
+    <div className="flex flex-col gap-2 text-foreground">
+      {parentRoot ? (
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
+          <button
+            type="button"
+            className="flex items-center gap-0.5 rounded px-1 py-0.5 font-medium text-primary hover:bg-muted"
+            onClick={() => onSelect(parentRoot.id)}
+          >
+            <ChevronLeft className="size-3.5" />
+            {NODE_TYPE_LABELS[parentRoot.type]} {parentRoot.code}
+          </button>
+          {ancestors
+            .filter((a) => a.type === "LEVEL")
+            .map((a) => (
+              <span key={a.id} className="flex items-center gap-1">
+                <ChevronRight className="size-3" />
+                Tầng {a.levelIndex ?? ""}
+              </span>
+            ))}
+        </div>
       ) : null}
 
-      <div className="grid grid-cols-3 gap-2">
-        {field("Rộng (m)", width, setWidth, { disabled: !sizeEditable, type: "number" })}
-        {field("Sâu (m)", depth, setDepth, { disabled: !sizeEditable, type: "number" })}
-        {field("Cao (m)", height, setHeight, { disabled: !sizeEditable, type: "number" })}
-      </div>
-      {isRack ? <p className="-mt-1 text-xs text-muted-foreground">Kích thước kệ tính từ khoang, tầng và số mặt.</p> : null}
-
-      {field("Sức chứa", capacity, setCapacity, { type: "number" })}
-
-      {printable ? (
-        <Button size="sm" variant="outline" onClick={() => void printLabels()}>
-          <Printer className="size-4" />
-          In nhãn ô
-        </Button>
-      ) : null}
-      {canEdit && isRack && node.rackSpec ? (
-        <>
-          <Button size="sm" variant="outline" onClick={() => setRebuildOpen(true)}>
-            <Hammer className="size-4" />
-            Dựng lại kệ
+      <div className="flex items-start gap-2">
+        <div className="min-w-0 flex-1">
+          <p className="text-xs text-muted-foreground">{NODE_TYPE_LABELS[node.type]}</p>
+          <p className="truncate font-mono text-lg font-semibold leading-tight">{node.code}</p>
+          {node.name ? <p className="truncate text-sm">{node.name}</p> : null}
+        </div>
+        {canEdit ? (
+          <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
+            <Pencil className="size-3.5" />
+            Sửa
           </Button>
-          <RackRebuildDialog
-            open={rebuildOpen}
-            onOpenChange={setRebuildOpen}
-            rackId={node.id}
-            rackCode={node.code}
-            spec={node.rackSpec}
-            onDone={onChanged}
-          />
-        </>
+        ) : null}
+        {canPrint || canRebuild || canDelete ? (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button size="icon" variant="outline" className="size-8" aria-label="Thao tác khác">
+                <MoreHorizontal className="size-4" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end">
+              {canPrint ? (
+                <DropdownMenuItem onSelect={() => void printLabels()}>
+                  <Printer className="size-4" />
+                  {holding ? "In nhãn ô này" : `In nhãn ${sum.bins} ô`}
+                </DropdownMenuItem>
+              ) : null}
+              {canRebuild ? (
+                <DropdownMenuItem onSelect={() => setRebuildOpen(true)}>
+                  <Hammer className="size-4" />
+                  Dựng lại kệ
+                </DropdownMenuItem>
+              ) : null}
+              {canDelete ? (
+                <>
+                  {canPrint || canRebuild ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
+                    <Trash2 className="size-4" />
+                    Xoá {NODE_TYPE_LABELS[node.type].toLowerCase()}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        ) : null}
+      </div>
+
+      <p className="text-xs text-muted-foreground">{subtitle}</p>
+
+      {sum.bins > 0 ? (
+        <div className="flex flex-col gap-1.5 rounded-md bg-muted/50 p-2">
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs">
+            {!holding ? <span>{sum.bins} ô</span> : null}
+            <span>
+              <span className="text-sm font-semibold">{sum.units}</span>
+              {sum.capacity != null ? `/${sum.capacity}` : ""} chiếc
+            </span>
+            {fillPct != null ? <span>đầy {fillPct}%</span> : null}
+            {sum.damaged > 0 ? <span className="text-destructive">{sum.damaged} hỏng</span> : null}
+          </div>
+          {fillPct != null ? (
+            <Progress
+              value={Math.min(100, fillPct)}
+              className={fillPct >= 100 ? "h-1.5 [&>div]:bg-red-500" : fillPct >= 70 ? "h-1.5 [&>div]:bg-amber-500" : "h-1.5 [&>div]:bg-emerald-500"}
+            />
+          ) : null}
+        </div>
       ) : null}
 
       {canEdit ? (
-        <div className="flex gap-2">
-          <Button size="sm" className="flex-1" disabled={saving} onClick={() => void save()}>
-            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-            Lưu thông tin
-          </Button>
-          <Button size="sm" variant="outline" className="text-destructive" onClick={() => setConfirmDelete(true)}>
-            <Trash2 className="size-4" />
-            Xoá
-          </Button>
-        </div>
+        <NodeEditDialog
+          node={node}
+          nodes={nodes}
+          layout={layout}
+          open={editOpen}
+          onOpenChange={setEditOpen}
+          onChanged={onChanged}
+          onRebuild={
+            canRebuild
+              ? () => {
+                  setEditOpen(false);
+                  setRebuildOpen(true);
+                }
+              : undefined
+          }
+        />
+      ) : null}
+
+      {canRebuild && node.rackSpec ? (
+        <RackRebuildDialog
+          open={rebuildOpen}
+          onOpenChange={setRebuildOpen}
+          rackId={node.id}
+          rackCode={node.code}
+          spec={node.rackSpec}
+          check={rebuildCheck}
+          onDone={onChanged}
+        />
       ) : null}
 
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Xoá {TYPE_LABELS[node.type].toLowerCase()} {node.code}?</DialogTitle>
-            <DialogDescription>
-              Các tầng và ô bên trong cũng bị xoá. Vị trí còn hàng thì không xoá được.
-            </DialogDescription>
+            <DialogTitle>
+              Xoá {NODE_TYPE_LABELS[node.type].toLowerCase()} {node.code}?
+            </DialogTitle>
+            <DialogDescription>Các tầng và ô bên trong cũng bị xoá. Vị trí còn hàng thì không xoá được.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>

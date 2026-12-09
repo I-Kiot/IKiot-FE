@@ -433,6 +433,11 @@ export const ERROR_MESSAGES = {
   STORAGE_NODE_NOT_HOLDING: "Vị trí này không phải ô chứa hàng (cần chọn ô, khu sàn hoặc khu trưng bày)",
   STORAGE_NODE_WRONG_LOCATION: "Vị trí này thuộc kho hoặc chi nhánh khác",
   STORAGE_NODE_FULL: "Ô đã đầy, vượt quá sức chứa",
+  STORAGE_NODE_OVERLAP: "Vị trí đè lên một kệ hoặc khu khác",
+  STORAGE_NODE_OUTSIDE_FLOOR: "Vị trí nằm ra ngoài mặt sàn",
+  STORAGE_NODE_TOO_TALL: "Kệ hoặc khu cao hơn chiều cao mặt bằng",
+  STORAGE_NODE_SIZE_FROM_RACK: "Kích thước tầng, ô và kệ tính từ thông số kệ. Hãy dùng «Dựng lại kệ»",
+  STORAGE_LAYOUT_TOO_SMALL: "Mặt bằng mới quá nhỏ, sẽ cắt mất kệ hoặc khu đang có",
   STORAGE_LAYOUT_STALE: "Sơ đồ vừa được người khác chỉnh sửa. Hãy tải lại rồi sắp xếp lại",
   STORAGE_LAYOUT_LOCATION_DENIED: "Bạn không có quyền thao tác sơ đồ của nơi này",
   RACK_TEMPLATE_NOT_FOUND: "Không tìm thấy mẫu kệ",
@@ -459,6 +464,14 @@ interface ApiErrorBody {
   attemptsLeft?: number;
   /** `OTP_RESEND_TOO_SOON`: số giây phải đợi để gửi lại. */
   retryAfterSeconds?: number;
+  /** `STORAGE_NODE_*` (sơ đồ kho): mã vị trí bị chặn và vị trí nó đè lên. */
+  nodeCode?: string;
+  conflictCode?: string;
+  /** `STORAGE_NODE_TOO_TALL`: chiều cao vật và chiều cao mặt bằng (m). */
+  height?: number;
+  maxHeight?: number;
+  /** `STORAGE_LAYOUT_TOO_SMALL`: các vị trí sẽ bị cắt. */
+  nodeCodes?: string[];
 }
 
 /** Lấy thân lỗi ra khỏi một lỗi axios bất kỳ. */

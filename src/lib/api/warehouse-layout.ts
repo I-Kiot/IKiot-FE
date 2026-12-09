@@ -85,6 +85,12 @@ export const storageNodeApi = {
     return res.data.data;
   },
 
+  /** PUT /storage-nodes/:id/level-heights - đổi chiều cao các tầng, giữ ô và hàng; tầng trên dịch theo. */
+  setLevelHeights: async (id: string, levelHeights: number[]): Promise<CreateRackResult> => {
+    const res = await client.put<{ data: CreateRackResult }>(`/storage-nodes/${id}/level-heights`, { levelHeights });
+    return res.data.data;
+  },
+
   /** DELETE /storage-nodes/:id - xoá mềm cả cây con. */
   remove: async (id: string): Promise<void> => {
     await client.delete(`/storage-nodes/${id}`);

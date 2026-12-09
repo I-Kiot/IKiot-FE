@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRightLeft, Loader2, Plus, Star, Trash2 } from "lucide-react";
+import { ArrowRightLeft, ChevronRight, Loader2, Plus, Star, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { StockUnitTimelineSheet } from "@/app/(protected)/products/_components/item-detail/stock-unit-timeline-sheet";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import { Input } from "@/components/ui/input";
 import { useLiveTick } from "@/hooks/use-live-refresh";
 import { productApi } from "@/lib/api/product";
@@ -17,6 +18,7 @@ import { CHANGE_RESOURCES } from "@/types/change-feed";
 import type { LocationType } from "@/types/location";
 import {
   STOCK_HOLDING_TYPES,
+  type NodeContentUnit,
   type NodeContentsDto,
   type NodePlacement,
   type StorageNodeDto,
@@ -35,18 +37,58 @@ interface Props {
   canEditPlacement: boolean;
   /** Quyền chuyển chiếc (stock_units:move). */
   canMove: boolean;
+  /** Mở một ô khác ở panel (bấm mã ô của chiếc khi đang xem kệ). */
+  onSelect: (id: string) => void;
   /** Tải lại sơ đồ / độ đầy sau thao tác. */
   onChanged: () => void;
 }
 
-/** Nội dung một vị trí: chiếc trong ô, số lượng khai báo (≈) và chuyển ô. Kệ / tầng thì chỉ đọc, gộp con. */
-export function BinContentsPanel({ node, nodes, locationId, locationType, canEditPlacement, canMove, onChanged }: Props) {
+interface SkuGroup {
+  productItemId: string;
+  sku: string;
+  productName: string;
+  units: NodeContentUnit[];
+  damaged: number;
+  bins: number;
+}
+
+/** Gộp chiếc theo SKU, nhóm nhiều chiếc lên trước. */
+function groupBySku(units: NodeContentUnit[]): SkuGroup[] {
+  const map = new Map<string, SkuGroup>();
+  for (const u of units) {
+    const key = u.productItem.id;
+    let g = map.get(key);
+    if (!g) {
+      g = {
+        productItemId: key,
+        sku: u.productItem.sku || u.productItem.productCode || "",
+        productName: u.productItem.productName,
+        units: [],
+        damaged: 0,
+        bins: 0,
+      };
+      map.set(key, g);
+    }
+    g.units.push(u);
+    if (!u.isSellable) g.damaged += 1;
+  }
+  for (const g of map.values()) g.bins = new Set(g.units.map((u) => u.storageNode?.id ?? "")).size;
+  return [...map.values()].sort((a, b) => b.units.length - a.units.length || a.sku.localeCompare(b.sku));
+}
+
+/**
+ * Hàng ở một vị trí, gộp theo SKU (mở nhóm mới thấy serial). Ở ô thì chọn chiếc để chuyển ô; ở kệ thì chỉ đọc và
+ * bấm mã ô để mở ô đó. Khai báo «vị trí thường để» (≈) là phần phụ, thu gọn ở cuối.
+ */
+export function BinContentsPanel({ node, nodes, locationId, locationType, canEditPlacement, canMove, onSelect, onChanged }: Props) {
   const holding = STOCK_HOLDING_TYPES.includes(node.type);
   const [contents, setContents] = useState<NodeContentsDto | null>(null);
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [picked, setPicked] = useState<Set<string>>(new Set());
+  // Nhóm SKU người dùng đã bấm mở / đóng (đảo so với mặc định).
+  const [toggled, setToggled] = useState<Set<string>>(new Set());
   const [timelineId, setTimelineId] = useState<string | null>(null);
   const [moving, setMoving] = useState(false);
   const [stockBySku, setStockBySku] = useState<Record<string, number>>({});
@@ -78,6 +120,7 @@ export function BinContentsPanel({ node, nodes, locationId, locationType, canEdi
 
   const data = loadedFor === node.id ? contents : null;
   const placements = useMemo(() => data?.placements ?? [], [data]);
+  const groups = useMemo(() => groupBySku(data?.units ?? []), [data]);
 
   // Tồn từng SKU tại nơi này, để cảnh báo khi số khai báo vượt tồn.
   const placementKey = placements.map((p) => p.productItemId).join(",");
@@ -102,109 +145,167 @@ export function BinContentsPanel({ node, nodes, locationId, locationType, canEdi
   if (!data) return <Loader2 className="mx-auto size-4 animate-spin" />;
 
   const units = data.units;
-  const damaged = units.filter((u) => !u.isSellable).length;
-  const shown = units.slice(0, MAX_LISTED_UNITS);
-  const canPick = holding && canMove;
+  const canPick = holding && canMove && units.length > 0;
+  const binCode = (id: string | undefined) => (id ? nodes.find((n) => n.id === id)?.code : undefined);
 
-  const togglePick = (id: string, on: boolean) =>
+  const isOpen = (id: string) => (groups.length <= 1) !== toggled.has(id);
+  const toggleOpen = (id: string) =>
+    setToggled((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  const setPick = (ids: string[], on: boolean) =>
     setPicked((prev) => {
       const next = new Set(prev);
-      if (on) next.add(id);
-      else next.delete(id);
+      for (const id of ids) {
+        if (on) next.add(id);
+        else next.delete(id);
+      }
       return next;
     });
 
   // Gộp placement theo SKU khi xem kệ / tầng (chỉ đọc).
   const merged = holding
     ? placements
-    : [...placements.reduce((m, p) => {
-        const cur = m.get(p.productItemId);
-        if (cur) cur.quantity = (cur.quantity ?? 0) + (p.quantity ?? 0);
-        else m.set(p.productItemId, { ...p, isDefault: false });
-        return m;
-      }, new Map<string, NodePlacement>()).values()];
+    : [
+        ...placements
+          .reduce((m, p) => {
+            const cur = m.get(p.productItemId);
+            if (cur) cur.quantity = (cur.quantity ?? 0) + (p.quantity ?? 0);
+            else m.set(p.productItemId, { ...p, isDefault: false });
+            return m;
+          }, new Map<string, NodePlacement>())
+          .values(),
+      ];
 
   return (
     <div className="flex flex-col gap-3 border-t pt-3 text-sm text-foreground">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="font-medium">{holding ? "Hàng trong ô" : "Tổng hợp (gộp các ô con)"}</span>
-        <Badge variant="secondary">{units.length} chiếc</Badge>
-        {damaged > 0 ? <Badge variant="destructive">{damaged} hỏng</Badge> : null}
+      <div className="flex items-center justify-between gap-2">
+        <span className="font-medium">{holding ? "Hàng trong ô" : "Hàng trong kệ"}</span>
+        {groups.length > 0 ? <span className="text-xs text-muted-foreground">{groups.length} mặt hàng</span> : null}
       </div>
 
       {units.length === 0 ? (
         <p className="text-xs text-muted-foreground">Chưa có chiếc nào được cất ở đây.</p>
       ) : (
-        <ul className="max-h-64 divide-y overflow-y-auto rounded-md border">
-          {shown.map((u) => (
-            <li key={u.id} className="flex items-center gap-2 px-2 py-1.5">
-              {canPick ? (
-                <Checkbox checked={picked.has(u.id)} onCheckedChange={(v) => togglePick(u.id, v === true)} />
-              ) : null}
-              <button type="button" className="min-w-0 flex-1 text-left" onClick={() => setTimelineId(u.id)}>
-                <div className="flex items-center gap-1.5">
-                  <span className="font-mono text-xs">{u.serialCode}</span>
-                  {!u.isSellable ? <Badge variant="destructive">Hỏng</Badge> : null}
-                  {!holding && u.storageNode ? (
-                    <span className="font-mono text-xs text-muted-foreground">{u.storageNode.code}</span>
+        <div className="max-h-80 divide-y overflow-y-auto overscroll-contain rounded-md border">
+          {groups.map((g) => {
+            const open = isOpen(g.productItemId);
+            const ids = g.units.map((u) => u.id);
+            const pickedHere = ids.filter((id) => picked.has(id)).length;
+            const shown = g.units.slice(0, MAX_LISTED_UNITS);
+            return (
+              <div key={g.productItemId}>
+                <div className="flex items-center gap-2 px-2 py-1.5">
+                  {canPick ? (
+                    <Checkbox
+                      aria-label={`Chọn mọi chiếc ${g.sku}`}
+                      checked={pickedHere === ids.length ? true : pickedHere > 0 ? "indeterminate" : false}
+                      onCheckedChange={(v) => setPick(ids, v === true)}
+                    />
                   ) : null}
+                  <button type="button" className="flex min-w-0 flex-1 items-center gap-1.5 text-left" onClick={() => toggleOpen(g.productItemId)}>
+                    <ChevronRight className={`size-3.5 shrink-0 text-muted-foreground transition-transform ${open ? "rotate-90" : ""}`} />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-xs font-medium">{g.productName}</span>
+                      <span className="block truncate font-mono text-[11px] text-muted-foreground">{g.sku}</span>
+                    </span>
+                    <span className="shrink-0 text-right text-xs">
+                      <span className="font-semibold">{g.units.length}</span> chiếc
+                      {!holding ? <span className="block text-[11px] text-muted-foreground">{g.bins} ô</span> : null}
+                    </span>
+                  </button>
+                  {g.damaged > 0 ? <Badge variant="destructive">{g.damaged} hỏng</Badge> : null}
                 </div>
-                <div className="truncate text-xs text-muted-foreground">
-                  {u.productItem.productName}
-                  {u.productItem.sku ? ` - ${u.productItem.sku}` : ""}
-                </div>
-              </button>
-            </li>
-          ))}
-          {units.length > shown.length ? (
-            <li className="px-2 py-1.5 text-xs text-muted-foreground">Còn {units.length - shown.length} chiếc nữa (đang chỉ hiện {MAX_LISTED_UNITS}).</li>
-          ) : null}
-        </ul>
+                {open ? (
+                  <ul className="bg-muted/30 pb-1">
+                    {shown.map((u) => (
+                      <li key={u.id} className="flex items-center gap-2 py-1 pl-8 pr-2">
+                        {canPick ? <Checkbox checked={picked.has(u.id)} onCheckedChange={(v) => setPick([u.id], v === true)} /> : null}
+                        <button
+                          type="button"
+                          className="min-w-0 flex-1 truncate text-left font-mono text-xs hover:underline"
+                          title="Xem lịch sử chiếc"
+                          onClick={() => setTimelineId(u.id)}
+                        >
+                          {u.serialCode}
+                        </button>
+                        {!u.isSellable ? <Badge variant="destructive">Hỏng</Badge> : null}
+                        {!holding && u.storageNode ? (
+                          <button
+                            type="button"
+                            className="shrink-0 rounded px-1 font-mono text-[11px] text-primary hover:bg-muted"
+                            title="Mở ô này"
+                            onClick={() => onSelect(u.storageNode!.id)}
+                          >
+                            {binCode(u.storageNode.id) ?? u.storageNode.code}
+                          </button>
+                        ) : null}
+                      </li>
+                    ))}
+                    {g.units.length > shown.length ? (
+                      <li className="py-1 pl-8 pr-2 text-xs text-muted-foreground">
+                        Còn {g.units.length - shown.length} chiếc nữa (đang chỉ hiện {MAX_LISTED_UNITS}).
+                      </li>
+                    ) : null}
+                  </ul>
+                ) : null}
+              </div>
+            );
+          })}
+        </div>
       )}
 
-      {canPick && units.length > 0 ? (
+      {canPick && picked.size > 0 ? (
         <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setPicked(picked.size === units.length ? new Set() : new Set(units.map((u) => u.id)))}
-          >
-            {picked.size === units.length ? "Bỏ chọn" : "Chọn tất cả"}
-          </Button>
-          <Button size="sm" disabled={picked.size === 0} onClick={() => setMoving(true)}>
+          <Button size="sm" className="flex-1" onClick={() => setMoving(true)}>
             <ArrowRightLeft className="size-4" />
-            Chuyển chiếc sang ô khác ({picked.size})
+            Chuyển {picked.size} chiếc sang ô khác
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setPicked(new Set())}>
+            Bỏ chọn
           </Button>
         </div>
       ) : null}
 
-      <div className="flex flex-col gap-2">
-        <span className="font-medium">Hàng khai báo để ở đây (≈)</span>
-        <p className="text-xs text-muted-foreground">Số này chỉ là ước lượng bạn tự ghi, không khớp với sổ kho.</p>
-        {merged.length === 0 ? <p className="text-xs text-muted-foreground">Chưa khai báo SKU nào.</p> : null}
-        {merged.map((p) =>
-          holding ? (
-            <PlacementRow
-              key={`${p.productItemId}-${p.quantity ?? ""}`}
-              nodeId={node.id}
-              placement={p}
-              stock={stockBySku[p.productItemId]}
-              canEdit={canEditPlacement}
-              onChanged={refresh}
-            />
-          ) : (
-            <div key={p.productItemId} className="flex items-center justify-between gap-2 text-xs">
-              <span className="min-w-0 truncate">
-                <span className="font-mono">{p.sku}</span> {p.productName}
-              </span>
-              <span className="shrink-0">≈ {p.quantity ?? "-"}</span>
-            </div>
-          ),
-        )}
-        {holding && canEditPlacement ? (
-          <AddPlacement nodeId={node.id} locationId={locationId} locationType={locationType} existing={placements} onChanged={refresh} />
-        ) : null}
-      </div>
+      <Collapsible className="flex flex-col gap-2">
+        <CollapsibleTrigger className="group flex items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground">
+          <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
+          Vị trí thường để (ước lượng)
+          {merged.length > 0 ? <Badge variant="secondary">{merged.length} SKU</Badge> : null}
+        </CollapsibleTrigger>
+        <CollapsibleContent className="flex flex-col gap-2">
+          <p className="text-xs text-muted-foreground">
+            Ghi chú SKU nào hay để ở đây và khoảng bao nhiêu, cho hàng không cất theo từng chiếc. Ô tìm kiếm trên sơ đồ tìm
+            cả phần này. Số tự ghi, bán hàng không trừ.
+          </p>
+          {merged.length === 0 ? <p className="text-xs text-muted-foreground">Chưa ghi SKU nào.</p> : null}
+          {merged.map((p) =>
+            holding ? (
+              <PlacementRow
+                key={`${p.productItemId}-${p.quantity ?? ""}`}
+                nodeId={node.id}
+                placement={p}
+                stock={stockBySku[p.productItemId]}
+                canEdit={canEditPlacement}
+                onChanged={refresh}
+              />
+            ) : (
+              <div key={p.productItemId} className="flex items-center justify-between gap-2 text-xs">
+                <span className="min-w-0 truncate">
+                  <span className="font-mono">{p.sku}</span> {p.productName}
+                </span>
+                <span className="shrink-0">≈ {p.quantity ?? "-"}</span>
+              </div>
+            ),
+          )}
+          {holding && canEditPlacement ? (
+            <AddPlacement nodeId={node.id} locationId={locationId} locationType={locationType} existing={placements} onChanged={refresh} />
+          ) : null}
+        </CollapsibleContent>
+      </Collapsible>
 
       <StockUnitTimelineSheet unitId={timelineId} onClose={() => setTimelineId(null)} />
       {moving ? (
@@ -382,7 +483,7 @@ function AddPlacement({
     return (
       <Button size="sm" variant="outline" className="self-start" onClick={() => setOpen(true)}>
         <Plus className="size-4" />
-        Thêm SKU vào ô
+        Ghi thêm SKU
       </Button>
     );
   }

@@ -9,7 +9,7 @@ import { parseLocationKey } from "@/lib/location-key";
 import { useAuthStore } from "@/store/auth-store";
 
 /**
- * Cất hàng / đổi ô đã gộp vào màn sơ đồ kho (`?mode=putaway`).
+ * Cất hàng / đổi ô đã gộp vào màn sơ đồ kho (panel bên phải, cùng màn với sắp xếp sơ đồ).
  * Giữ URL cũ: mở thẳng sơ đồ của nơi đang chọn ở thanh bên (hoặc nơi được gán), không thì về danh sách sơ đồ.
  */
 export default function PutawayRedirectPage() {
@@ -27,7 +27,7 @@ export default function PutawayRedirectPage() {
           ? { id: user.branchId, type: "branch" }
           : null;
     router.replace(
-      target ? `/exchange/warehouse-layout/${target.id}?type=${target.type}&mode=putaway` : "/exchange/warehouse-layout",
+      target ? `/exchange/warehouse-layout/${target.id}?type=${target.type}` : "/exchange/warehouse-layout",
     );
   }, [locationKey, router]);
 

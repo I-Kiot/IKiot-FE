@@ -22,13 +22,13 @@ import {
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { getApiErrorMessage } from "@/lib/api/staff-mapper";
 import { warehouseLayoutApi } from "@/lib/api/warehouse-layout";
 import { RACK_TYPE_LABELS } from "@/types/warehouse-layout";
 import type { PlainNodeType, RackTemplate, StorageLayout, StorageNodeDto } from "@/types/warehouse-layout";
 import { isInsideFloor, isRootNode, nodeRect, rackSize, rectsOverlap, roundMeters } from "./layout-geometry";
 import type { OrientedRect } from "./layout-geometry";
-import { countBins, RackTemplateDialog } from "./rack-template-dialog";
+import { countBins, heightCheck, RackTemplateDialog } from "./rack-template-dialog";
+import { layoutErrorMessage } from "./layout-errors";
 
 interface ZoneKind {
   label: string;
@@ -163,6 +163,7 @@ export function RackPalette({ locationId, layout, nodes, templates, onChanged, o
         open={editing !== null}
         onOpenChange={(o) => !o && setEditing(null)}
         template={editing?.template ?? null}
+        maxHeight={layout.height}
         onSaved={(saved) => {
           if (saved) setTemplateId(saved.id);
           else setTemplateId("");
@@ -233,8 +234,11 @@ function PlaceRackDialog({
   const value = code ?? suggestion;
   const size = rackSize(template);
   const bins = countBins(template);
+  // Mẫu dùng chung cho mọi kho, nên có thể cao hơn trần của nơi này.
+  const tooTall = heightCheck(layout.height)?.(template) ?? null;
 
   const submit = async () => {
+    if (tooTall) return void toast.error(tooTall);
     const err = codeError(value, nodes);
     if (err) return void toast.error(err);
     const spot = findFreeSpot(nodes, layout, size.width, size.depth);
@@ -252,7 +256,7 @@ function PlaceRackDialog({
       setCode(null);
       onCreated(res.rack.id);
     } catch (e) {
-      toast.error(getApiErrorMessage(e));
+      toast.error(layoutErrorMessage(e));
     } finally {
       setSaving(false);
     }
@@ -271,12 +275,13 @@ function PlaceRackDialog({
           <Label className="text-xs">Mã kệ</Label>
           <Input value={value} onChange={(e) => setCode(e.target.value)} autoFocus />
           <p className="text-xs text-muted-foreground">Mã ô sinh theo dạng {value.trim() || "A-01"}-L1-B01 (mặt sau thêm -S2).</p>
+          {tooTall ? <p className="text-xs text-destructive">{tooTall}. Sửa mẫu hoặc chọn mẫu thấp hơn.</p> : null}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             Huỷ
           </Button>
-          <Button onClick={() => void submit()} disabled={saving}>
+          <Button onClick={() => void submit()} disabled={saving || !!tooTall}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             Đặt kệ
           </Button>
@@ -335,7 +340,7 @@ function AddZoneDialog({
       onClose();
       onCreated(node.id);
     } catch (e) {
-      toast.error(getApiErrorMessage(e));
+      toast.error(layoutErrorMessage(e));
     } finally {
       setSaving(false);
     }

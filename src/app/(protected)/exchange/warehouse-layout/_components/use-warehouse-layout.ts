@@ -5,6 +5,9 @@ import { toast } from "sonner";
 
 import { warehouseLayoutApi } from "@/lib/api/warehouse-layout";
 import { getApiErrorMessage } from "@/lib/api/staff-mapper";
+import { firstSpaceConflict, spaceConflictText, spaceItemOf } from "./layout-geometry";
+import type { SpaceConflict } from "./layout-geometry";
+import { layoutErrorMessage } from "./layout-errors";
 import { getApiErrorBody } from "@/lib/api/error-codes";
 import { useLiveTick } from "@/hooks/use-live-refresh";
 import { CHANGE_RESOURCES } from "@/types/change-feed";
@@ -74,6 +77,14 @@ export function useWarehouseLayout(locationId: string) {
 
   const dirty = Object.keys(drafts).length > 0;
 
+  // Vật vừa kéo / xoay đè vật khác, ra ngoài sàn: không cho lưu (BE cũng chặn).
+  const draftConflict: SpaceConflict | null = useMemo(() => {
+    const ids = new Set(Object.keys(drafts));
+    if (ids.size === 0) return null;
+    const changed = nodes.filter((n) => ids.has(n.id)).map((n) => spaceItemOf(n));
+    return firstSpaceConflict(changed, nodes, dto?.layout ?? null);
+  }, [drafts, nodes, dto]);
+
   /** Đổi vị trí / góc xoay một node gốc trong bản nháp. */
   const moveNode = useCallback(
     (id: string, patch: Partial<NodeDraft>) => {
@@ -93,6 +104,10 @@ export function useWarehouseLayout(locationId: string) {
   const saveArrangement = useCallback(async (): Promise<boolean> => {
     const ids = Object.keys(drafts);
     if (ids.length === 0 || !layout) return true;
+    if (draftConflict) {
+      toast.error(`Chưa lưu được: ${spaceConflictText(draftConflict)}`);
+      return false;
+    }
     setSaving(true);
     try {
       const result = await warehouseLayoutApi.saveArrangement(locationId, {
@@ -111,13 +126,13 @@ export function useWarehouseLayout(locationId: string) {
         setDrafts({});
         reload();
       } else {
-        toast.error(getApiErrorMessage(e));
+        toast.error(layoutErrorMessage(e));
       }
       return false;
     } finally {
       setSaving(false);
     }
-  }, [drafts, layout, locationId, reload]);
+  }, [drafts, draftConflict, layout, locationId, reload]);
 
   /** Tạo mặt bằng hoặc đổi kích thước (gửi version khi đã có layout). */
   const saveLayoutSize = useCallback(
@@ -132,7 +147,7 @@ export function useWarehouseLayout(locationId: string) {
         toast.success(layout ? "Đã cập nhật mặt bằng" : "Đã tạo mặt bằng");
         return true;
       } catch (e) {
-        toast.error(getApiErrorMessage(e));
+        toast.error(layoutErrorMessage(e));
         if (getApiErrorBody(e)?.code === "STORAGE_LAYOUT_STALE") reload();
         return false;
       } finally {
@@ -152,6 +167,7 @@ export function useWarehouseLayout(locationId: string) {
     error,
     saving,
     dirty,
+    draftConflict,
     drafts,
     moveNode,
     discardDraft,

@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Maximize, RotateCw, ZoomIn, ZoomOut } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { StorageLayout, StorageNodeDto } from "@/types/warehouse-layout";
 import type { NodeDraft } from "./use-warehouse-layout";
 import {
@@ -24,7 +26,7 @@ interface View {
 }
 
 interface DragState {
-  mode: "pan" | "node";
+  mode: "pan" | "node" | "rotate";
   startClientX: number;
   startClientY: number;
   startView: View;
@@ -33,6 +35,22 @@ interface DragState {
   primaryId: string | null;
   moved: boolean;
   shift: boolean;
+  /** Xoay bằng tay cầm: tâm node (mét), góc con trỏ và góc node lúc bắt đầu (độ). */
+  rotate?: { cx: number; cy: number; startPointer: number; startRotation: number };
+}
+
+/** Khoảng cách tay cầm xoay tính từ cạnh trên của node, và bán kính của nó (pixel). */
+const ROTATE_HANDLE_GAP_PX = 22;
+const ROTATE_HANDLE_RADIUS_PX = 11;
+/** Gần bội 90° trong khoảng này thì hít vào cho thẳng; Shift thì bước 15°. */
+const ROTATE_MAGNET_DEG = 4;
+
+/** Góc kéo tay: làm tròn 1°, hít vào 0/90/180/270, Shift bước 15°. */
+function snapRotation(deg: number, shift: boolean): number {
+  if (shift) return normalizeAngle(Math.round(deg / 15) * 15);
+  const right = Math.round(deg / 90) * 90;
+  if (Math.abs(deg - right) <= ROTATE_MAGNET_DEG) return normalizeAngle(right);
+  return normalizeAngle(Math.round(deg));
 }
 
 const MIN_SCALE = 4;
@@ -67,6 +85,18 @@ interface Props {
   highlightIds?: readonly string[];
 }
 
+/** Nút công cụ trên sơ đồ có tooltip; bọc span để nút bị khoá vẫn hiện tooltip. */
+function ToolTip({ label, side = "left", children }: { label: string; side?: "left" | "top"; children: ReactNode }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <span className="inline-flex">{children}</span>
+      </TooltipTrigger>
+      <TooltipContent side={side}>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 /** Mặt bằng 2D bằng SVG thuần, đơn vị mét: kéo nền để pan, lăn chuột để zoom, kéo node gốc có snap. */
 export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, canEdit, highlightIds }: Props) {
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -74,6 +104,8 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
   // Null = chưa chỉnh tay, dùng khung vừa sàn.
   const [userView, setUserView] = useState<View | null>(null);
   const drag = useRef<DragState | null>(null);
+  // Node đang được xoay bằng tay cầm: hiện số độ cạnh tay cầm.
+  const [rotatingId, setRotatingId] = useState<string | null>(null);
 
   const rootNodes = useMemo(() => nodes.filter(isRootNode), [nodes]);
   const violations = useMemo(() => findViolations(nodes, layout.width, layout.depth), [nodes, layout]);
@@ -101,7 +133,13 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
     return () => ro.disconnect();
   }, []);
 
-  const view: View | null = userView ?? (size && size.w > 0 ? fitView(size, layout) : null);
+  const fit = size && size.w > 0 ? fitView(size, layout) : null;
+  // Chọn đúng một kệ / khu trên sàn thì hiện tay cầm xoay.
+  const handleNode =
+    selectedIds.length === 1 ? (rootNodes.find((n) => n.id === selectedIds[0]) ?? null) : null;
+  const view: View | null = userView ?? fit;
+  // 100% = vừa khung (cả sàn hiện trọn), như lúc mới mở.
+  const zoomPct = view && fit ? Math.round((view.s / fit.s) * 100) : 100;
 
   const zoomAt = useCallback((clientX: number, clientY: number, factor: number) => {
     const el = wrapRef.current;
@@ -205,9 +243,48 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
     wrapRef.current?.setPointerCapture(e.pointerId);
   };
 
+  /** Toạ độ mét dưới con trỏ. */
+  const worldAt = (clientX: number, clientY: number, v: View) => {
+    const rect = wrapRef.current!.getBoundingClientRect();
+    return { x: v.x + (clientX - rect.left) / v.s, y: v.y + (clientY - rect.top) / v.s };
+  };
+
+  const startRotate = (e: React.PointerEvent, node: StorageNodeDto) => {
+    e.stopPropagation();
+    if (!view || !canEdit) return;
+    const r = nodeRect(node);
+    const p = worldAt(e.clientX, e.clientY, view);
+    drag.current = {
+      mode: "rotate",
+      startClientX: e.clientX,
+      startClientY: e.clientY,
+      startView: view,
+      origins: {},
+      primaryId: node.id,
+      moved: false,
+      shift: e.shiftKey,
+      rotate: {
+        cx: r.cx,
+        cy: r.cy,
+        startPointer: (Math.atan2(p.y - r.cy, p.x - r.cx) * 180) / Math.PI,
+        startRotation: r.rotation,
+      },
+    };
+    setRotatingId(node.id);
+    wrapRef.current?.focus();
+    wrapRef.current?.setPointerCapture(e.pointerId);
+  };
+
   const onPointerMove = (e: React.PointerEvent) => {
     const d = drag.current;
     if (!d) return;
+    if (d.mode === "rotate" && d.rotate && d.primaryId) {
+      d.moved = true;
+      const p = worldAt(e.clientX, e.clientY, d.startView);
+      const pointer = (Math.atan2(p.y - d.rotate.cy, p.x - d.rotate.cx) * 180) / Math.PI;
+      onMove(d.primaryId, { rotation: snapRotation(d.rotate.startRotation + pointer - d.rotate.startPointer, e.shiftKey) });
+      return;
+    }
     const dxPx = e.clientX - d.startClientX;
     const dyPx = e.clientY - d.startClientY;
     if (!d.moved && Math.hypot(dxPx, dyPx) < CLICK_SLOP_PX) return;
@@ -231,6 +308,7 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
   const onPointerUp = (e: React.PointerEvent) => {
     const d = drag.current;
     drag.current = null;
+    setRotatingId(null);
     if (wrapRef.current?.hasPointerCapture(e.pointerId)) wrapRef.current.releasePointerCapture(e.pointerId);
     // Bấm nền không kéo thì bỏ chọn.
     if (d && d.mode === "pan" && !d.moved && !d.shift) onSelect([]);
@@ -244,7 +322,7 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
   }, [view, layout.gridStep]);
 
   return (
-    <div className="relative">
+    <div className="relative flex flex-col lg:min-h-0 lg:flex-1">
       <div
         ref={wrapRef}
         tabIndex={0}
@@ -252,7 +330,7 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
-        className="h-[560px] w-full touch-none overflow-hidden rounded-lg border bg-muted/30 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="h-[560px] w-full touch-none lg:h-auto lg:min-h-0 lg:flex-1 overflow-hidden rounded-lg border bg-muted/30 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {view && size ? (
           <svg
@@ -307,40 +385,75 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
                   onPointerDown={(e) => startNodeDrag(e, node)}
                 />
               ))}
+            {canEdit && handleNode ? (
+              <RotateHandle
+                node={handleNode}
+                scale={view.s}
+                showAngle={rotatingId === handleNode.id}
+                onPointerDown={(e) => startRotate(e, handleNode)}
+              />
+            ) : null}
           </svg>
         ) : null}
       </div>
 
       <div className="absolute right-2 top-2 flex flex-col gap-1">
-        <Button size="icon" variant="secondary" className="size-8" onClick={() => zoomCenter(1.25)} title="Phóng to">
-          <ZoomIn className="size-4" />
-        </Button>
-        <Button size="icon" variant="secondary" className="size-8" onClick={() => zoomCenter(0.8)} title="Thu nhỏ">
-          <ZoomOut className="size-4" />
-        </Button>
-        <Button
-          size="icon"
-          variant="secondary"
-          className="size-8"
-          onClick={() => setUserView(null)}
-          title="Vừa khung"
-        >
-          <Maximize className="size-4" />
-        </Button>
-        {canEdit ? (
-          <Button
-            size="icon"
-            variant="secondary"
-            className="size-8"
-            disabled={selectedIds.length === 0}
-            onClick={() => rotateSelected(90)}
-            title="Xoay 90° (R)"
-          >
-            <RotateCw className="size-4" />
+        <ToolTip label="Vừa khung (100%)">
+          <Button size="icon" variant="secondary" className="size-8" onClick={() => setUserView(null)}>
+            <Maximize className="size-4" />
           </Button>
+        </ToolTip>
+        {canEdit ? (
+          <ToolTip label={selectedIds.length === 0 ? "Chọn kệ / khu để xoay 90° (R)" : "Xoay 90° (R)"}>
+            <Button
+              size="icon"
+              variant="secondary"
+              className="size-8"
+              disabled={selectedIds.length === 0}
+              onClick={() => rotateSelected(90)}
+            >
+              <RotateCw className="size-4" />
+            </Button>
+          </ToolTip>
         ) : null}
       </div>
-      <p className="mt-1 text-xs text-muted-foreground">
+
+      {/* Thanh phóng to / thu nhỏ, hiện mức phóng theo phần trăm so với vừa khung. */}
+      <div className="absolute bottom-2 right-2 flex items-center gap-1 rounded-md border bg-background/90 p-1 shadow-sm">
+        <ToolTip label="Thu nhỏ (lăn chuột xuống)" side="top">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7"
+            disabled={!view || view.s <= MIN_SCALE + 1e-6}
+            onClick={() => zoomCenter(0.8)}
+          >
+            <ZoomOut className="size-4" />
+          </Button>
+        </ToolTip>
+        <ToolTip label="Mức phóng so với vừa khung. Bấm để về 100%" side="top">
+          <button
+            type="button"
+            className="min-w-14 rounded px-1 text-center text-xs font-medium tabular-nums hover:bg-muted"
+            onClick={() => setUserView(null)}
+          >
+            {zoomPct}%
+          </button>
+        </ToolTip>
+        <ToolTip label="Phóng to (lăn chuột lên)" side="top">
+          <Button
+            size="icon"
+            variant="ghost"
+            className="size-7"
+            disabled={!view || view.s >= MAX_SCALE - 1e-6}
+            onClick={() => zoomCenter(1.25)}
+          >
+            <ZoomIn className="size-4" />
+          </Button>
+        </ToolTip>
+      </div>
+      {/* Gợi ý thao tác nằm trong khung sơ đồ, góc dưới trái; chừa chỗ cho thanh phóng to bên phải. */}
+      <p className="pointer-events-none absolute bottom-2 left-2 right-40 w-fit rounded-md bg-background/85 px-2 py-1 text-[11px] text-muted-foreground shadow-sm">
         Kéo nền để di chuyển, lăn chuột để phóng to. Shift để chọn nhiều
         {canEdit ? ", R để xoay 90°. Đỏ là chồng lấn hoặc ra ngoài sàn." : "."}
       </p>
@@ -452,6 +565,73 @@ function NodeShape({
       >
         {label}
       </text>
+    </g>
+  );
+}
+
+/**
+ * Tay cầm xoay trên cạnh trên của node (theo góc hiện tại): giữ và kéo quanh tâm để xoay.
+ * Kích thước tính theo pixel nên không đổi khi phóng to / thu nhỏ.
+ */
+function RotateHandle({
+  node,
+  scale,
+  showAngle,
+  onPointerDown,
+}: {
+  node: StorageNodeDto;
+  scale: number;
+  showAngle: boolean;
+  onPointerDown: (e: React.PointerEvent) => void;
+}) {
+  const r = nodeRect(node);
+  const gap = ROTATE_HANDLE_GAP_PX / scale;
+  const radius = ROTATE_HANDLE_RADIUS_PX / scale;
+  const icon = (ROTATE_HANDLE_RADIUS_PX * 1.2) / scale;
+  const hy = -r.d / 2 - gap - radius;
+  return (
+    <g transform={`translate(${r.cx} ${r.cy}) rotate(${r.rotation})`}>
+      <line
+        x1={0}
+        x2={0}
+        y1={-r.d / 2}
+        y2={hy + radius}
+        className="stroke-sky-600"
+        strokeWidth={1}
+        vectorEffect="non-scaling-stroke"
+        pointerEvents="none"
+      />
+      <g onPointerDown={onPointerDown} className="cursor-grab active:cursor-grabbing">
+        <title>Giữ và kéo để xoay (Shift: bước 15°)</title>
+        <circle
+          cx={0}
+          cy={hy}
+          r={radius}
+          className="fill-background stroke-sky-600"
+          strokeWidth={1.5}
+          vectorEffect="non-scaling-stroke"
+        />
+        <RotateCw
+          x={-icon / 2}
+          y={hy - icon / 2}
+          width={icon}
+          height={icon}
+          className="text-sky-600"
+          pointerEvents="none"
+        />
+      </g>
+      {showAngle ? (
+        <g transform={`translate(0 ${hy - radius - 4 / scale}) rotate(${-r.rotation})`} pointerEvents="none">
+          <text
+            textAnchor="middle"
+            dominantBaseline="auto"
+            fontSize={12 / scale}
+            className="fill-foreground font-medium"
+          >
+            {Math.round(r.rotation)}°
+          </text>
+        </g>
+      ) : null}
     </g>
   );
 }

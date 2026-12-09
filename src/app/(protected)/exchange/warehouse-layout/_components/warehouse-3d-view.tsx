@@ -41,7 +41,7 @@ export function Warehouse3DView({ layout, nodes, occupancy, selectedNodeId, onSe
   const hovered = hoverId ? nodes.find((n) => n.id === hoverId) : null;
 
   return (
-    <div className="relative h-[560px] w-full overflow-hidden rounded-lg border bg-muted/30">
+    <div className="relative h-[560px] w-full overflow-hidden lg:h-full rounded-lg border bg-muted/30">
       <WarehouseScene
         layout={layout}
         nodes={nodes}
