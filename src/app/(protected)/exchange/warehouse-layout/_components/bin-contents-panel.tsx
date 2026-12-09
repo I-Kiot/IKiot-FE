@@ -78,7 +78,7 @@ function groupBySku(units: NodeContentUnit[]): SkuGroup[] {
 
 /**
  * Hàng ở một vị trí, gộp theo SKU (mở nhóm mới thấy serial). Ở ô thì chọn chiếc để chuyển ô; ở kệ thì chỉ đọc và
- * bấm mã ô để mở ô đó. Khai báo «vị trí thường để» (≈) là phần phụ, thu gọn ở cuối.
+ * bấm mã ô để mở ô đó. Khai báo «hàng hay để ở đây» (số khoảng) là phần phụ, thu gọn ở cuối.
  */
 export function BinContentsPanel({ node, nodes, locationId, locationType, canEditPlacement, canMove, onSelect, onChanged }: Props) {
   const holding = STOCK_HOLDING_TYPES.includes(node.type);
@@ -273,15 +273,15 @@ export function BinContentsPanel({ node, nodes, locationId, locationType, canEdi
       <Collapsible className="flex flex-col gap-2">
         <CollapsibleTrigger className="group flex items-center gap-1.5 text-left text-xs text-muted-foreground hover:text-foreground">
           <ChevronRight className="size-3.5 transition-transform group-data-[state=open]:rotate-90" />
-          Vị trí thường để (ước lượng)
-          {merged.length > 0 ? <Badge variant="secondary">{merged.length} SKU</Badge> : null}
+          Hàng hay để ở đây
+          {merged.length > 0 ? <Badge variant="secondary">{merged.length} mặt hàng</Badge> : null}
         </CollapsibleTrigger>
         <CollapsibleContent className="flex flex-col gap-2">
           <p className="text-xs text-muted-foreground">
-            Ghi chú SKU nào hay để ở đây và khoảng bao nhiêu, cho hàng không cất theo từng chiếc. Ô tìm kiếm trên sơ đồ tìm
-            cả phần này. Số tự ghi, bán hàng không trừ.
+            Ghi lại hàng nào thường để ở ô này, khoảng bao nhiêu cái. Dùng cho hàng không quét từng chiếc khi cất. Đây chỉ
+            là số tự ghi, bán hàng không tự trừ.
           </p>
-          {merged.length === 0 ? <p className="text-xs text-muted-foreground">Chưa ghi SKU nào.</p> : null}
+          {merged.length === 0 ? <p className="text-xs text-muted-foreground">Chưa ghi hàng nào ở ô này.</p> : null}
           {merged.map((p) =>
             holding ? (
               <PlacementRow
@@ -297,7 +297,7 @@ export function BinContentsPanel({ node, nodes, locationId, locationType, canEdi
                 <span className="min-w-0 truncate">
                   <span className="font-mono">{p.sku}</span> {p.productName}
                 </span>
-                <span className="shrink-0">≈ {p.quantity ?? "-"}</span>
+                <span className="shrink-0">{p.quantity != null ? `khoảng ${p.quantity}` : "-"}</span>
               </div>
             ),
           )}
@@ -324,7 +324,7 @@ export function BinContentsPanel({ node, nodes, locationId, locationType, canEdi
   );
 }
 
-/** Một dòng placement: sửa số lượng ≈, đặt mặc định, xoá. */
+/** Một dòng placement: sửa số lượng khoảng, đặt mặc định, xoá. */
 function PlacementRow({
   nodeId,
   placement,
@@ -369,7 +369,7 @@ function PlacementRow({
           <div className="font-mono text-xs">{placement.sku}</div>
           <div className="truncate text-xs text-muted-foreground">{placement.productName}</div>
         </div>
-        <span className="text-xs text-muted-foreground">≈</span>
+        <span className="text-xs text-muted-foreground">khoảng</span>
         <Input
           className="h-7 w-16 text-xs"
           type="number"
@@ -483,7 +483,7 @@ function AddPlacement({
     return (
       <Button size="sm" variant="outline" className="self-start" onClick={() => setOpen(true)}>
         <Plus className="size-4" />
-        Ghi thêm SKU
+        Thêm hàng hay để ở đây
       </Button>
     );
   }
@@ -492,7 +492,7 @@ function AddPlacement({
   return (
     <div className="flex flex-col gap-1">
       <div className="flex items-center gap-2">
-        <Input className="h-8" autoFocus placeholder="Tìm SKU hoặc tên hàng" value={q} onChange={(e) => setQ(e.target.value)} />
+        <Input className="h-8" autoFocus placeholder="Tìm tên hoặc mã hàng" value={q} onChange={(e) => setQ(e.target.value)} />
         <Button size="sm" variant="ghost" onClick={() => setOpen(false)}>
           Đóng
         </Button>

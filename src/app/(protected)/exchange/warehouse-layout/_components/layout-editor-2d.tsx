@@ -9,6 +9,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import type { StorageLayout, StorageNodeDto } from "@/types/warehouse-layout";
 import type { NodeDraft } from "./use-warehouse-layout";
 import {
+  EDGE_COLORS,
   findViolations,
   isRootNode,
   nodeRect,
@@ -66,12 +67,13 @@ const NODE_STYLE: Record<string, string> = {
 };
 
 function fitView(size: { w: number; h: number }, layout: StorageLayout): View {
-  const margin = 1;
-  const s = Math.max(
-    MIN_SCALE,
-    Math.min(size.w / (layout.width + margin * 2), size.h / (layout.depth + margin * 2)),
-  );
-  return { s, x: -(size.w / s - layout.width) / 2, y: -(size.h / s - layout.depth) / 2 };
+  // Lề tính theo pixel: trên / trái đủ chỗ cho số đo «Rộng / Dài», dưới chừa dòng gợi ý và thanh phóng to.
+  const padX = 32;
+  const padTop = 32;
+  const padBottom = 52;
+  const availH = Math.max(size.h - padTop - padBottom, 1);
+  const s = Math.max(MIN_SCALE, Math.min(Math.max(size.w - padX * 2, 1) / layout.width, availH / layout.depth));
+  return { s, x: -(size.w / s - layout.width) / 2, y: layout.depth / 2 - (padTop + availH / 2) / s };
 }
 
 interface Props {
@@ -364,12 +366,11 @@ export function LayoutEditor2D({ layout, nodes, selectedIds, onSelect, onMove, c
               y={0}
               width={layout.width}
               height={layout.depth}
-              className="fill-background stroke-foreground/60"
-              strokeWidth={2}
-              vectorEffect="non-scaling-stroke"
+              className="fill-background"
               pointerEvents="none"
             />
             <rect x={0} y={0} width={layout.width} height={layout.depth} fill="url(#wl-grid)" pointerEvents="none" />
+            <FloorEdges width={layout.width} length={layout.depth} scale={view.s} />
 
             {/* Vùng (AREA) vẽ trước để kệ nằm trên. */}
             {[...rootNodes]
@@ -539,19 +540,8 @@ function NodeShape({
             pointerEvents="none"
           />
         ) : null}
-        {isSelected ? (
-          <rect
-            x={-r.w / 2}
-            y={-r.d / 2}
-            width={r.w}
-            height={r.d}
-            fill="none"
-            className="stroke-primary"
-            strokeWidth={2}
-            vectorEffect="non-scaling-stroke"
-            pointerEvents="none"
-          />
-        ) : null}
+        {/* Đang chọn: tô hai cạnh rộng và hai cạnh dài bằng hai màu, để biết chiều nào là «Rộng», chiều nào là «Dài». */}
+        {isSelected ? <RectEdges w={r.w} d={r.d} /> : null}
       </g>
       {/* Nhãn không xoay theo node để luôn đọc được. */}
       <text
@@ -564,6 +554,68 @@ function NodeShape({
         pointerEvents="none"
       >
         {label}
+      </text>
+    </g>
+  );
+}
+
+/** Bốn cạnh của hình chữ nhật tâm (0, 0): cạnh rộng (trên / dưới) và cạnh dài (trái / phải) khác màu. */
+function RectEdges({ w, d, strokeWidth = 3 }: { w: number; d: number; strokeWidth?: number }) {
+  const x = w / 2;
+  const y = d / 2;
+  const edge = (key: string, x1: number, y1: number, x2: number, y2: number, color: string) => (
+    <line
+      key={key}
+      x1={x1}
+      y1={y1}
+      x2={x2}
+      y2={y2}
+      stroke={color}
+      strokeWidth={strokeWidth}
+      strokeLinecap="square"
+      vectorEffect="non-scaling-stroke"
+      pointerEvents="none"
+    />
+  );
+  return (
+    <>
+      {edge("t", -x, -y, x, -y, EDGE_COLORS.width)}
+      {edge("b", -x, y, x, y, EDGE_COLORS.width)}
+      {edge("l", -x, -y, -x, y, EDGE_COLORS.length)}
+      {edge("r", x, -y, x, y, EDGE_COLORS.length)}
+    </>
+  );
+}
+
+/** Viền mặt bằng hai màu kèm số đo «Rộng … m» phía trên và «Dài … m» bên trái; chữ tính theo pixel. */
+function FloorEdges({ width, length, scale }: { width: number; length: number; scale: number }) {
+  const font = 11 / scale;
+  const gap = 8 / scale;
+  return (
+    <g pointerEvents="none">
+      <g transform={`translate(${width / 2} ${length / 2})`}>
+        <RectEdges w={width} d={length} />
+      </g>
+      <text
+        x={width / 2}
+        y={-gap}
+        fontSize={font}
+        fontWeight={600}
+        textAnchor="middle"
+        fill={EDGE_COLORS.width}
+      >
+        Rộng {roundMeters(width)} m
+      </text>
+      <text
+        x={-gap}
+        y={length / 2}
+        fontSize={font}
+        fontWeight={600}
+        textAnchor="middle"
+        fill={EDGE_COLORS.length}
+        transform={`rotate(-90 ${-gap} ${length / 2})`}
+      >
+        Dài {roundMeters(length)} m
       </text>
     </g>
   );

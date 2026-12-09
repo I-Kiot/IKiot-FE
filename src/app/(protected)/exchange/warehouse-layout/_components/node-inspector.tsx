@@ -26,10 +26,10 @@ import { printQrLabels } from "@/lib/labels/print-qr-labels";
 import { RACK_TYPE_LABELS, STOCK_HOLDING_TYPES, type NodeOccupancy, type StorageLayout, type StorageNodeDto } from "@/types/warehouse-layout";
 import { holdingNodesUnder, toBinLabels } from "./bin-labels";
 import { layoutErrorMessage } from "./layout-errors";
-import { firstSpaceConflict, isRootNode, nodeSize, rackSize, roundMeters, spaceConflictText, spaceItemOf } from "./layout-geometry";
+import { isRootNode, nodeSize, roundMeters } from "./layout-geometry";
 import { NodeEditDialog } from "./node-edit-dialog";
 import { NODE_TYPE_LABELS } from "./node-labels";
-import { heightCheck, rackHeight, RackRebuildDialog } from "./rack-template-dialog";
+import { floorCheck, RackRebuildDialog } from "./rack-template-dialog";
 import type { SpecCheck } from "./rack-template-dialog";
 
 interface Props {
@@ -101,14 +101,8 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
   const canDelete = canEdit && root;
   const canRebuild = canEdit && isRack;
 
-  // Dựng lại kệ: không cao hơn trần, và kệ mới (to / nhỏ hơn) vẫn vừa chỗ đang đứng.
-  const rebuildCheck: SpecCheck = (spec) => {
-    const tooTall = heightCheck(layout.height)?.(spec);
-    if (tooTall) return tooTall;
-    const s = rackSize(spec);
-    const conflict = firstSpaceConflict([spaceItemOf(node, { width: s.width, depth: s.depth, height: rackHeight(spec) })], nodes, layout);
-    return conflict ? spaceConflictText(conflict) : null;
-  };
+  // Dựng lại kệ: chỉ cần vừa mặt bằng; to ra đè vật bên cạnh vẫn dựng được, rồi dời ra mới lưu được sắp xếp.
+  const rebuildCheck: SpecCheck = (spec) => floorCheck(layout)?.(spec) ?? null;
 
   const printLabels = async () => {
     const bins = holdingNodesUnder(nodes, node.id);

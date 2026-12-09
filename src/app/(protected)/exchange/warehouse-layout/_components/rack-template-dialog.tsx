@@ -20,8 +20,9 @@ import { getApiErrorMessage } from "@/lib/api/staff-mapper";
 import { rackTemplateApi, storageNodeApi } from "@/lib/api/warehouse-layout";
 import { RACK_TYPE_LABELS } from "@/types/warehouse-layout";
 import type { RackSpec, RackTemplate, RackTemplatePayload, RackType } from "@/types/warehouse-layout";
-import { rackSize, roundMeters } from "./layout-geometry";
+import { rackSize, roundMeters, sizeConflict, spaceConflictText } from "./layout-geometry";
 import { layoutErrorMessage } from "./layout-errors";
+import { AxisLabel } from "./axis-label";
 
 /** Giới hạn khớp BE `RACK_LIMITS`. */
 const LIMITS = { bays: 60, levels: 20, slotsPerBay: 20 };
@@ -109,7 +110,7 @@ export function draftToSpec(d: SpecDraft): RackSpec | string {
   const bayWidth = Number(d.bayWidth);
   const depth = Number(d.depth);
   if (!(bayWidth > 0)) return "Rộng khoang phải lớn hơn 0";
-  if (!(depth > 0)) return "Chiều sâu phải lớn hơn 0";
+  if (!(depth > 0)) return "Chiều dài phải lớn hơn 0";
   const heights = d.levelHeights.map(Number);
   if (heights.length !== levels || heights.some((h) => !Number.isFinite(h) || h <= 0)) {
     return "Chiều cao từng tầng phải là số lớn hơn 0";
@@ -137,12 +138,16 @@ export function rackHeight(spec: Pick<RackSpec, "levelHeights">): number {
   return roundMeters(spec.levelHeights.reduce((a, b) => a + b, 0));
 }
 
-/** Kiểm chiều cao kệ so với chiều cao mặt bằng. */
-export function heightCheck(maxHeight: number | undefined): SpecCheck | undefined {
-  if (maxHeight == null) return undefined;
+/**
+ * Kiểm kệ có vừa mặt bằng không: không cao hơn trần, rộng x dài lọt sàn theo một trong hai chiều xoay. Không xét
+ * vị trí hay vật khác: kệ to ra đè lên vật bên cạnh vẫn lưu được, chỉ là phải dời ra mới lưu được sắp xếp.
+ */
+export function floorCheck(floor: { width: number; depth: number; height: number } | undefined): SpecCheck | undefined {
+  if (!floor) return undefined;
   return (spec) => {
-    const h = rackHeight(spec);
-    return h > maxHeight + 1e-6 ? `Kệ cao ${h} m, vượt chiều cao mặt bằng ${roundMeters(maxHeight)} m` : null;
+    const s = rackSize(spec);
+    const c = sizeConflict({ code: "Kệ", width: s.width, depth: s.depth, height: rackHeight(spec) }, floor);
+    return c ? spaceConflictText(c) : null;
   };
 }
 
@@ -161,7 +166,9 @@ export function RackSpecFields({
 
   const num = (label: string, key: "bays" | "levels" | "slotsPerBay" | "bayWidth" | "depth" | "binCapacity", opts?: { hint?: string }) => (
     <div className="flex flex-col gap-1">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-xs">
+        <AxisLabel label={label} />
+      </Label>
       <Input
         className="h-8"
         type="number"
@@ -217,7 +224,7 @@ export function RackSpecFields({
         {num("Số tầng", "levels")}
         {cantilever ? null : num("Ô mỗi khoang", "slotsPerBay")}
         {num("Rộng khoang (m)", "bayWidth")}
-        {num("Sâu một mặt (m)", "depth")}
+        {num("Dài một mặt (m)", "depth")}
         {num("Sức chứa mỗi ô", "binCapacity", { hint: "Để trống" })}
       </div>
 
@@ -284,12 +291,13 @@ interface TemplateDialogProps {
   /** Null là tạo mới. */
   template: RackTemplate | null;
   /** Chiều cao mặt bằng đang mở: mẫu không được cao hơn. */
-  maxHeight?: number;
+  /** Mặt bằng đang mở, để báo khi kệ không vừa (mẫu dùng chung nên chỉ cảnh báo theo nơi này). */
+  floor?: { width: number; depth: number; height: number };
   onSaved: (template: RackTemplate | null) => void;
 }
 
 /** Tạo / sửa / xoá mẫu kệ. */
-export function RackTemplateDialog({ open, onOpenChange, template, maxHeight, onSaved }: TemplateDialogProps) {
+export function RackTemplateDialog({ open, onOpenChange, template, floor, onSaved }: TemplateDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
@@ -297,7 +305,7 @@ export function RackTemplateDialog({ open, onOpenChange, template, maxHeight, on
           <TemplateForm
             key={template?.id ?? "new"}
             template={template}
-            check={heightCheck(maxHeight)}
+            check={floorCheck(floor)}
             onClose={() => onOpenChange(false)}
             onSaved={onSaved}
           />

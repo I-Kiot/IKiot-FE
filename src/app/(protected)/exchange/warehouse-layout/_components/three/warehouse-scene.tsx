@@ -6,6 +6,7 @@ import { Bounds, OrbitControls, useBounds } from "@react-three/drei";
 import * as THREE from "three";
 
 import type { NodeOccupancy, StorageNodeDto } from "@/types/warehouse-layout";
+import { EDGE_COLORS, roundMeters } from "../layout-geometry";
 import { BinInstances } from "./bin-instances";
 import { RackFrame } from "./rack-frame";
 import { buildSceneModel, type SceneModel } from "./scene-model";
@@ -49,13 +50,103 @@ function Floor({ width, depth, step }: { width: number; depth: number; step: num
       <lineSegments geometry={grid} position={[0, 0.001, 0]} raycast={() => null}>
         <lineBasicMaterial color="#cbd5e1" />
       </lineSegments>
+      <FloorEdges width={width} depth={depth} />
     </group>
   );
 }
 
-/** Viền hộp quanh node đang chọn. */
+/**
+ * Viền sàn hai màu (cạnh rộng theo X, cạnh dài theo Z) bằng dải mỏng, vì đường WebGL chỉ dày 1px; kèm số đo.
+ * Cùng màu với bản 2D và chấm màu ở nhãn ô nhập.
+ */
+function FloorEdges({ width, depth }: { width: number; depth: number }) {
+  const t = Math.max(Math.max(width, depth) * 0.004, 0.03);
+  const strip = (key: string, x: number, z: number, sx: number, sz: number, color: string) => (
+    <mesh key={key} position={[x, 0.004, z]} raycast={() => null}>
+      <boxGeometry args={[sx, 0.008, sz]} />
+      <meshBasicMaterial color={color} />
+    </mesh>
+  );
+  const h = Math.max(Math.max(width, depth) * 0.055, 0.4);
+  return (
+    <group>
+      {strip("t", width / 2, 0, width + t, t, EDGE_COLORS.width)}
+      {strip("b", width / 2, depth, width + t, t, EDGE_COLORS.width)}
+      {strip("l", 0, depth / 2, t, depth + t, EDGE_COLORS.length)}
+      {strip("r", width, depth / 2, t, depth + t, EDGE_COLORS.length)}
+      <TextLabel text={`Rộng ${roundMeters(width)} m`} color={EDGE_COLORS.width} height={h} position={[width / 2, h / 2, -h]} />
+      <TextLabel text={`Dài ${roundMeters(depth)} m`} color={EDGE_COLORS.length} height={h} position={[-h * 2, h / 2, depth / 2]} />
+    </group>
+  );
+}
+
+/**
+ * Nhãn chữ luôn quay về phía camera: vẽ chữ lên canvas rồi làm sprite. Không dùng `Html` của drei vì mỗi nhãn là một
+ * React root riêng, unmount giữa lúc render (đổi tab) báo lỗi và có nhãn không hiện.
+ */
+function TextLabel({
+  text,
+  color,
+  height,
+  position,
+}: {
+  text: string;
+  color: string;
+  height: number;
+  position: [number, number, number];
+}) {
+  const { texture, aspect } = useMemo(() => {
+    const px = 48;
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d")!;
+    const font = `600 ${px}px system-ui, sans-serif`;
+    ctx.font = font;
+    const padX = px * 0.4;
+    const w = Math.ceil(ctx.measureText(text).width + padX * 2);
+    const h = Math.ceil(px * 1.5);
+    canvas.width = w;
+    canvas.height = h;
+    ctx.font = font;
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.beginPath();
+    ctx.roundRect(0, 0, w, h, h * 0.25);
+    ctx.fill();
+    ctx.fillStyle = color;
+    ctx.textBaseline = "middle";
+    ctx.fillText(text, padX, h / 2);
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return { texture: tex, aspect: w / h };
+  }, [text, color]);
+  useEffect(() => () => texture.dispose(), [texture]);
+  return (
+    <sprite position={position} scale={[height * aspect, height, 1]} renderOrder={10} raycast={() => null}>
+      <spriteMaterial map={texture} transparent depthTest={false} />
+    </sprite>
+  );
+}
+
+/** Cạnh của hộp đơn vị, tô theo trục: X = cạnh rộng, Z = cạnh dài, Y (đứng) = màu chọn. */
+function axisColoredEdges(): THREE.EdgesGeometry {
+  const g = new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1));
+  const pos = g.getAttribute("position");
+  const colors: number[] = [];
+  const width = new THREE.Color(EDGE_COLORS.width);
+  const length = new THREE.Color(EDGE_COLORS.length);
+  const up = new THREE.Color("#2563eb");
+  for (let i = 0; i < pos.count; i += 2) {
+    const dx = Math.abs(pos.getX(i + 1) - pos.getX(i));
+    const dz = Math.abs(pos.getZ(i + 1) - pos.getZ(i));
+    const c = dx > 0.5 ? width : dz > 0.5 ? length : up;
+    colors.push(c.r, c.g, c.b, c.r, c.g, c.b);
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+  return g;
+}
+
+/** Viền hộp quanh node đang chọn: cạnh rộng / dài cùng màu với bản 2D. */
 function SelectionOutline({ model, nodeId }: { model: SceneModel; nodeId?: string | null }) {
-  const edges = useMemo(() => new THREE.EdgesGeometry(new THREE.BoxGeometry(1, 1, 1)), []);
+  const edges = useMemo(() => axisColoredEdges(), []);
   useEffect(() => () => edges.dispose(), [edges]);
   const pose = useMemo(() => {
     const m = nodeId ? model.boxMatrix.get(nodeId) : undefined;
@@ -69,7 +160,7 @@ function SelectionOutline({ model, nodeId }: { model: SceneModel; nodeId?: strin
   if (!pose) return null;
   return (
     <lineSegments geometry={edges} position={pose.p} quaternion={pose.q} scale={pose.s} raycast={() => null}>
-      <lineBasicMaterial color="#2563eb" />
+      <lineBasicMaterial vertexColors />
     </lineSegments>
   );
 }

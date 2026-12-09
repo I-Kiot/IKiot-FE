@@ -43,14 +43,12 @@ function fullFreeOf(error: unknown): number | null {
   return typeof free === "number" ? free : null;
 }
 
-/** Cất hàng khi chưa chọn ô: quét mã ô để mở ô đó (rồi quét chiếc ở chi tiết ô). */
+/** Cất hàng khi chưa chọn ô: quét mã ô để mở ô đó (rồi quét chiếc ở chi tiết ô). Số chiếc chưa cất chỉ hiện khi đã mở ô (tab «Chưa cất»). */
 export function PutawayStart({
   nodes,
-  occupancy,
   onPick,
 }: {
   nodes: StorageNodeDto[];
-  occupancy: OccupancyDto | null;
   /** Mở ô vừa quét ở panel chi tiết. */
   onPick: (node: StorageNodeDto) => void;
 }) {
@@ -75,8 +73,6 @@ export function PutawayStart({
     onPick(node);
   }
 
-  const unplacedCount = occupancy?.unplacedUnits ?? 0;
-
   return (
     <div className="flex flex-col gap-2 text-foreground">
       <span className="flex items-center gap-1.5 font-medium">
@@ -98,15 +94,6 @@ export function PutawayStart({
       {nodeError ? <p className="text-xs text-destructive">{nodeError}</p> : null}
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
         <MousePointerClick className="size-3.5" /> Hoặc bấm một kệ / ô trên sơ đồ để xem và cất hàng vào đó.
-      </p>
-      <p className="text-xs text-muted-foreground">
-        {unplacedCount > 0 ? (
-          <>
-            Còn <span className="font-medium text-foreground">{unplacedCount} chiếc</span> chưa cất vào ô nào.
-          </>
-        ) : (
-          "Mọi chiếc ở nơi này đã có ô."
-        )}
       </p>
     </div>
   );

@@ -6,6 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { NodeOccupancy, StorageLayout, StorageNodeDto } from "@/types/warehouse-layout";
 import { BIN_COLORS } from "./three/scene-model";
+import { EDGE_COLORS } from "./layout-geometry";
 
 // three / R3F chạm window nên chỉ tải ở client.
 const WarehouseScene = dynamic(() => import("./three/warehouse-scene"), {
@@ -59,6 +60,14 @@ export function Warehouse3DView({ layout, nodes, occupancy, selectedNodeId, onSe
             {l.label}
           </div>
         ))}
+        <div className="mt-1 flex items-center gap-2 border-t pt-1">
+          <span className="h-1 w-3 rounded-full" style={{ backgroundColor: EDGE_COLORS.width }} />
+          Cạnh rộng
+        </div>
+        <div className="flex items-center gap-2">
+          <span className="h-1 w-3 rounded-full" style={{ backgroundColor: EDGE_COLORS.length }} />
+          Cạnh dài
+        </div>
       </div>
       {hovered ? (
         <div className="pointer-events-none absolute bottom-2 left-2 rounded-md bg-background/90 px-2 py-1 text-xs shadow-sm">

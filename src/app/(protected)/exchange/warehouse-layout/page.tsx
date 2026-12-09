@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Boxes, Building2, Warehouse as WarehouseIcon } from "lucide-react";
 
 import { PageHeader } from "@/components/page-header";
@@ -23,6 +24,7 @@ import { getCachedUser } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
 import { canUpdateWarehouseLayout } from "@/components/sidebar/constants/role-permissions";
 import type { StorageLayoutDto } from "@/types/warehouse-layout";
+import { layoutDetailHref } from "./_components/layout-href";
 
 interface LocationRow {
   id: string;
@@ -67,11 +69,21 @@ async function loadLocations(): Promise<LocationRow[]> {
 }
 
 export default function WarehouseLayoutListPage() {
+  const router = useRouter();
   const role = useAuthStore((state) => state.user?.role);
+  const locationKey = useAuthStore((state) => state.locationKey);
+  // Đã chọn sẵn một kho / chi nhánh thì danh sách không có gì để chọn: vào thẳng sơ đồ của nơi đó.
+  const detailHref = layoutDetailHref(locationKey);
   const [rows, setRows] = useState<LocationRow[] | null>(null);
   const [summaries, setSummaries] = useState<Record<string, StorageLayoutDto | null>>({});
 
   useEffect(() => {
+    if (detailHref) router.replace(detailHref);
+  }, [detailHref, router]);
+
+  useEffect(() => {
+    // Chỉ "Tổng" mới cần tải danh sách mọi nơi (và tóm tắt sơ đồ của từng nơi).
+    if (detailHref) return;
     let cancelled = false;
     void (async () => {
       const locations = await loadLocations();
@@ -88,7 +100,15 @@ export default function WarehouseLayoutListPage() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [detailHref]);
+
+  if (detailHref) {
+    return (
+      <div className="px-4 lg:px-6">
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 px-4 lg:px-6">

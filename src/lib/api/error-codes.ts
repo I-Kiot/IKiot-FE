@@ -436,6 +436,7 @@ export const ERROR_MESSAGES = {
   STORAGE_NODE_OVERLAP: "Vị trí đè lên một kệ hoặc khu khác",
   STORAGE_NODE_OUTSIDE_FLOOR: "Vị trí nằm ra ngoài mặt sàn",
   STORAGE_NODE_TOO_TALL: "Kệ hoặc khu cao hơn chiều cao mặt bằng",
+  STORAGE_NODE_TOO_BIG: "Kệ hoặc khu to hơn mặt bằng",
   STORAGE_NODE_SIZE_FROM_RACK: "Kích thước tầng, ô và kệ tính từ thông số kệ. Hãy dùng «Dựng lại kệ»",
   STORAGE_LAYOUT_TOO_SMALL: "Mặt bằng mới quá nhỏ, sẽ cắt mất kệ hoặc khu đang có",
   STORAGE_LAYOUT_STALE: "Sơ đồ vừa được người khác chỉnh sửa. Hãy tải lại rồi sắp xếp lại",
@@ -470,6 +471,11 @@ interface ApiErrorBody {
   /** `STORAGE_NODE_TOO_TALL`: chiều cao vật và chiều cao mặt bằng (m). */
   height?: number;
   maxHeight?: number;
+  /** `STORAGE_NODE_TOO_BIG`: kích thước vật và kích thước mặt bằng (m). */
+  width?: number;
+  depth?: number;
+  maxWidth?: number;
+  maxDepth?: number;
   /** `STORAGE_LAYOUT_TOO_SMALL`: các vị trí sẽ bị cắt. */
   nodeCodes?: string[];
 }

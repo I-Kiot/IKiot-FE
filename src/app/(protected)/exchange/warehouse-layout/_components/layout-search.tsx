@@ -97,7 +97,7 @@ export function LayoutSearch({ locationId, nodes, onMatchIds, onPick, onGoto }: 
           <Search className="pointer-events-none absolute left-2 top-2 size-4 text-muted-foreground" />
           <Input
             className="h-8 pl-8 pr-8"
-            placeholder="Tìm serial, SKU, tên hàng"
+            placeholder="Tìm tên hàng, mã hàng, số serial"
             value={q}
             onChange={(e) => changeQuery(e.target.value)}
             onFocus={() => setOpen(true)}
@@ -148,7 +148,7 @@ export function LayoutSearch({ locationId, nodes, onMatchIds, onPick, onGoto }: 
                       <span className="shrink-0 text-xs">
                         <span className="font-mono">{node?.code ?? "?"}</span>
                         <span className="pl-2 text-muted-foreground">
-                          {m.kind === "UNIT" ? "1 chiếc" : `≈ ${m.quantity}`}
+                          {m.kind === "UNIT" ? "1 chiếc" : `khoảng ${m.quantity}`}
                         </span>
                       </span>
                     </button>

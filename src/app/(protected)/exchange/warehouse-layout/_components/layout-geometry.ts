@@ -1,6 +1,12 @@
 import type { RackSpec, StorageNodeDto } from "@/types/warehouse-layout";
 
 /**
+ * Màu hai chiều của mặt bằng và của vật trên sàn, dùng chung cho 2D, 3D và nhãn ô nhập:
+ * rộng = trục ngang (X, `width`), dài = trục dọc (Y trên 2D / Z trên 3D, cột `depth`).
+ */
+export const EDGE_COLORS = { width: "#ec4899", length: "#14b8a6" } as const;
+
+/**
  * Quy ước: (posX, posY) là góc trên-trái của hình chữ nhật CHƯA xoay (mét, theo mặt bằng);
  * `rotation` là độ, quay theo chiều kim đồng hồ quanh TÂM hình chữ nhật.
  */
@@ -23,7 +29,7 @@ export function isRootNode(node: StorageNodeDto): boolean {
   return node.type !== "LEVEL" && node.type !== "BIN";
 }
 
-/** Kích thước một kệ từ spec (ngang theo khoang, sâu theo số mặt). */
+/** Kích thước một kệ từ spec (rộng theo khoang, dài theo số mặt). */
 export function rackSize(spec: RackSpec): { width: number; depth: number } {
   return { width: spec.bays * spec.bayWidth, depth: spec.depth * spec.sides };
 }
@@ -169,7 +175,8 @@ export interface SpaceItem {
 export type SpaceConflict =
   | { reason: "OVERLAP"; code: string; withCode: string }
   | { reason: "OUTSIDE_FLOOR"; code: string }
-  | { reason: "TOO_TALL"; code: string; height: number; maxHeight: number };
+  | { reason: "TOO_TALL"; code: string; height: number; maxHeight: number }
+  | { reason: "TOO_BIG"; code: string; width: number; depth: number; maxWidth: number; maxDepth: number };
 
 type Floor = { width: number; depth: number; height: number };
 
@@ -215,6 +222,56 @@ export function firstSpaceConflict(changed: SpaceItem[], nodes: StorageNodeDto[]
   return null;
 }
 
+/**
+ * Kích thước có vừa mặt bằng không, bỏ qua vị trí: không cao hơn trần, và rộng x dài đặt lọt sàn theo một
+ * trong hai chiều xoay. Đây là luật khi sửa kích thước / thông số kệ: đè lên vật khác hay lòi ra ngoài ở chỗ
+ * đang đứng vẫn được lưu, người dùng phải tự kéo ra chỗ trống rồi mới lưu được sắp xếp.
+ */
+export function sizeConflict(
+  item: { code: string; width: number; depth: number; height: number | null },
+  floor: Floor | null,
+): SpaceConflict | null {
+  if (!floor) return null;
+  if (item.height != null && item.height > floor.height + EPS) {
+    return { reason: "TOO_TALL", code: item.code, height: item.height, maxHeight: floor.height };
+  }
+  const fits = (w: number, d: number) => w <= floor.width + EPS && d <= floor.depth + EPS;
+  if (!fits(item.width, item.depth) && !fits(item.depth, item.width)) {
+    return {
+      reason: "TOO_BIG",
+      code: item.code,
+      width: item.width,
+      depth: item.depth,
+      maxWidth: floor.width,
+      maxDepth: floor.depth,
+    };
+  }
+  return null;
+}
+
+/** Lỗi đầu tiên của cả sàn (mọi vật, không chỉ vật vừa dời): luật khi lưu sắp xếp. */
+export function firstLayoutConflict(nodes: StorageNodeDto[], floor: Floor | null, patched: SpaceItem[] = []): SpaceConflict | null {
+  const patchedIds = new Set(patched.map((p) => p.id));
+  const world = [...nodes.filter((n) => isRootNode(n) && !patchedIds.has(n.id)).map((n) => spaceItemOf(n)), ...patched];
+  if (floor) {
+    for (const it of world) {
+      if (it.height != null && it.height > floor.height + EPS) {
+        return { reason: "TOO_TALL", code: it.code, height: it.height, maxHeight: floor.height };
+      }
+      if (!isInsideFloor(it.rect, floor.width, floor.depth)) return { reason: "OUTSIDE_FLOOR", code: it.code };
+    }
+  }
+  for (let i = 0; i < world.length; i++) {
+    for (let j = i + 1; j < world.length; j++) {
+      const a = world[i];
+      const b = world[j];
+      if (a.type === "AREA" || b.type === "AREA") continue;
+      if (rectsOverlap(a.rect, b.rect)) return { reason: "OVERLAP", code: a.code, withCode: b.code };
+    }
+  }
+  return null;
+}
+
 export function spaceConflictText(c: SpaceConflict): string {
   switch (c.reason) {
     case "OVERLAP":
@@ -223,6 +280,8 @@ export function spaceConflictText(c: SpaceConflict): string {
       return `${c.code} nằm ra ngoài mặt sàn`;
     case "TOO_TALL":
       return `${c.code} cao ${roundMeters(c.height)} m, vượt chiều cao mặt bằng ${roundMeters(c.maxHeight)} m`;
+    case "TOO_BIG":
+      return `${c.code} ${roundMeters(c.width)} x ${roundMeters(c.depth)} m không lọt mặt bằng ${roundMeters(c.maxWidth)} x ${roundMeters(c.maxDepth)} m`;
   }
 }
 

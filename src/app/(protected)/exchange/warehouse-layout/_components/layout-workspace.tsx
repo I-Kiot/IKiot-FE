@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Loader2, PackagePlus, Printer, Ruler, Save, Undo2 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -38,6 +38,8 @@ import type { LocationType } from "@/types/location";
 import { STOCK_HOLDING_TYPES, type StorageLayout, type StorageNodeDto } from "@/types/warehouse-layout";
 import { cutByResize, isRootNode, spaceConflictText } from "./layout-geometry";
 import { cutText } from "./layout-errors";
+import { AxisLabel } from "./axis-label";
+import { LAYOUT_LIST_HREF, layoutDetailHref } from "./layout-href";
 
 /** Tên nơi cho tiêu đề; biết loại từ `?type=` thì gọi đúng một API, không thì thử kho rồi chi nhánh. */
 function useLocationName(locationId: string, type: string | null): string | null {
@@ -100,7 +102,9 @@ function LayoutSizeForm({
 
   const field = (label: string, value: string, set: (v: string) => void) => (
     <div className="flex flex-col gap-1">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-xs">
+        <AxisLabel label={label} />
+      </Label>
       <Input
         className={inDialog ? "h-8" : "h-8 w-24"}
         type="number"
@@ -126,7 +130,7 @@ function LayoutSizeForm({
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-2 gap-3">
           {field("Rộng (m)", width, setWidth)}
-          {field("Sâu (m)", depth, setDepth)}
+          {field("Dài (m)", depth, setDepth)}
           {field("Cao (m)", height, setHeight)}
           {field("Lưới (m)", gridStep, setGridStep)}
         </div>
@@ -140,7 +144,7 @@ function LayoutSizeForm({
     <div className="flex flex-col gap-1">
       <div className="flex flex-wrap items-end gap-3">
         {field("Rộng (m)", width, setWidth)}
-        {field("Sâu (m)", depth, setDepth)}
+        {field("Dài (m)", depth, setDepth)}
         {field("Cao (m)", height, setHeight)}
         {field("Lưới (m)", gridStep, setGridStep)}
         {submit}
@@ -197,7 +201,25 @@ function LayoutSizeDialog({
   );
 }
 
+/**
+ * Đổi nơi ở thanh bên khi đang xem sơ đồ: sang sơ đồ của nơi mới, hoặc về danh sách khi chọn "Tổng".
+ * Chỉ phản ứng khi khoá đổi, không theo giá trị lúc vào màn: từ danh sách "Tổng" mở một nơi thì khoá vẫn là "all".
+ */
+function useFollowLocationSwitch(locationId: string) {
+  const router = useRouter();
+  const locationKey = useAuthStore((state) => state.locationKey);
+  const previous = useRef(locationKey);
+  useEffect(() => {
+    if (previous.current === locationKey) return;
+    previous.current = locationKey;
+    const href = layoutDetailHref(locationKey);
+    if (!href) return router.replace(LAYOUT_LIST_HREF);
+    if (!href.startsWith(`${LAYOUT_LIST_HREF}/${locationId}?`)) router.replace(href);
+  }, [locationKey, locationId, router]);
+}
+
 export function LayoutWorkspace({ locationId }: { locationId: string }) {
+  useFollowLocationSwitch(locationId);
   const searchParams = useSearchParams();
   const role = useAuthStore((state) => state.user?.role);
   const canMove = canMoveStockUnits(role);
@@ -438,7 +460,7 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
               ) : selectedIds.length > 1 ? (
                 <p>{`Đang chọn ${selectedIds.length} vị trí. Nhấn R để xoay 90°.`}</p>
               ) : canMove ? (
-                <PutawayStart nodes={wl.nodes} occupancy={wl.occupancy} onPick={(n) => openNode(n.id)} />
+                <PutawayStart nodes={wl.nodes} onPick={(n) => openNode(n.id)} />
               ) : (
                 <p>Chọn một kệ hoặc ô để xem chi tiết.</p>
               )}

@@ -21,6 +21,18 @@ export function layoutErrorMessage(error: unknown): string {
         return spaceConflictText({ reason: "TOO_TALL", code, height: body.height, maxHeight: body.maxHeight });
       }
       break;
+    case "STORAGE_NODE_TOO_BIG":
+      if (code && body.width != null && body.depth != null && body.maxWidth != null && body.maxDepth != null) {
+        return spaceConflictText({
+          reason: "TOO_BIG",
+          code,
+          width: body.width,
+          depth: body.depth,
+          maxWidth: body.maxWidth,
+          maxDepth: body.maxDepth,
+        });
+      }
+      break;
     case "STORAGE_LAYOUT_TOO_SMALL":
       if (body.nodeCodes?.length) return cutText(body.nodeCodes);
       break;

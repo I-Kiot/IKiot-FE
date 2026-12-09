@@ -13,6 +13,7 @@ import type { StorageLayout, StorageNodeDto, UpdateNodePayload } from "@/types/w
 import { layoutErrorMessage } from "./layout-errors";
 import {
   firstSpaceConflict,
+  sizeConflict,
   isRootNode,
   nodeSize,
   restackedHeight,
@@ -21,6 +22,7 @@ import {
   spaceItemOf,
 } from "./layout-geometry";
 import { NODE_TYPE_LABELS } from "./node-labels";
+import { AxisLabel } from "./axis-label";
 
 const toNum = (s: string): number | null => {
   if (s.trim() === "") return null;
@@ -107,8 +109,15 @@ function EditForm({
       ...(d != null && d > 0 ? { depth: d } : {}),
       ...(h != null && h > 0 ? { height: h } : {}),
     };
-    const conflict = firstSpaceConflict([spaceItemOf(node, patch)], nodes, layout);
-    if (conflict) error = spaceConflictText(conflict);
+    // Chỉ chặn khi không vừa mặt bằng; đè vật khác / lòi ra ngoài ở chỗ đang đứng vẫn lưu được.
+    const item = spaceItemOf(node, patch);
+    const tooBig = sizeConflict({ code: node.code, width: item.rect.w, depth: item.rect.d, height: item.height }, layout);
+    if (tooBig) error = spaceConflictText(tooBig);
+    else {
+      const placed = firstSpaceConflict([item], nodes, layout);
+      if (placed)
+        note = `${spaceConflictText(placed)}. Vẫn lưu được, nhưng phải kéo ${node.code} ra chỗ trống thì mới lưu được sắp xếp.`;
+    }
   }
 
   const save = async () => {
@@ -144,7 +153,9 @@ function EditForm({
 
   const field = (label: string, value: string, set: (v: string) => void, type: "text" | "number" = "text") => (
     <div className="flex flex-col gap-1">
-      <Label className="text-xs">{label}</Label>
+      <Label className="text-xs">
+        <AxisLabel label={label} />
+      </Label>
       <Input className="h-9" type={type} step="any" min={type === "number" ? 0 : undefined} value={value} onChange={(e) => set(e.target.value)} />
     </div>
   );
@@ -173,7 +184,7 @@ function EditForm({
         {sizeEditable ? (
           <div className="grid grid-cols-3 gap-3">
             {field("Rộng (m)", width, setWidth, "number")}
-            {field("Sâu (m)", depth, setDepth, "number")}
+            {field("Dài (m)", depth, setDepth, "number")}
             {field("Cao (m)", height, setHeight, "number")}
           </div>
         ) : levelEditable ? (
@@ -214,7 +225,7 @@ function EditForm({
 
         {isRack && onRebuild ? (
           <div className="flex items-center justify-between gap-3 rounded-md border border-dashed p-3">
-            <p className="text-xs text-muted-foreground">Đổi số tầng, số khoang hay độ sâu thì phải dựng lại kệ.</p>
+            <p className="text-xs text-muted-foreground">Đổi số tầng, số khoang hay chiều dài thì phải dựng lại kệ.</p>
             <Button size="sm" variant="outline" className="shrink-0" onClick={onRebuild}>
               <Hammer className="size-4" />
               Dựng lại kệ…

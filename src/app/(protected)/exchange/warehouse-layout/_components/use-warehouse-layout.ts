@@ -5,7 +5,7 @@ import { toast } from "sonner";
 
 import { warehouseLayoutApi } from "@/lib/api/warehouse-layout";
 import { getApiErrorMessage } from "@/lib/api/staff-mapper";
-import { firstSpaceConflict, spaceConflictText, spaceItemOf } from "./layout-geometry";
+import { firstLayoutConflict, spaceConflictText } from "./layout-geometry";
 import type { SpaceConflict } from "./layout-geometry";
 import { layoutErrorMessage } from "./layout-errors";
 import { getApiErrorBody } from "@/lib/api/error-codes";
@@ -77,12 +77,11 @@ export function useWarehouseLayout(locationId: string) {
 
   const dirty = Object.keys(drafts).length > 0;
 
-  // Vật vừa kéo / xoay đè vật khác, ra ngoài sàn: không cho lưu (BE cũng chặn).
+  // Lưu sắp xếp chỉ được khi cả sàn hợp lệ, không chỉ vật vừa kéo: sửa kích thước được phép làm vật đè nhau
+  // hoặc lòi ra ngoài, và người dùng phải tự dời ra chỗ trống ở đây (BE cũng chặn).
   const draftConflict: SpaceConflict | null = useMemo(() => {
-    const ids = new Set(Object.keys(drafts));
-    if (ids.size === 0) return null;
-    const changed = nodes.filter((n) => ids.has(n.id)).map((n) => spaceItemOf(n));
-    return firstSpaceConflict(changed, nodes, dto?.layout ?? null);
+    if (Object.keys(drafts).length === 0) return null;
+    return firstLayoutConflict(nodes, dto?.layout ?? null);
   }, [drafts, nodes, dto]);
 
   /** Đổi vị trí / góc xoay một node gốc trong bản nháp. */

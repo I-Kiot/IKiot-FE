@@ -27,8 +27,9 @@ import { RACK_TYPE_LABELS } from "@/types/warehouse-layout";
 import type { PlainNodeType, RackTemplate, StorageLayout, StorageNodeDto } from "@/types/warehouse-layout";
 import { isInsideFloor, isRootNode, nodeRect, rackSize, rectsOverlap, roundMeters } from "./layout-geometry";
 import type { OrientedRect } from "./layout-geometry";
-import { countBins, heightCheck, RackTemplateDialog } from "./rack-template-dialog";
+import { countBins, floorCheck, RackTemplateDialog } from "./rack-template-dialog";
 import { layoutErrorMessage } from "./layout-errors";
+import { AxisLabel } from "./axis-label";
 
 interface ZoneKind {
   label: string;
@@ -163,7 +164,7 @@ export function RackPalette({ locationId, layout, nodes, templates, onChanged, o
         open={editing !== null}
         onOpenChange={(o) => !o && setEditing(null)}
         template={editing?.template ?? null}
-        maxHeight={layout.height}
+        floor={layout}
         onSaved={(saved) => {
           if (saved) setTemplateId(saved.id);
           else setTemplateId("");
@@ -235,7 +236,7 @@ function PlaceRackDialog({
   const size = rackSize(template);
   const bins = countBins(template);
   // Mẫu dùng chung cho mọi kho, nên có thể cao hơn trần của nơi này.
-  const tooTall = heightCheck(layout.height)?.(template) ?? null;
+  const tooTall = floorCheck(layout)?.(template) ?? null;
 
   const submit = async () => {
     if (tooTall) return void toast.error(tooTall);
@@ -319,7 +320,7 @@ function AddZoneDialog({
     if (err) return void toast.error(err);
     const w = Number(width);
     const d = Number(depth);
-    if (!(w > 0) || !(d > 0)) return void toast.error("Rộng và sâu phải lớn hơn 0");
+    if (!(w > 0) || !(d > 0)) return void toast.error("Rộng và dài phải lớn hơn 0");
     const cap = capacity.trim() === "" ? null : Number(capacity);
     if (cap !== null && !(Number.isInteger(cap) && cap >= 1)) return void toast.error("Sức chứa phải là số nguyên từ 1");
     const spot = findFreeSpot(nodes, layout, w, d, type !== "AREA");
@@ -363,11 +364,15 @@ function AddZoneDialog({
             <Input value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label className="text-xs">Rộng (m)</Label>
+            <Label className="text-xs">
+              <AxisLabel label="Rộng (m)" />
+            </Label>
             <Input type="number" min={0} step="any" value={width} onChange={(e) => setWidth(e.target.value)} />
           </div>
           <div className="flex flex-col gap-1">
-            <Label className="text-xs">Sâu (m)</Label>
+            <Label className="text-xs">
+              <AxisLabel label="Dài (m)" />
+            </Label>
             <Input type="number" min={0} step="any" value={depth} onChange={(e) => setDepth(e.target.value)} />
           </div>
           {kind.holds ? (
