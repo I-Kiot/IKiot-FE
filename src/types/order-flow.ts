@@ -1150,6 +1150,15 @@ export interface HandOverReadyOrder {
   driver: UserRef | null;
 }
 
+/**
+ * Một dòng của tab Chờ vận chuyển. Tách khỏi `HandOverReadyOrder` vì dialog giao hàng còn nhận
+ * `OrderDetail` (không có trường này) từ trang chi tiết đơn.
+ */
+export interface HandOverReadyListItem extends HandOverReadyOrder {
+  /** Lần giao mới nhất - cần `id` để shipper xác nhận đã lấy hàng ngay trên danh sách. */
+  latestShipment: { id: string; status: ShipmentStatus; carrierType: CarrierType } | null;
+}
+
 /** Cách shipper thu tiền khi giao. */
 export type DeliveryCollectionMethod = "CASH" | "BANK_TRANSFER_QR" | "NONE";
 

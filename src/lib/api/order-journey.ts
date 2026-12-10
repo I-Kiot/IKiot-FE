@@ -7,7 +7,7 @@ import type {
   SourceLocation,
   ConfirmOrderPayload,
   CreateOrderJourneyPayload,
-  HandOverReadyOrder,
+  HandOverReadyListItem,
   OrderAlerts,
   OrderDetail,
   OrderItemCustomization,
@@ -205,8 +205,8 @@ export const orderJourneyApi = {
   },
 
   /** Đơn giao tận nơi đã đóng gói, chờ giao cho vận chuyển. */
-  listHandOverReady: async (page: number, limit: number): Promise<Paginated<HandOverReadyOrder>> => {
-    const res = await client.get<Paginated<HandOverReadyOrder>>('/orders', {
+  listHandOverReady: async (page: number, limit: number): Promise<Paginated<HandOverReadyListItem>> => {
+    const res = await client.get<Paginated<HandOverReadyListItem>>('/orders', {
       params: { status: 'PACKED', fulfillmentType: 'HOME_DELIVERY', page, limit },
     });
     return { data: res.data.data, pagination: res.data.pagination };
