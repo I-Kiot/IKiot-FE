@@ -383,6 +383,22 @@ export function ProductsExpandedPanel({
                         <span>{item.warrantyPeriod}</span>
                       </div>
                     )}
+                    {/* Ô thứ 4 của hàng 2 (dưới Giá bán, cạnh Bảo hành) với phiên bản thường. */}
+                    {item.trackingMode === "SERIAL" && (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs text-muted-foreground">
+                          Theo dõi
+                        </span>
+                        <span>
+                          <Badge
+                            variant="outline"
+                            title="Mỗi chiếc nhập về được cấp một mã serial riêng"
+                          >
+                            Serial từng chiếc
+                          </Badge>
+                        </span>
+                      </div>
+                    )}
                     {item.productDetails && item.productDetails.length > 0 && (
                       <div className="col-span-2 flex flex-col gap-0.5">
                         <span className="text-xs text-muted-foreground">
