@@ -73,7 +73,7 @@ function ShipmentsScreen() {
           </TabsTrigger>
         </TabsList>
         <TabsContent value="ready" className="mt-4">
-          <ReadyOrdersTab reloadKey={reloadKey} canHandOver={canHandOver} onHandOver={openHandOver} />
+          <ReadyOrdersTab reloadKey={reloadKey} canHandOver={canHandOver} onHandOver={openHandOver} onChanged={reload} />
         </TabsContent>
         <TabsContent value="shipments" className="mt-4">
           <ShipmentsTab reloadKey={reloadKey} onOpen={openShipment} initialStatus={initialStatus} />
