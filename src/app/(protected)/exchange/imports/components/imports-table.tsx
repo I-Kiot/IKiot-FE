@@ -48,6 +48,7 @@ import { MovementExpandedPanel } from "@/app/(protected)/exchange/shared/movemen
 import { useImports } from "./imports-provider";
 import { importsColumns as columns } from "./imports-columns";
 import { useFocusMovementRow } from "@/app/(protected)/exchange/shared/use-focus-movement-row";
+import { confirmLeave, isLeaveGuarded } from "@/lib/leave-guard";
 
 const COLUMN_LABELS: Record<string, string> = {
   id: "Mã đơn",
@@ -305,7 +306,11 @@ export function ImportsTable() {
                     <TableRow
                       data-row-id={row.id}
                       data-state={row.getIsSelected() ? "selected" : undefined}
-                      onClick={() => row.toggleExpanded()}
+                      onClick={() => {
+                        // Thu gọn phiếu này hoặc mở phiếu khác (phiếu này đóng lại) làm mất serial đang quét dở.
+                        if (!isLeaveGuarded()) return row.toggleExpanded();
+                        void confirmLeave().then((leave) => leave && row.toggleExpanded());
+                      }}
                       className={cn(
                         "cursor-pointer transition-colors",
                         isExpanded

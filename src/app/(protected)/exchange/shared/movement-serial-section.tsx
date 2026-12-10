@@ -6,8 +6,10 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   SerialScanField,
+  makeInStockSuggest,
   makeShipSerialCheck,
   type SerialCheckResult,
+  type SerialSuggestion,
 } from "@/app/(protected)/exchange/shared/serial-scan-field";
 import { printFilteredUnits } from "@/app/(protected)/products/_components/item-detail/unit-tracking-toggle";
 import type { StockMovement, StockMovementDetail, StockMovementUnit } from "@/types/stock-movement";
@@ -34,6 +36,17 @@ function makeReceiveSerialCheck(detail: StockMovement, line: StockMovementDetail
     const other = detail.details.find((d) => d !== line && (d.units ?? []).some((u) => u.serialCode.toUpperCase() === key));
     if (other) return { ok: false, message: `Serial ${serial} thuộc mặt hàng khác (${other.sku || other.productName}), không đúng dòng này` };
     return { ok: false, message: `Serial ${serial} không thuộc phiếu chuyển này` };
+  };
+}
+
+/** Gợi ý khi nhận: chiếc đã xuất của dòng này mà chưa nhận, lọc tại chỗ (đã có trong phiếu, không gọi API). */
+function makeReceiveSuggest(line: StockMovementDetail) {
+  return async (query: string): Promise<SerialSuggestion[]> => {
+    const key = query.toUpperCase();
+    return (line.units ?? [])
+      .filter((u) => isPendingUnit(u) && u.serialCode.toUpperCase().includes(key))
+      .slice(0, 8)
+      .map((u) => ({ serial: u.serialCode }));
   };
 }
 
@@ -129,6 +142,11 @@ export function MovementSerialSection({
                 value={scans}
                 onChange={(next) => onShipScansChange(line.productItemId, next)}
                 check={makeShipSerialCheck({ productItemId: line.productItemId, fromLocationId: detail.fromLocationId })}
+                suggest={makeInStockSuggest({
+                  productItemId: line.productItemId,
+                  locationId: detail.fromLocationId,
+                  sellableOnly: true,
+                })}
                 hint="Không quét thì hệ thống tự gán"
                 disabled={disabled}
               />
@@ -140,6 +158,7 @@ export function MovementSerialSection({
                 value={scans}
                 onChange={(next) => onReceiveScansChange(line.productItemId, next)}
                 check={makeReceiveSerialCheck(detail, line)}
+                suggest={makeReceiveSuggest(line)}
                 hint="Quét serial nào thì số nhận của mặt hàng khớp theo số đã quét"
                 disabled={disabled}
               />
