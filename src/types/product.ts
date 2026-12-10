@@ -109,6 +109,8 @@ export interface ProductItem {
   productDetails?: ProductDetail[];
   suppliers?: ProductItemSupplier[];
   itemType?: ProductItemType;
+  /** Theo dõi từng chiếc (serial); thiếu = NONE. */
+  trackingMode?: 'NONE' | 'SERIAL';
   comboComponents?: ComboComponent[];
   /** Chỉ combo, chỉ trong `GET /products/search`: các món lá làm riêng được khi tạo đơn. Rỗng = không có nút làm riêng. */
   madeToOrderComponents?: MadeToOrderComponent[];

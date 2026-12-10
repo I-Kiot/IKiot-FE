@@ -1,0 +1,397 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { Loader2, Pencil, Plus, Square } from "lucide-react";
+import { toast } from "sonner";
+
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { warehouseLayoutApi } from "@/lib/api/warehouse-layout";
+import { RACK_TYPE_LABELS } from "@/types/warehouse-layout";
+import type { PlainNodeType, RackTemplate, StorageLayout, StorageNodeDto } from "@/types/warehouse-layout";
+import { isInsideFloor, isRootNode, nodeRect, rackSize, rectsOverlap, roundMeters } from "./layout-geometry";
+import type { OrientedRect } from "./layout-geometry";
+import { countBins, floorCheck, RackTemplateDialog } from "./rack-template-dialog";
+import { layoutErrorMessage } from "./layout-errors";
+import { AxisLabel } from "./axis-label";
+
+interface ZoneKind {
+  label: string;
+  prefix: string;
+  width: number;
+  depth: number;
+  /** Chỉ khu sàn / trưng bày mới có sức chứa. */
+  holds: boolean;
+}
+
+const ZONE_KINDS: Record<PlainNodeType, ZoneKind> = {
+  AREA: { label: "Khu vực", prefix: "KV-", width: 6, depth: 4, holds: false },
+  AISLE: { label: "Lối đi", prefix: "LD-", width: 10, depth: 2, holds: false },
+  FLOOR_ZONE: { label: "Khu sàn", prefix: "SAN-", width: 3, depth: 3, holds: true },
+  DISPLAY_ZONE: { label: "Khu trưng bày", prefix: "TB-", width: 3, depth: 2, holds: true },
+};
+
+/** Gợi ý mã kế tiếp theo tiền tố, ví dụ A-01 → A-02; tránh mã đã dùng. */
+export function suggestNextCode(nodes: StorageNodeDto[], fallbackPrefix: string, onlyType?: string): string {
+  const pool = onlyType ? nodes.filter((n) => n.type === onlyType) : nodes;
+  const used = new Set(nodes.map((n) => n.code));
+  // Lấy tiền tố của mã cuối cùng có đuôi số, không có thì dùng tiền tố mặc định.
+  let prefix = fallbackPrefix;
+  let width = 2;
+  let max = 0;
+  const parsed = pool
+    .map((n) => /^(.*?)(\d+)$/.exec(n.code))
+    .filter((m): m is RegExpExecArray => !!m);
+  if (parsed.length > 0) {
+    const last = parsed[parsed.length - 1];
+    prefix = last[1];
+    width = last[2].length;
+    for (const m of parsed) if (m[1] === prefix) max = Math.max(max, Number(m[2]));
+  }
+  let n = max + 1;
+  let code = `${prefix}${String(n).padStart(width, "0")}`;
+  while (used.has(code)) {
+    n += 1;
+    code = `${prefix}${String(n).padStart(width, "0")}`;
+  }
+  return code;
+}
+
+/** Vị trí trống đầu tiên (quét từ trên-trái) cho hình chữ nhật w × d chưa xoay; null nếu hết chỗ. */
+export function findFreeSpot(
+  nodes: StorageNodeDto[],
+  layout: Pick<StorageLayout, "width" | "depth" | "gridStep">,
+  w: number,
+  d: number,
+  ignoreOverlapWithAreas = true,
+): { x: number; y: number } | null {
+  const roots = nodes
+    .filter(isRootNode)
+    .filter((n) => !(ignoreOverlapWithAreas && n.type === "AREA"))
+    .map(nodeRect);
+  let step = layout.gridStep > 0 ? layout.gridStep : 0.5;
+  // Sàn lớn thì tăng bước để giới hạn số điểm thử.
+  while ((layout.width / step) * (layout.depth / step) > 6000) step *= 2;
+  for (let y = 0; y + d <= layout.depth + 1e-6; y += step) {
+    for (let x = 0; x + w <= layout.width + 1e-6; x += step) {
+      const rect: OrientedRect = { cx: x + w / 2, cy: y + d / 2, w, d, rotation: 0 };
+      if (!isInsideFloor(rect, layout.width, layout.depth)) continue;
+      if (roots.some((r) => rectsOverlap(rect, r))) continue;
+      return { x: roundMeters(x), y: roundMeters(y) };
+    }
+  }
+  return null;
+}
+
+interface Props {
+  locationId: string;
+  layout: StorageLayout;
+  nodes: StorageNodeDto[];
+  templates: RackTemplate[];
+  /** Tải lại sơ đồ sau khi tạo / sửa / xoá. */
+  onChanged: () => void;
+  onCreated: (id: string) => void;
+}
+
+/** Thanh công cụ tab 2D: chọn mẫu, đặt kệ, thêm khu, quản lý mẫu. Chỉ render khi có quyền sửa. */
+export function RackPalette({ locationId, layout, nodes, templates, onChanged, onCreated }: Props) {
+  const [templateId, setTemplateId] = useState<string>("");
+  const [editing, setEditing] = useState<{ template: RackTemplate | null } | null>(null);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const [zoneType, setZoneType] = useState<PlainNodeType | null>(null);
+
+  const selected = templates.find((t) => t.id === templateId) ?? null;
+
+  return (
+    <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
+      <Select value={selected?.id ?? ""} onValueChange={setTemplateId}>
+        <SelectTrigger className="h-8 w-56">
+          <SelectValue placeholder={templates.length ? "Chọn mẫu kệ" : "Chưa có mẫu kệ"} />
+        </SelectTrigger>
+        <SelectContent>
+          {templates.map((t) => (
+            <SelectItem key={t.id} value={t.id}>
+              {t.name} ({RACK_TYPE_LABELS[t.rackType]})
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      <Button size="sm" disabled={!selected} onClick={() => setPlaceOpen(true)}>
+        <Plus className="size-4" />
+        Đặt kệ
+      </Button>
+      <Button size="sm" variant="outline" disabled={!selected} onClick={() => setEditing({ template: selected })}>
+        <Pencil className="size-4" />
+        Sửa mẫu
+      </Button>
+      <Button size="sm" variant="outline" onClick={() => setEditing({ template: null })}>
+        Mẫu mới
+      </Button>
+      <div className="mx-1 h-5 w-px bg-border" />
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button size="sm" variant="outline">
+            <Square className="size-4" />
+            Thêm khu
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent>
+          {(Object.keys(ZONE_KINDS) as PlainNodeType[]).map((t) => (
+            <DropdownMenuItem key={t} onSelect={() => setZoneType(t)}>
+              {ZONE_KINDS[t].label}
+            </DropdownMenuItem>
+          ))}
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      <RackTemplateDialog
+        open={editing !== null}
+        onOpenChange={(o) => !o && setEditing(null)}
+        template={editing?.template ?? null}
+        floor={layout}
+        onSaved={(saved) => {
+          if (saved) setTemplateId(saved.id);
+          else setTemplateId("");
+          onChanged();
+        }}
+      />
+      {selected ? (
+        <PlaceRackDialog
+          key={selected.id}
+          open={placeOpen}
+          onOpenChange={setPlaceOpen}
+          locationId={locationId}
+          layout={layout}
+          nodes={nodes}
+          template={selected}
+          onCreated={(id) => {
+            onChanged();
+            onCreated(id);
+          }}
+        />
+      ) : null}
+      {zoneType ? (
+        <AddZoneDialog
+          key={zoneType}
+          type={zoneType}
+          locationId={locationId}
+          layout={layout}
+          nodes={nodes}
+          onClose={() => setZoneType(null)}
+          onCreated={(id) => {
+            onChanged();
+            onCreated(id);
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function codeError(code: string, nodes: StorageNodeDto[]): string | null {
+  const c = code.trim();
+  if (!c) return "Nhập mã";
+  if (c.includes("#")) return "Mã không được chứa ký tự #";
+  if (nodes.some((n) => n.code === c)) return "Mã đã tồn tại trong sơ đồ này";
+  return null;
+}
+
+function PlaceRackDialog({
+  open,
+  onOpenChange,
+  locationId,
+  layout,
+  nodes,
+  template,
+  onCreated,
+}: {
+  open: boolean;
+  onOpenChange: (o: boolean) => void;
+  locationId: string;
+  layout: StorageLayout;
+  nodes: StorageNodeDto[];
+  template: RackTemplate;
+  onCreated: (id: string) => void;
+}) {
+  const suggestion = useMemo(() => suggestNextCode(nodes, "A-", "RACK"), [nodes]);
+  const [code, setCode] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const value = code ?? suggestion;
+  const size = rackSize(template);
+  const bins = countBins(template);
+  // Mẫu dùng chung cho mọi kho, nên có thể cao hơn trần của nơi này.
+  const tooTall = floorCheck(layout)?.(template) ?? null;
+
+  const submit = async () => {
+    if (tooTall) return void toast.error(tooTall);
+    const err = codeError(value, nodes);
+    if (err) return void toast.error(err);
+    const spot = findFreeSpot(nodes, layout, size.width, size.depth);
+    if (!spot) return void toast.error("Sàn không còn chỗ trống đủ lớn cho kệ này");
+    setSaving(true);
+    try {
+      const res = await warehouseLayoutApi.createRack(locationId, {
+        code: value.trim(),
+        posX: spot.x,
+        posY: spot.y,
+        templateId: template.id,
+      });
+      toast.success(`Đã đặt kệ ${res.rack.code} (${res.children.filter((c) => c.type === "BIN").length} ô)`);
+      onOpenChange(false);
+      setCode(null);
+      onCreated(res.rack.id);
+    } catch (e) {
+      toast.error(layoutErrorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Đặt kệ từ mẫu «{template.name}»</DialogTitle>
+          <DialogDescription>
+            {roundMeters(size.width)} × {roundMeters(size.depth)} m, sinh {bins} ô. Kệ được đặt ở chỗ trống đầu tiên trên sàn, sau đó kéo tới vị trí mong muốn.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex flex-col gap-1">
+          <Label className="text-xs">Mã kệ</Label>
+          <Input value={value} onChange={(e) => setCode(e.target.value)} autoFocus />
+          <p className="text-xs text-muted-foreground">Mã ô sinh theo dạng {value.trim() || "A-01"}-L1-B01 (mặt sau thêm -S2).</p>
+          {tooTall ? <p className="text-xs text-destructive">{tooTall}. Sửa mẫu hoặc chọn mẫu thấp hơn.</p> : null}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
+            Huỷ
+          </Button>
+          <Button onClick={() => void submit()} disabled={saving || !!tooTall}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+            Đặt kệ
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function AddZoneDialog({
+  type,
+  locationId,
+  layout,
+  nodes,
+  onClose,
+  onCreated,
+}: {
+  type: PlainNodeType;
+  locationId: string;
+  layout: StorageLayout;
+  nodes: StorageNodeDto[];
+  onClose: () => void;
+  onCreated: (id: string) => void;
+}) {
+  const kind = ZONE_KINDS[type];
+  const [code, setCode] = useState(() => suggestNextCode(nodes, kind.prefix, type));
+  const [name, setName] = useState("");
+  const [width, setWidth] = useState(String(Math.min(kind.width, layout.width)));
+  const [depth, setDepth] = useState(String(Math.min(kind.depth, layout.depth)));
+  const [capacity, setCapacity] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const submit = async () => {
+    const err = codeError(code, nodes);
+    if (err) return void toast.error(err);
+    const w = Number(width);
+    const d = Number(depth);
+    if (!(w > 0) || !(d > 0)) return void toast.error("Rộng và dài phải lớn hơn 0");
+    const cap = capacity.trim() === "" ? null : Number(capacity);
+    if (cap !== null && !(Number.isInteger(cap) && cap >= 1)) return void toast.error("Sức chứa phải là số nguyên từ 1");
+    const spot = findFreeSpot(nodes, layout, w, d, type !== "AREA");
+    if (!spot) return void toast.error("Sàn không còn chỗ trống đủ lớn");
+    setSaving(true);
+    try {
+      const node = await warehouseLayoutApi.createNode(locationId, {
+        type,
+        code: code.trim(),
+        name: name.trim() || undefined,
+        posX: spot.x,
+        posY: spot.y,
+        width: w,
+        depth: d,
+        ...(kind.holds && cap !== null ? { capacity: cap } : {}),
+      });
+      toast.success(`Đã thêm ${kind.label.toLowerCase()} ${node.code}`);
+      onClose();
+      onCreated(node.id);
+    } catch (e) {
+      toast.error(layoutErrorMessage(e));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Thêm {kind.label.toLowerCase()}</DialogTitle>
+          <DialogDescription>Đặt ở chỗ trống đầu tiên trên sàn, sau đó kéo tới vị trí mong muốn.</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs">Mã</Label>
+            <Input value={code} onChange={(e) => setCode(e.target.value)} autoFocus />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs">Tên</Label>
+            <Input value={name} onChange={(e) => setName(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs">
+              <AxisLabel label="Rộng (m)" />
+            </Label>
+            <Input type="number" min={0} step="any" value={width} onChange={(e) => setWidth(e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1">
+            <Label className="text-xs">
+              <AxisLabel label="Dài (m)" />
+            </Label>
+            <Input type="number" min={0} step="any" value={depth} onChange={(e) => setDepth(e.target.value)} />
+          </div>
+          {kind.holds ? (
+            <div className="flex flex-col gap-1">
+              <Label className="text-xs">Sức chứa</Label>
+              <Input type="number" min={1} value={capacity} placeholder="Để trống" onChange={(e) => setCapacity(e.target.value)} />
+            </div>
+          ) : null}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Huỷ
+          </Button>
+          <Button onClick={() => void submit()} disabled={saving}>
+            {saving ? <Loader2 className="size-4 animate-spin" /> : null}
+            Thêm
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

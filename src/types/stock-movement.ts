@@ -24,6 +24,22 @@ export interface StockMovementDetail {
   /** Số lỗi trong số nhận; phiếu xưởng chỉ tính tiền phần đạt. */
   defectQuantity: number;
   note?: string;
+  /** Chế độ theo dõi của SKU; chỉ SERIAL mới có `units`. */
+  trackingMode?: "NONE" | "SERIAL";
+  /** Các chiếc đã gắn vào dòng này khi xuất / nhập. */
+  units?: StockMovementUnit[];
+}
+
+/** Một chiếc trên dòng phiếu kho, kèm mốc xuất / nhận / thất lạc / huỷ. */
+export interface StockMovementUnit {
+  unitId: string;
+  serialCode: string;
+  /** false = hệ thống tự gán (FIFO), true = người dùng đã quét. */
+  scanned: boolean;
+  shippedAt: string | null;
+  receivedAt: string | null;
+  lostAt: string | null;
+  cancelledAt: string | null;
 }
 
 /** Nguồn của phiếu IMPORT: mua từ nhà cung cấp, hoặc hàng xưởng giao theo yêu cầu sản xuất. */
@@ -112,6 +128,8 @@ export interface ReceiveRequestPayload {
     productItemId: string;
     receivedQuantity: number;
   }[];
+  /** Serial đã quét; SKU nào có quét thì số chiếc phải bằng `receivedQuantity`. */
+  serials?: string[];
   /** Lý do nhận thiếu (phiếu chuyển kho), lưu vào sổ kho cùng số thiếu. */
   note?: string;
 }

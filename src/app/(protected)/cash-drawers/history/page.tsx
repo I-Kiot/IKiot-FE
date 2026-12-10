@@ -5,7 +5,15 @@
 
 import { Fragment, Suspense, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, ChevronRight, Download, ExternalLink, RefreshCw } from "lucide-react";
+import {
+  CalendarDays,
+  ChevronDown,
+  ChevronRight,
+  Download,
+  ExternalLink,
+  RefreshCw,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
@@ -285,9 +293,15 @@ function CashDrawersHistory() {
       )}
 
       <Tabs value={tab} onValueChange={(v) => setTab(v as "sessions" | "cashiers")} className="gap-4">
-        <TabsList>
-          <TabsTrigger value="sessions">Theo phiên</TabsTrigger>
-          <TabsTrigger value="cashiers">Theo thu ngân</TabsTrigger>
+        <TabsList className="w-fit">
+          <TabsTrigger value="sessions" className="cursor-pointer">
+            <CalendarDays />
+            Theo phiên
+          </TabsTrigger>
+          <TabsTrigger value="cashiers" className="cursor-pointer">
+            <UserRound />
+            Theo thu ngân
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="sessions" className="flex flex-col gap-6">
           <Card className="gap-0 overflow-hidden py-0">

@@ -59,6 +59,10 @@ type Props = {
   detail: StockDetail;
   /** SKU hoặc tên phiên bản, để hiện trong tiêu đề. */
   itemLabel: string;
+  /** Thao tác trên đúng các chiếc này (số lượng = số serial). */
+  serials?: string[];
+  /** Chiếc may riêng cho dòng đơn này (chỉ khi đánh dấu hỏng theo serial). */
+  serialOrderItemId?: string | null;
   onDone: () => void;
 };
 
@@ -69,8 +73,11 @@ export function DamagedStockDialog({
   action,
   detail,
   itemLabel,
+  serials,
+  serialOrderItemId,
   onDone,
 }: Props) {
+  const bySerial = !!serials?.length;
   const copy = COPY[action];
   const customUnits = detail.customUnits ?? [];
   const customTotal = customUnits.reduce((sum, unit) => sum + unit.quantity, 0);
@@ -90,13 +97,14 @@ export function DamagedStockDialog({
     }
   }, [open]);
 
-  const max =
-    action === "mark"
+  const max = bySerial
+    ? serials.length
+    : action === "mark"
       ? source === SHARED
         ? sharedOnShelf
         : (customUnits.find((unit) => unit.orderItemId === source)?.quantity ?? 0)
       : (detail.damagedQuantity ?? 0);
-  const amount = Number(quantity);
+  const amount = bySerial ? serials.length : Number(quantity);
   const valid = Number.isInteger(amount) && amount >= 1 && amount <= max;
 
   async function submit() {
@@ -105,7 +113,14 @@ export function DamagedStockDialog({
     try {
       await inventoryApi.changeDamaged(detail.inventoryId, action, {
         quantity: amount,
-        orderItemId: action === "mark" && source !== SHARED ? source : undefined,
+        serials: bySerial ? serials : undefined,
+        orderItemId: bySerial
+          ? action === "mark" && serialOrderItemId
+            ? serialOrderItemId
+            : undefined
+          : action === "mark" && source !== SHARED
+            ? source
+            : undefined,
         note: note.trim() || undefined,
       });
       toast.success(`${copy.done}: ${amount} ${itemLabel} tại ${detail.location.name}`);
@@ -130,7 +145,7 @@ export function DamagedStockDialog({
         </DialogHeader>
 
         <div className="grid gap-4">
-          {action === "mark" && customUnits.length > 0 && (
+          {!bySerial && action === "mark" && customUnits.length > 0 && (
             <div className="grid gap-2">
               <Label htmlFor="damaged-source">Chiếc nào bị hỏng</Label>
               <Select value={source} onValueChange={setSource}>
@@ -157,22 +172,30 @@ export function DamagedStockDialog({
             </div>
           )}
 
-          <div className="grid gap-2">
-            <Label htmlFor="damaged-quantity">Số lượng</Label>
-            <Input
-              id="damaged-quantity"
-              type="number"
-              inputMode="numeric"
-              min={1}
-              max={max}
-              value={quantity}
-              onChange={(e) => setQuantity(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground tabular-nums">
-              {action === "mark" ? `Còn ${max} trên kệ` : `Đang có ${max} hàng hỏng`}
-              {max === 0 && " - không có gì để xử lý"}
-            </p>
-          </div>
+          {bySerial ? (
+            <div className="grid gap-1">
+              <Label>Chiếc đang thao tác</Label>
+              <p className="font-mono text-sm">{serials.join(", ")}</p>
+            </div>
+          ) : (
+            <div className="grid gap-2">
+              <Label htmlFor="damaged-quantity">Số lượng</Label>
+              <Input
+                id="damaged-quantity"
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={max}
+                value={quantity}
+                onChange={(e) => setQuantity(e.target.value)}
+              />
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {action === "mark" ? `Còn ${max} trên kệ` : `Đang có ${max} hàng hỏng`}
+                {max === 0 && " - không có gì để xử lý"}
+              </p>
+            </div>
+
+          )}
 
           <div className="grid gap-2">
             <Label htmlFor="damaged-note">Lý do / ghi chú</Label>

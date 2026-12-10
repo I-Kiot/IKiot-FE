@@ -29,6 +29,7 @@ import {
   allows,
   canRemoveInventoryLocation,
   canManageDamaged,
+  canReadStockUnits,
   canUpdateProduct,
 } from "@/components/sidebar/constants/role-permissions";
 import { DamagedStockDialog } from "../dialogs/damaged-stock-dialog";
@@ -37,6 +38,7 @@ import { ImageGalleryDialog } from "../image-gallery-dialog";
 import { ComboComponentsTree } from "../combo-components-tree";
 import { ProductItemSalesChart } from "./product-item-sales-chart";
 import { ProductItemActivity } from "./product-item-activity";
+import { ProductItemUnits } from "./product-item-units";
 import {
   QuickAddAttribute,
   RemoveAttributeButton,
@@ -695,6 +697,17 @@ export function ProductItemDetailBody({
                 canReadOrders={allows(role, "orders", "read")}
                 canReadPrices={allows(role, "products", "read")}
               />
+              {/* Từng chiếc (serial): chỉ hàng hoá thường và người có quyền xem chiếc. */}
+              {item.itemType === "PRODUCT" &&
+                canReadStockUnits(role) && (
+                  <ProductItemUnits
+                    itemId={item.id}
+                    trackingMode={item.trackingMode ?? "NONE"}
+                    stockDetails={item.stockDetails ?? []}
+                    sku={item.sku}
+                    onItemChanged={onDamagedChanged}
+                  />
+                )}
               {descriptionSection}
             </div>
           </div>

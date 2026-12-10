@@ -223,3 +223,24 @@ export function canReportShift(role?: string | null): boolean {
   return allows(role, 'cash_drawers', 'report');
 }
 
+
+/** Xem từng chiếc (serial) - `stock_units:read`. */
+export function canReadStockUnits(role?: string | null): boolean {
+  return allows(role, 'stock_units', 'read');
+}
+/** Bật / tắt theo dõi từng chiếc của SKU - `stock_units:manage`. */
+export function canManageStockUnits(role?: string | null): boolean {
+  return allows(role, 'stock_units', 'manage');
+}
+/** Cất hàng, chuyển chiếc sang ô khác - `stock_units:move`. */
+export function canMoveStockUnits(role?: string | null): boolean {
+  return allows(role, 'stock_units', 'move');
+}
+/** Xem sơ đồ kho - `warehouse_layout:read`. */
+export function canReadWarehouseLayout(role?: string | null): boolean {
+  return allows(role, 'warehouse_layout', 'read');
+}
+/** Sửa sơ đồ kho, mẫu kệ, vị trí hàng đặt - `warehouse_layout:update`. */
+export function canUpdateWarehouseLayout(role?: string | null): boolean {
+  return allows(role, 'warehouse_layout', 'update');
+}

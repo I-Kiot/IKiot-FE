@@ -38,8 +38,8 @@ interface TransfersContextType {
     details: { productItemId: string; quantity: number; importPrice?: number; note?: string }[],
   ) => Promise<void>
   handleClose: (id: string) => Promise<void>
-  handleShip: (id: string) => Promise<void>
-  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number }[], note?: string) => Promise<void>
+  handleShip: (id: string, serials?: string[]) => Promise<void>
+  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number }[], note?: string, serials?: string[]) => Promise<void>
   handleCancel: (id: string) => Promise<void>
   handleReturnGoods: (source: StockMovement, reason?: string) => Promise<void>
   labels: ReturnType<typeof getTransferUiLabels>
@@ -162,9 +162,9 @@ export function TransfersProvider({ children }: { children: React.ReactNode }) {
     }
   }
 
-  const handleShip = async (id: string) => {
+  const handleShip = async (id: string, serials?: string[]) => {
     try {
-      await stockMovementApi.ship(id)
+      await stockMovementApi.ship(id, serials?.length ? { serials } : undefined)
       toast.success('Đã xuất hàng')
       await fetchTransfers()
     } catch (error) {
@@ -176,9 +176,10 @@ export function TransfersProvider({ children }: { children: React.ReactNode }) {
     id: string,
     receivedDetails: { productItemId: string; receivedQuantity: number }[],
     note?: string,
+    serials?: string[],
   ) => {
     try {
-      await stockMovementApi.receive(id, { details: receivedDetails, note })
+      await stockMovementApi.receive(id, { details: receivedDetails, note, serials })
       toast.success(labels.receiveSuccess)
       await fetchTransfers()
     } catch (error) {

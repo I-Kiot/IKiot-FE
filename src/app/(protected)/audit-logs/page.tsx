@@ -1,6 +1,7 @@
 "use client";
 
 import { PageHeader } from "@/components/page-header";
+import { Activity, ShoppingCart } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AllActivityTab } from "./components/all-activity-tab";
 import { OrderActivityTab } from "./components/order-activity-tab";
@@ -15,9 +16,15 @@ export default function TenantAuditLogsPage() {
       />
 
       <Tabs defaultValue="orders">
-        <TabsList>
-          <TabsTrigger value="orders">Thao tác đơn hàng</TabsTrigger>
-          <TabsTrigger value="all">Tất cả hoạt động</TabsTrigger>
+        <TabsList className="w-fit">
+          <TabsTrigger value="orders" className="cursor-pointer">
+            <ShoppingCart />
+            Thao tác đơn hàng
+          </TabsTrigger>
+          <TabsTrigger value="all" className="cursor-pointer">
+            <Activity />
+            Tất cả hoạt động
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="orders" className="mt-4">
           <OrderActivityTab />

@@ -93,6 +93,7 @@ export const sidebarItems = {
       { title: "Danh sách đơn nhập", url: "/exchange/imports" },
       { title: "Chuyển kho", url: "/exchange/exports" },
       { title: "Điều chỉnh tồn kho", url: "/exchange/adjustments" },
+      { title: "Sơ đồ kho", url: "/exchange/warehouse-layout" },
     ],
   },
   // Menu thu gọn theo quyền.
