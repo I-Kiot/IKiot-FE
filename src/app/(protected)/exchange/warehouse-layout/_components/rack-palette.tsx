@@ -21,15 +21,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectSeparator, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { warehouseLayoutApi } from "@/lib/api/warehouse-layout";
 import { RACK_TYPE_LABELS } from "@/types/warehouse-layout";
 import type { PlainNodeType, RackTemplate, StorageLayout, StorageNodeDto } from "@/types/warehouse-layout";
 import { isInsideFloor, isRootNode, nodeRect, rackSize, rectsOverlap, roundMeters } from "./layout-geometry";
 import type { OrientedRect } from "./layout-geometry";
-import { countBins, floorCheck, RackTemplateDialog } from "./rack-template-dialog";
+import { countBins, RackTemplateDialog } from "./rack-template-dialog";
 import { layoutErrorMessage } from "./layout-errors";
 import { AxisLabel } from "./axis-label";
+
+/** Giá trị của mục «Mẫu mới» cuối danh sách: mở dialog tạo mẫu, không phải một mẫu để chọn. */
+const NEW_TEMPLATE = "__new__";
 
 interface ZoneKind {
   label: string;
@@ -120,7 +123,10 @@ export function RackPalette({ locationId, layout, nodes, templates, onChanged, o
 
   return (
     <div className="flex flex-wrap items-center gap-2 rounded-lg border p-2">
-      <Select value={selected?.id ?? ""} onValueChange={setTemplateId}>
+      <Select
+        value={selected?.id ?? ""}
+        onValueChange={(v) => (v === NEW_TEMPLATE ? setEditing({ template: null }) : setTemplateId(v))}
+      >
         <SelectTrigger className="h-8 w-56">
           <SelectValue placeholder={templates.length ? "Chọn mẫu kệ" : "Chưa có mẫu kệ"} />
         </SelectTrigger>
@@ -130,6 +136,11 @@ export function RackPalette({ locationId, layout, nodes, templates, onChanged, o
               {t.name} ({RACK_TYPE_LABELS[t.rackType]})
             </SelectItem>
           ))}
+          {templates.length > 0 ? <SelectSeparator /> : null}
+          <SelectItem value={NEW_TEMPLATE}>
+            <Plus className="size-4" />
+            Mẫu mới
+          </SelectItem>
         </SelectContent>
       </Select>
       <Button size="sm" disabled={!selected} onClick={() => setPlaceOpen(true)}>
@@ -139,9 +150,6 @@ export function RackPalette({ locationId, layout, nodes, templates, onChanged, o
       <Button size="sm" variant="outline" disabled={!selected} onClick={() => setEditing({ template: selected })}>
         <Pencil className="size-4" />
         Sửa mẫu
-      </Button>
-      <Button size="sm" variant="outline" onClick={() => setEditing({ template: null })}>
-        Mẫu mới
       </Button>
       <div className="mx-1 h-5 w-px bg-border" />
       <DropdownMenu>
@@ -235,21 +243,19 @@ function PlaceRackDialog({
   const value = code ?? suggestion;
   const size = rackSize(template);
   const bins = countBins(template);
-  // Mẫu dùng chung cho mọi kho, nên có thể cao hơn trần của nơi này.
-  const tooTall = floorCheck(layout)?.(template) ?? null;
+  // Đặt kệ là bản nháp: không vừa sàn / hết chỗ trống vẫn đặt (ở góc sàn); sàn còn vật sai chỗ thì không lưu
+  // sắp xếp được (BE cũng chặn ở bước đó).
+  const spot = useMemo(() => findFreeSpot(nodes, layout, size.width, size.depth), [nodes, layout, size.width, size.depth]);
 
   const submit = async () => {
-    if (tooTall) return void toast.error(tooTall);
     const err = codeError(value, nodes);
     if (err) return void toast.error(err);
-    const spot = findFreeSpot(nodes, layout, size.width, size.depth);
-    if (!spot) return void toast.error("Sàn không còn chỗ trống đủ lớn cho kệ này");
     setSaving(true);
     try {
       const res = await warehouseLayoutApi.createRack(locationId, {
         code: value.trim(),
-        posX: spot.x,
-        posY: spot.y,
+        posX: spot?.x ?? 0,
+        posY: spot?.y ?? 0,
         templateId: template.id,
       });
       toast.success(`Đã đặt kệ ${res.rack.code} (${res.children.filter((c) => c.type === "BIN").length} ô)`);
@@ -276,13 +282,12 @@ function PlaceRackDialog({
           <Label className="text-xs">Mã kệ</Label>
           <Input value={value} onChange={(e) => setCode(e.target.value)} autoFocus />
           <p className="text-xs text-muted-foreground">Mã ô sinh theo dạng {value.trim() || "A-01"}-L1-B01 (mặt sau thêm -S2).</p>
-          {tooTall ? <p className="text-xs text-destructive">{tooTall}. Sửa mẫu hoặc chọn mẫu thấp hơn.</p> : null}
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             Huỷ
           </Button>
-          <Button onClick={() => void submit()} disabled={saving || !!tooTall}>
+          <Button onClick={() => void submit()} disabled={saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
             Đặt kệ
           </Button>
@@ -323,16 +328,16 @@ function AddZoneDialog({
     if (!(w > 0) || !(d > 0)) return void toast.error("Rộng và dài phải lớn hơn 0");
     const cap = capacity.trim() === "" ? null : Number(capacity);
     if (cap !== null && !(Number.isInteger(cap) && cap >= 1)) return void toast.error("Sức chứa phải là số nguyên từ 1");
+    // Như đặt kệ: bản nháp, hết chỗ trống thì đặt ở góc sàn; chỉ lưu sắp xếp mới bị chặn.
     const spot = findFreeSpot(nodes, layout, w, d, type !== "AREA");
-    if (!spot) return void toast.error("Sàn không còn chỗ trống đủ lớn");
     setSaving(true);
     try {
       const node = await warehouseLayoutApi.createNode(locationId, {
         type,
         code: code.trim(),
         name: name.trim() || undefined,
-        posX: spot.x,
-        posY: spot.y,
+        posX: spot?.x ?? 0,
+        posY: spot?.y ?? 0,
         width: w,
         depth: d,
         ...(kind.holds && cap !== null ? { capacity: cap } : {}),
