@@ -16,6 +16,7 @@ import {
 } from "@/components/sidebar/utils/get-sidebar";
 import { canViewBilling } from "@/components/sidebar/constants/role-permissions";
 import { UnauthorizedPage } from "@/components/unauthorized";
+import { LeaveGuardHost } from "@/components/leave-guard-host";
 
 function RoutePermissionGuard({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
@@ -53,6 +54,12 @@ function RoutePermissionGuard({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
+  // `/stock-movements/<id>` (link thông báo / lịch sử từng chiếc) chỉ chuyển sang màn danh sách của loại phiếu,
+  // mà màn đó lại qua chính guard này; BE cũng tự kiểm quyền đọc phiếu.
+  if (/^\/stock-movements\/[^/]+$/.test(pathname)) {
+    return <>{children}</>;
+  }
+
   // Cùng danh sách với sidebar: cấu hình theo loại tài khoản, thu hẹp theo quyền của role.
   const allowedUrls = getAllowedSidebarUrls(user.role);
 
@@ -85,6 +92,7 @@ export default function DashboardLayout({
   if (pathname === "/check-out") {
     return (
       <AuthGuard>
+        <LeaveGuardHost />
         <RoutePermissionGuard>
           <div className="min-h-screen w-full bg-background">{children}</div>
         </RoutePermissionGuard>
@@ -94,6 +102,7 @@ export default function DashboardLayout({
 
   return (
     <AuthGuard>
+      <LeaveGuardHost />
       <RoutePermissionGuard>
         <SidebarProvider
           style={

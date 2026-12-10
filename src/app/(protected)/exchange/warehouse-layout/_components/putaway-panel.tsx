@@ -24,7 +24,7 @@ import { stockUnitApi } from "@/lib/api/stock-unit";
 import { CHANGE_RESOURCES } from "@/types/change-feed";
 import { UNIT_STATUS_LABELS, type MoveUnitsPayload, type StockUnit } from "@/types/stock-unit";
 import { STOCK_HOLDING_TYPES, type OccupancyDto, type StorageNodeDto } from "@/types/warehouse-layout";
-import { SerialScanField, type SerialCheckResult } from "../../shared/serial-scan-field";
+import { SerialScanField, makeInStockSuggest, type SerialCheckResult } from "../../shared/serial-scan-field";
 
 // Mảng hằng ở cấp module để tham chiếu ổn định.
 const LIVE_RESOURCES = [CHANGE_RESOURCES.STOCK_UNITS] as const;
@@ -158,6 +158,9 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
     focusScan();
   }, [node.id, focusScan]);
 
+  // Gợi ý chiếc trong kho ở nơi này (cả chiếc đã ở ô khác: cất lại được).
+  const suggest = useMemo(() => makeInStockSuggest({ locationId }), [locationId]);
+
   /** Kiểm một serial: tồn tại, IN_STOCK, đúng nơi. */
   const check = useCallback(
     async (serial: string): Promise<SerialCheckResult> => {
@@ -242,9 +245,10 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
           </TabsTrigger>
         </TabsList>
 
-        <TabsContent value="scan" className="flex flex-col gap-3">
+        {/* forceMount: sang tab "Chưa cất" rồi quay lại vẫn còn các serial đã quét. */}
+        <TabsContent value="scan" forceMount className="flex flex-col gap-3 data-[state=inactive]:hidden">
           <div ref={scanBoxRef}>
-            <SerialScanField label="Quét serial để cất vào ô này" max={MAX_UNITS} value={serials} onChange={setSerials} check={check} disabled={saving} />
+            <SerialScanField label="Quét serial để cất vào ô này" max={MAX_UNITS} value={serials} onChange={setSerials} check={check} suggest={suggest} disabled={saving} />
           </div>
           {serials.length > 0 && (
             <ul className="max-h-48 divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">

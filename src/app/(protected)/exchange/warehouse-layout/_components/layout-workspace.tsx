@@ -40,6 +40,7 @@ import { cutByResize, isRootNode, spaceConflictText } from "./layout-geometry";
 import { cutText } from "./layout-errors";
 import { AxisLabel } from "./axis-label";
 import { LAYOUT_LIST_HREF, layoutDetailHref } from "./layout-href";
+import { confirmLeave, isLeaveGuarded } from "@/lib/leave-guard";
 
 /** Tên nơi cho tiêu đề; biết loại từ `?type=` thì gọi đúng một API, không thì thử kho rồi chi nhánh. */
 function useLocationName(locationId: string, type: string | null): string | null {
@@ -241,13 +242,21 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
   const occupancyById = useMemo(() => new Map((wl.occupancy?.nodes ?? []).map((n) => [n.nodeId, n])), [wl.occupancy]);
 
   /** Bấm trên sơ đồ (hoặc tìm thấy): chọn đúng những node đó. */
-  const selectOnMap = (ids: string[]) => setSelectedIds(ids);
+  /** Đổi vị trí đang chọn; đang quét serial dở để cất vào ô cũ thì hỏi trước. */
+  const changeSelection = (ids: string[], then?: () => void) => {
+    const same = ids.length === selectedIds.length && ids.every((id, i) => id === selectedIds[i]);
+    const apply = () => {
+      setSelectedIds(ids);
+      then?.();
+    };
+    if (same || !isLeaveGuarded()) return apply();
+    void confirmLeave().then((leave) => leave && apply());
+  };
+
+  const selectOnMap = (ids: string[]) => changeSelection(ids);
 
   /** Mở một vị trí ở panel chi tiết (ô trong lưới kệ, quay về kệ, quét mã ô) và cho 3D bay tới. */
-  const openNode = (id: string) => {
-    setSelectedIds([id]);
-    setFocusIds([id]);
-  };
+  const openNode = (id: string) => changeSelection([id], () => setFocusIds([id]));
 
   // Ô đang mở (không phải vật gốc) sáng trên sơ đồ cùng kết quả tìm.
   const litIds = useMemo(

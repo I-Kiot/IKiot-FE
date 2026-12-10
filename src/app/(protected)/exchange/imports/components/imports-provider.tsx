@@ -5,6 +5,10 @@ import { toast } from 'sonner'
 import { stockMovementApi } from '@/lib/api/stock-movement'
 import { getStockMovementErrorMessage, reportMovementError } from '@/app/(protected)/exchange/shared/stock-movement-error'
 import type { StockMovement, MovementStatus } from '@/types/stock-movement'
+import { useLiveRefresh } from '@/hooks/use-live-refresh'
+import { CHANGE_RESOURCES } from '@/types/change-feed'
+
+const LIVE_RESOURCES = [CHANGE_RESOURCES.STOCK_MOVEMENTS] as const
 
 interface ImportsContextType {
   imports: StockMovement[]
@@ -32,6 +36,8 @@ type Props = {
 export function ImportsProvider({ children, refreshSignal }: Props) {
   const [statusFilter, setStatusFilter] = useState<MovementStatus | 'ALL'>('ALL')
   const [reloads, setReloads] = useState(0)
+  // Tải lại do realtime: không nằm trong `query` nên không bật loading, bảng giữ dữ liệu cũ tới khi có mới.
+  const [liveTick, setLiveTick] = useState(0)
   // Gắn kèm query đã trả lời: khi tag khác nghĩa là có yêu cầu mới đang chạy.
   const query = `${statusFilter}|${refreshSignal}|${reloads}`
   const [loaded, setLoaded] = useState<{ query: string; rows: StockMovement[] } | null>(null)
@@ -59,9 +65,16 @@ export function ImportsProvider({ children, refreshSignal }: Props) {
     return () => {
       stale = true
     }
-  }, [statusFilter, query])
+  }, [statusFilter, query, liveTick])
 
   const reload = () => setReloads((n) => n + 1)
+
+  // Người khác tạo / giao / nhận / huỷ đơn nhập: tải lại nền. Dòng đang mở rộng được giữ nhờ `getRowId`.
+  useLiveRefresh({
+    resources: LIVE_RESOURCES,
+    visibleIds: imports.map((row) => row.id),
+    onChange: () => setLiveTick((n) => n + 1),
+  })
 
   const handleUpdateDetails = async (
     id: string,

@@ -1,14 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { Loader2, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Camera, Loader2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { stockUnitApi } from "@/lib/api/stock-unit";
 import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import { UNIT_STATUS_LABELS, type StockUnitDetail } from "@/types/stock-unit";
+import { useLeaveGuard } from "@/lib/leave-guard";
+import { SerialCameraDialog, type CameraScanFeedback } from "./serial-camera-dialog";
 
 /** Kết quả kiểm một serial: serial chuẩn (theo BE) hoặc câu báo lỗi. */
 export type SerialCheckResult = { ok: true; serial: string } | { ok: false; message: string };
+
+/** Một serial gợi ý khi gõ tay; `hint` là chữ phụ (ô đang cất, ...). */
+export type SerialSuggestion = { serial: string; hint?: string };
 
 type Props = {
   /** Nhãn hiện trên ô nhập, thường là tên + SKU của dòng. */
@@ -19,6 +25,11 @@ type Props = {
   onChange: (next: string[]) => void;
   /** Kiểm một serial trước khi thêm chip. */
   check: (serial: string) => Promise<SerialCheckResult>;
+  /**
+   * Gợi ý serial theo chữ đang gõ (thường là chiếc của đúng SKU, đúng nơi). Gọi sau khi ngừng gõ
+   * `SUGGEST_DEBOUNCE_MS`; không truyền thì không có danh sách gợi ý.
+   */
+  suggest?: (query: string) => Promise<SerialSuggestion[]>;
   placeholder?: string;
   hint?: string;
   disabled?: boolean;
@@ -43,6 +54,28 @@ async function lookupUnit(serial: string): Promise<StockUnitDetail | string> {
   }
 }
 
+// Số gợi ý tối đa mỗi lần; người dùng gõ thêm để thu hẹp.
+const SUGGEST_LIMIT = 8;
+
+/**
+ * Gợi ý chiếc đang trong kho (IN_STOCK) theo chữ đang gõ, lọc theo SKU / nơi nếu có. Hàng hỏng bị bỏ khi
+ * `sellableOnly`, vì xuất chuyển kho chỉ lấy hàng bán được. Chữ phụ là ô đang cất.
+ */
+export function makeInStockSuggest(opts: { productItemId?: string; locationId?: string; sellableOnly?: boolean }) {
+  return async (query: string): Promise<SerialSuggestion[]> => {
+    const res = await stockUnitApi.getList({
+      productItemId: opts.productItemId,
+      locationId: opts.locationId,
+      status: "IN_STOCK",
+      q: query,
+      limit: SUGGEST_LIMIT,
+    });
+    return res.data
+      .filter((u) => !opts.sellableOnly || u.isSellable)
+      .map((u) => ({ serial: u.serialCode, hint: u.storageNode?.code ?? "Chưa cất" }));
+  };
+}
+
 /** Kiểm serial khi xuất: đúng SKU của dòng, đang IN_STOCK tại nơi gửi. */
 export function makeShipSerialCheck(opts: { productItemId: string; fromLocationId?: string }) {
   return async (serial: string): Promise<SerialCheckResult> => {
@@ -62,19 +95,82 @@ export function makeShipSerialCheck(opts: { productItemId: string; fromLocationI
   };
 }
 
-/** Ô quét serial: nhận Enter từ máy quét bàn phím và dán nhiều dòng; hiện chip kèm đếm. */
-export function SerialScanField({ label, max, value, onChange, check, placeholder, hint, disabled }: Props) {
+// Ngừng gõ bao lâu mới gọi gợi ý; máy quét gõ cả mã rồi Enter trong vài chục ms nên không kịp gọi.
+const SUGGEST_DEBOUNCE_MS = 300;
+const SUGGEST_MIN_CHARS = 2;
+
+/** Kết quả thêm một loạt serial: các serial đã thêm và câu lỗi của những serial bị bỏ. */
+type AddOutcome = { added: string[]; errors: string[] };
+
+/**
+ * Ô quét serial: nhận Enter từ máy quét bàn phím, dán nhiều dòng, quét QR bằng camera, và gõ tay có gợi ý.
+ * Mọi đường đều đi qua `addSerials`, nên cùng một bước `check`.
+ */
+export function SerialScanField({ label, max, value, onChange, check, suggest, placeholder, hint, disabled }: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [cameraOpen, setCameraOpen] = useState(false);
+  const [found, setFound] = useState<{ query: string; list: SerialSuggestion[] } | null>(null);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  // Camera thêm nhiều chiếc liên tiếp, có khi trước lần render kế: đọc danh sách mới nhất qua ref.
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+  const requestSeq = useRef(0);
+  // Đã quét mà chưa lưu: rời trang / đổi nơi / thu gọn phiếu thì hỏi trước. Gỡ khi danh sách rỗng hoặc ô bị gỡ
+  // (lưu xong, phiếu sang bước khác).
+  useLeaveGuard(
+    value.length > 0,
+    `Đã quét ${value.length} serial cho "${label}" nhưng chưa lưu. Thoát sẽ mất các serial này. Bạn có muốn thoát không?`,
+  );
+  // Nơi dùng thường tạo `suggest` mới mỗi lần render: đọc qua ref để chỉ chữ đang gõ mới kích hoạt gọi lại.
+  const suggestRef = useRef(suggest);
+  useEffect(() => {
+    suggestRef.current = suggest;
+  }, [suggest]);
 
-  async function addSerials(raw: string) {
+  const query = text.trim();
+  // Đang dán / quét nhiều mã một lúc thì không gợi ý.
+  const canSuggest = !!suggest && query.length >= SUGGEST_MIN_CHARS && !/[\s,;]/.test(query);
+
+  // Kết quả gợi ý gắn với chữ đã tìm; "đang tìm" suy ra khi chữ hiện tại chưa có kết quả.
+  useEffect(() => {
+    if (!canSuggest) return;
+    const seq = ++requestSeq.current;
+    const timer = setTimeout(() => {
+      const run = suggestRef.current;
+      if (!run) return;
+      run(query)
+        // Lỗi gợi ý không chặn việc nhập: coi như không có gợi ý.
+        .catch(() => [] as SerialSuggestion[])
+        .then((list) => {
+          // Bỏ kết quả của lần gõ cũ.
+          if (seq !== requestSeq.current) return;
+          setFound({ query, list });
+          setActive(-1);
+        });
+    }, SUGGEST_DEBOUNCE_MS);
+    return () => clearTimeout(timer);
+  }, [canSuggest, query]);
+
+  const chosen = new Set(value.map((s) => s.toUpperCase()));
+  const suggesting = canSuggest && found?.query !== query;
+  // Đang tìm chữ mới thì giữ danh sách cũ cho đỡ nháy.
+  const suggestions = canSuggest ? (found?.list ?? []) : [];
+  const visibleSuggestions = suggestions.filter((s) => !chosen.has(s.serial.toUpperCase()));
+  const showSuggestions = suggestOpen && canSuggest && (suggesting || visibleSuggestions.length > 0 || !!query);
+
+  async function addSerials(raw: string): Promise<AddOutcome> {
     const tokens = splitSerials(raw);
-    if (tokens.length === 0) return;
+    if (tokens.length === 0) return { added: [], errors: [] };
     setBusy(true);
     setError(null);
-    let next = value;
+    const start = valueRef.current;
+    let next = start;
     const errors: string[] = [];
     try {
       for (const token of tokens) {
@@ -98,12 +194,28 @@ export function SerialScanField({ label, max, value, onChange, check, placeholde
         next = [...next, res.serial];
       }
     } finally {
-      if (next !== value) onChange(next);
+      if (next !== start) {
+        valueRef.current = next;
+        onChange(next);
+      }
       setBusy(false);
       setText("");
+      setFound(null);
+      setActive(-1);
       if (errors.length) setError(errors.slice(0, 3).join(". "));
-      inputRef.current?.focus();
     }
+    return { added: next.slice(start.length), errors };
+  }
+
+  async function addFromInput(raw: string) {
+    await addSerials(raw);
+    inputRef.current?.focus();
+  }
+
+  async function addFromCamera(code: string): Promise<CameraScanFeedback> {
+    const { added, errors } = await addSerials(code);
+    if (added.length > 0) return { ok: true, text: `Đã thêm ${added.join(", ")}` };
+    return { ok: false, text: errors[0] ?? `Không thêm được ${code}` };
   }
 
   return (
@@ -114,29 +226,93 @@ export function SerialScanField({ label, max, value, onChange, check, placeholde
           Đã quét {value.length}/{max}
         </span>
       </div>
-      <div className="relative">
-        <Input
-          ref={inputRef}
-          aria-label={`Quét serial ${label}`}
-          value={text}
-          disabled={disabled || busy}
-          placeholder={placeholder ?? "Quét hoặc nhập serial rồi nhấn Enter"}
-          onChange={(e) => setText(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter") {
-              e.preventDefault();
-              void addSerials(text);
-            }
-          }}
-          onPaste={(e) => {
-            const pasted = e.clipboardData.getData("text");
-            if (/[\s,;]/.test(pasted.trim())) {
-              e.preventDefault();
-              void addSerials(`${text} ${pasted}`);
-            }
-          }}
-        />
-        {busy && <Loader2 className="absolute right-2 top-2.5 size-4 animate-spin text-muted-foreground" />}
+      <div className="flex gap-2">
+        <div className="relative flex-1">
+          <Input
+            ref={inputRef}
+            aria-label={`Quét serial ${label}`}
+            role={suggest ? "combobox" : undefined}
+            aria-expanded={suggest ? showSuggestions : undefined}
+            aria-autocomplete={suggest ? "list" : undefined}
+            value={text}
+            disabled={disabled || busy}
+            placeholder={placeholder ?? (suggest ? "Quét, hoặc gõ serial để tìm rồi chọn / Enter" : "Quét hoặc nhập serial rồi nhấn Enter")}
+            onChange={(e) => {
+              setText(e.target.value);
+              setSuggestOpen(true);
+            }}
+            onFocus={() => setSuggestOpen(true)}
+            onBlur={() => setSuggestOpen(false)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown" && visibleSuggestions.length > 0) {
+                e.preventDefault();
+                setSuggestOpen(true);
+                setActive((i) => (i + 1) % visibleSuggestions.length);
+              } else if (e.key === "ArrowUp" && visibleSuggestions.length > 0) {
+                e.preventDefault();
+                setActive((i) => (i <= 0 ? visibleSuggestions.length - 1 : i - 1));
+              } else if (e.key === "Escape") {
+                setSuggestOpen(false);
+              } else if (e.key === "Enter") {
+                e.preventDefault();
+                const picked = showSuggestions && active >= 0 ? visibleSuggestions[active] : null;
+                void addFromInput(picked ? picked.serial : text);
+              }
+            }}
+            onPaste={(e) => {
+              const pasted = e.clipboardData.getData("text");
+              if (/[\s,;]/.test(pasted.trim())) {
+                e.preventDefault();
+                void addFromInput(`${text} ${pasted}`);
+              }
+            }}
+          />
+          {(busy || (suggesting && suggestOpen)) && (
+            <Loader2 className="absolute right-2 top-2.5 size-4 animate-spin text-muted-foreground" />
+          )}
+          {showSuggestions && (
+            <ul
+              role="listbox"
+              className="absolute inset-x-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-md border bg-popover p-1 text-sm shadow-md"
+              // Giữ focus ở ô nhập để onBlur không đóng danh sách trước khi bấm chọn.
+              onMouseDown={(e) => e.preventDefault()}
+            >
+              {visibleSuggestions.map((s, i) => (
+                <li
+                  key={s.serial}
+                  role="option"
+                  aria-selected={i === active}
+                  className={`flex cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 ${
+                    i === active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"
+                  }`}
+                  onMouseEnter={() => setActive(i)}
+                  onClick={() => void addFromInput(s.serial)}
+                >
+                  <span className="font-mono">{s.serial}</span>
+                  {s.hint && <span className="truncate text-xs text-muted-foreground">{s.hint}</span>}
+                </li>
+              ))}
+              {!suggesting && visibleSuggestions.length === 0 && (
+                <li className="px-2 py-1.5 text-xs text-muted-foreground">Không có serial nào khớp</li>
+              )}
+              {suggesting && visibleSuggestions.length === 0 && (
+                <li className="px-2 py-1.5 text-xs text-muted-foreground">Đang tìm...</li>
+              )}
+            </ul>
+          )}
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="icon"
+          className="shrink-0 cursor-pointer"
+          aria-label={`Quét QR bằng camera cho ${label}`}
+          title="Quét QR bằng camera"
+          disabled={disabled || value.length >= max}
+          onClick={() => setCameraOpen(true)}
+        >
+          <Camera className="size-4" />
+        </Button>
       </div>
       {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
       {error && <p className="text-xs text-destructive">{error}</p>}
@@ -161,6 +337,14 @@ export function SerialScanField({ label, max, value, onChange, check, placeholde
           ))}
         </div>
       )}
+      <SerialCameraDialog
+        open={cameraOpen}
+        onOpenChange={setCameraOpen}
+        title={label}
+        scanned={value.length}
+        max={max}
+        onDetected={addFromCamera}
+      />
     </div>
   );
 }
