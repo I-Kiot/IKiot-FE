@@ -370,6 +370,8 @@ export interface OrderListItem {
   /** Ai xác nhận SHIPPING (trừ tồn), và lúc nào. */
   shippedBy: UserRef | null;
   shippedAt: string | null;
+  /** Lúc giao thành công (doanh thu và hoá đơn ghi theo mốc này); null khi chưa giao. */
+  deliveredAt: string | null;
   fulfillmentType: FulfillmentType;
   /** Khách tới lấy, đã đóng gói, quá ngày hẹn lấy mà chưa tới. */
   pickupOverdue: boolean;

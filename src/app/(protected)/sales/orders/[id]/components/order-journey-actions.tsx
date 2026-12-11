@@ -211,8 +211,17 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
       },
     );
 
+  // Đơn đã giao, chờ tiền về: doanh thu đã ghi theo ngày giao.
+  const revenueNote =
+    order.status === "RECEIVED"
+      ? order.collection?.method === "BANK_TRANSFER_QR"
+        ? "Doanh thu và hoá đơn đã ghi theo ngày giao; chờ tiền chuyển khoản về."
+        : "Doanh thu và hoá đơn đã ghi theo ngày giao; chờ nhận tiền từ shipper."
+      : null;
+
   return (
     <>
+      {revenueNote && <p className="text-xs text-muted-foreground">{revenueNote}</p>}
       {hasRow && (
         <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
           {/* Trái: trạng thái đang chờ - để đọc, không bấm được. */}
