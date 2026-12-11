@@ -92,7 +92,7 @@ function DebtReport() {
         }
       />
 
-      <Card className="flex flex-wrap items-center gap-3 p-3">
+      <Card className="flex flex-row flex-wrap items-center gap-3 p-3">
         <div className="inline-flex rounded-md border p-0.5">
           {(
             [

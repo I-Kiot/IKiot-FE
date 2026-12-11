@@ -112,7 +112,7 @@ function InventoryMovement() {
         }
       />
 
-      <Card className="flex flex-wrap items-center gap-3 p-3">
+      <Card className="flex flex-row flex-wrap items-center gap-3 p-3">
         <Segmented
           value={mode}
           onChange={setMode}
