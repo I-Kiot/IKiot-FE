@@ -5,6 +5,10 @@ import type {
   CustomerListResponse,
   CustomerCreatePayload,
   CustomerUpdatePayload,
+  CollectDebtPayload,
+  CollectDebtResult,
+  CustomerDebtEntriesResponse,
+  CustomerDebtOrder,
 } from '@/types/customer'
 
 function mapCustomer(cust: any): Customer {
@@ -19,6 +23,8 @@ function mapCustomer(cust: any): Customer {
     address: cust.address || '',
     dob: cust.dob || '',
     createdAt: cust.createdAt || '',
+    outstandingDebt: Number(cust.outstandingDebt) || 0,
+    creditLimit: Number(cust.creditLimit) || 0,
     // BE trả chi nhánh dạng `branch: { id, name }`; bảng lịch sử đọc `branchName`.
     orders: (cust.orders || []).map((order: any) => ({
       ...order,
@@ -66,5 +72,42 @@ export const customerApi = {
   },
   removeMany: async (ids: string[]): Promise<void> => {
     await client.delete('/customers', { data: { ids } })
+  },
+  // Thu nợ khách (customers:collect_debt); phân bổ theo đơn cũ trước hoặc theo orderId.
+  collectDebt: async (id: string, payload: CollectDebtPayload): Promise<CollectDebtResult> => {
+    const res = await client.post<{ data: CollectDebtResult }>(`/customers/${id}/debt-payments`, payload)
+    const body = res.data.data
+    return {
+      customer: { ...body.customer, outstandingDebt: Number(body.customer.outstandingDebt) },
+      allocations: body.allocations.map((a) => ({ ...a, amount: Number(a.amount) })),
+    }
+  },
+  // Sổ công nợ một khách, mới nhất trước.
+  getDebtEntries: async (
+    id: string,
+    params?: { page?: number; limit?: number; entryType?: string },
+  ): Promise<CustomerDebtEntriesResponse> => {
+    const res = await client.get<CustomerDebtEntriesResponse>(`/customers/${id}/debt-entries`, { params })
+    const body = res.data
+    return {
+      ...body,
+      data: body.data.map((e) => ({ ...e, amount: Number(e.amount), balanceAfter: Number(e.balanceAfter) })),
+      customer: {
+        ...body.customer,
+        outstandingDebt: Number(body.customer.outstandingDebt),
+        creditLimit: Number(body.customer.creditLimit),
+      },
+    }
+  },
+  // Các đơn còn nợ của khách, đơn giao sớm nhất trước.
+  getDebtOrders: async (id: string): Promise<CustomerDebtOrder[]> => {
+    const res = await client.get<{ data: CustomerDebtOrder[] }>(`/customers/${id}/debt-orders`)
+    return (res.data.data ?? []).map((o) => ({
+      ...o,
+      debtAmount: Number(o.debtAmount),
+      debtPaid: Number(o.debtPaid),
+      debtReturned: Number(o.debtReturned),
+      debtOutstanding: Number(o.debtOutstanding),
+    }))
   },
 }

@@ -2,9 +2,10 @@
 
 import { useLayoutEffect, useRef, useState } from 'react'
 import Link from 'next/link'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Banknote, BookOpen, Pencil, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { PermissionButton } from '@/components/permission-button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -23,7 +24,7 @@ import {
   PAYMENT_LABEL,
 } from '../../_constants/customer.constants'
 import { getCachedUser } from '@/lib/auth'
-import { canDeleteCustomer, canUpdateCustomer } from '@/components/sidebar/constants/role-permissions'
+import { allows, canDeleteCustomer, canUpdateCustomer } from '@/components/sidebar/constants/role-permissions'
 import { useCustomers } from '../../_context/customers-provider'
 import { orderStatusDisplay } from '@/app/(protected)/sales/orders/shared/order-display'
 
@@ -148,6 +149,17 @@ export function CustomersExpandedPanel({
               <span className="text-xs text-muted-foreground">Số đơn hàng</span>
               <span className="font-medium">{customer.orders.length}</span>
             </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground">Công nợ</span>
+              <span
+                className={cn(
+                  'font-medium tabular-nums',
+                  (customer.outstandingDebt ?? 0) > 0 ? 'text-destructive' : 'text-muted-foreground',
+                )}
+              >
+                {formatVND(customer.outstandingDebt ?? 0)}
+              </span>
+            </div>
             {customer.address && (
               <div className="flex flex-col gap-0.5 col-span-2 md:col-span-4">
                 <span className="text-xs text-muted-foreground">Địa chỉ</span>
@@ -155,9 +167,41 @@ export function CustomersExpandedPanel({
               </div>
             )}
           </div>
+          <Separator className="mt-4" />
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              className="cursor-pointer"
+              onClick={(e) => {
+                e.stopPropagation()
+                setCurrentRow(customer)
+                setOpen('debtLedger')
+              }}
+            >
+              <BookOpen className="mr-2 size-4" />
+              Sổ công nợ
+            </Button>
+            {(customer.outstandingDebt ?? 0) > 0 && (
+              <PermissionButton
+                allowed={allows(role, 'customers', 'collect_debt')}
+                permission="customers:collect_debt"
+                variant="outline"
+                size="sm"
+                className="cursor-pointer border-orange-400 text-orange-600 hover:bg-orange-50 hover:text-orange-700 dark:border-orange-500 dark:text-orange-400 dark:hover:bg-orange-950"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setCurrentRow(customer)
+                  setOpen('collectDebt')
+                }}
+              >
+                <Banknote className="mr-2 size-4" />
+                Thu nợ
+              </PermissionButton>
+            )}
+          </div>
           {(canEdit || canDelete) && (
             <>
-              <Separator className="mt-4" />
               <div className="flex items-center justify-between mt-3">
                 {canDelete ? (
                   <Button

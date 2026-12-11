@@ -7,8 +7,21 @@ import { branchIdOf } from '@/lib/location-key'
 import type { CustomerFormValues } from '../_types/customer.types'
 import { customerApi } from '@/lib/api/customer'
 import { useAuthStore } from '@/store/auth-store'
+import { useLiveRefresh } from '@/hooks/use-live-refresh'
+import { CHANGE_RESOURCES } from '@/types/change-feed'
 
 import { formatDateTime } from '@/lib/utils'
+
+const LIVE_RESOURCES = [CHANGE_RESOURCES.CUSTOMERS] as const
+
+// Xoá khách còn nợ thì BE trả CUSTOMER_HAS_DEBT: nói rõ lý do.
+function deleteErrorMessage(err: unknown): string {
+  const data = (err as { response?: { data?: { code?: string; message?: string } } })?.response?.data
+  if (data?.code === 'CUSTOMER_HAS_DEBT') {
+    return 'Không xóa được vì khách hàng còn công nợ. Hãy thu hết nợ trước khi xóa.'
+  }
+  return data?.message || 'Xóa khách hàng thất bại'
+}
 
 export function useCustomersMutations() {
   const [customers, setCustomers] = useState<Customer[]>([])
@@ -45,6 +58,9 @@ export function useCustomersMutations() {
   useEffect(() => {
     fetchCustomers()
   }, [fetchCustomers])
+
+  // Có người thu nợ / sửa khách thì tải lại danh sách.
+  useLiveRefresh({ resources: LIVE_RESOURCES, onChange: fetchCustomers })
 
   async function handleAdd(data: CustomerFormValues): Promise<boolean> {
     setIsLoading(true)
@@ -109,7 +125,7 @@ export function useCustomersMutations() {
       toast.success('Xóa khách hàng thành công')
       return true
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Xóa khách hàng thất bại')
+      toast.error(deleteErrorMessage(err))
       return false
     } finally {
       setIsLoading(false)
@@ -124,12 +140,12 @@ export function useCustomersMutations() {
       toast.success(`Xóa ${ids.length} khách hàng thành công`)
       return true
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || 'Xóa khách hàng thất bại')
+      toast.error(deleteErrorMessage(err))
       return false
     } finally {
       setIsLoading(false)
     }
   }
 
-  return { customers, isLoading, handleAdd, handleEdit, handleDelete, handleDeleteMany }
+  return { customers, isLoading, fetchCustomers, handleAdd, handleEdit, handleDelete, handleDeleteMany }
 }
