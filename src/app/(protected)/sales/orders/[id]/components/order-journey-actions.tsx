@@ -147,8 +147,10 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
   const showPickUp = showAwaitingPickUp;
   // Khách tới lấy: thu tiền trước rồi giao hàng.
   const pickupWaiting = pickup && order.status === "PACKED";
-  const showPickupCollect = pickupWaiting && order.paymentStatus !== "PAID";
-  const showPickupHandOver = pickupWaiting && order.paymentStatus === "PAID";
+  // Đơn công nợ giao được dù còn tiền: phần chưa trả ghi thành nợ.
+  const creditOrder = order.paymentTerms === "CREDIT";
+  const showPickupCollect = pickupWaiting && order.paymentStatus !== "PAID" && !creditOrder;
+  const showPickupHandOver = pickupWaiting && (order.paymentStatus === "PAID" || creditOrder);
   const showShip = order.status === "PICKED_UP";
   const showDeliver = order.status === "SHIPPING" && onTheRoad !== undefined;
   const failedShipment = order.shipments.find((shipment) => shipment.status === "FAILED");
@@ -234,6 +236,8 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
             <Badge variant="info" className="self-start sm:self-auto">
               {order.paymentStatus === "PAID"
                 ? "Đã thu đủ tiền, chờ giao hàng cho khách"
+                : creditOrder
+                ? "Đơn công nợ, chờ giao hàng cho khách"
                 : "Chờ khách tới lấy và thanh toán phần còn lại"}
             </Badge>
           )}

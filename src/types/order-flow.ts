@@ -490,6 +490,8 @@ export interface RefundSuggestion {
   shippingFee: number;
   received: number;
   refunded: number;
+  /** Đơn công nợ: phần hàng trả được trừ vào nợ (max / suggested chỉ là phần khách trả dư). */
+  debtOffset?: number;
 }
 
 export const ORDER_SORTS = ["createdAt", "requestedDeliveryDate", "priority"] as const;

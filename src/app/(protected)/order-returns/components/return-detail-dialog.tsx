@@ -112,7 +112,17 @@ export function ReturnDetailDialog({
       toast.success(success);
       onChanged(updated);
     } catch (error) {
-      toast.error(getApiErrorBody(error)?.message ?? "Không thực hiện được thao tác");
+      const body = getApiErrorBody(error) as
+        | { code?: string; max?: number; held?: number; message?: string }
+        | undefined;
+      // Hoàn vượt mức / thiếu số hoàn: nói rõ số BE cho phép.
+      if (body?.code === "ORDER_REFUND_EXCEEDS_PAID" && typeof body.max === "number") {
+        toast.error(`Số hoàn vượt mức cho phép, tối đa ${formatVND(body.max)}`);
+      } else if (body?.code === "ORDER_RETURN_REFUND_REQUIRED" && typeof body.held === "number") {
+        toast.error(`Khách đã trả dư ${formatVND(body.held)} - hãy nhập số tiền hoàn (nhập 0 nếu shop giữ lại)`);
+      } else {
+        toast.error(body?.message ?? "Không thực hiện được thao tác");
+      }
     } finally {
       setBusy(false);
     }
@@ -225,6 +235,17 @@ export function ReturnDetailDialog({
             Hàng nguyên vẹn được cộng lại tồn kho ở kho đã xuất. Hàng hỏng được chuyển vào kho hàng
             hỏng của kho đó và không tính vào tồn bán được.
           </p>
+        )}
+
+        {current.status === "INSPECTING" && canInspect && suggestion && (suggestion.debtOffset ?? 0) > 0 && (
+          <div className="grid gap-1 rounded-md bg-muted/50 px-3 py-2 text-sm">
+            <p>
+              Trừ vào công nợ: <strong>{formatVND(suggestion.debtOffset ?? 0)}</strong>
+            </p>
+            {refundMax === 0 && (
+              <p className="text-xs text-muted-foreground">Hàng trả được trừ vào công nợ, không hoàn tiền.</p>
+            )}
+          </div>
         )}
 
         {current.status === "INSPECTING" && canInspect && suggestion && refundMax > 0 && (
