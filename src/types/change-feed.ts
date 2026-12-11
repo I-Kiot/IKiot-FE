@@ -15,6 +15,7 @@ export const CHANGE_RESOURCES = {
   ORDER_RETURNS: "order-returns",
   STOCK_UNITS: "stock-units",
   WAREHOUSE_LAYOUTS: "warehouse-layouts",
+  CUSTOMERS: "customers",
 } as const;
 
 export type ChangeResource = (typeof CHANGE_RESOURCES)[keyof typeof CHANGE_RESOURCES];
@@ -90,7 +91,9 @@ export type ChangeAction =
   | "STORAGE_NODE_UPDATED"
   | "STORAGE_NODE_DELETED"
   | "STORAGE_PLACEMENT_CHANGED"
-  | "RACK_TEMPLATE_CHANGED";
+  | "RACK_TEMPLATE_CHANGED"
+  // Công nợ khách
+  | "CUSTOMER_DEBT_PAID";
 
 export interface EntityChangedEvent {
   /** Một cho mỗi request / lần phát; dùng để hai màn hình không hiện hai toast cho cùng một sự kiện. */

@@ -13,6 +13,24 @@ export interface PickedCustomer {
   name: string;
   phone: string;
   address: string;
+  /** Dư nợ và hạn mức (thiếu khi BE chưa trả). */
+  outstandingDebt?: number;
+  creditLimit?: number;
+}
+
+const vnd = new Intl.NumberFormat("vi-VN");
+
+/** Dòng "Đang nợ" của khách; null khi không nợ. */
+function DebtLine({ customer }: { customer: PickedCustomer }) {
+  if (!customer.outstandingDebt || customer.outstandingDebt <= 0) return null;
+  return (
+    <span className="text-sm font-medium text-amber-600">
+      Đang nợ: {vnd.format(customer.outstandingDebt)} ₫
+      {customer.creditLimit && customer.creditLimit > 0
+        ? ` / hạn mức ${vnd.format(customer.creditLimit)} ₫`
+        : ""}
+    </span>
+  );
 }
 
 interface CustomerPickerProps {
@@ -84,6 +102,7 @@ export function CustomerPicker({ value, onChange, error }: CustomerPickerProps) 
               {value.phone ? `SĐT: ${value.phone}` : "Chưa có SĐT"}
               {value.customerCode ? ` • ${value.customerCode}` : ""}
             </div>
+            <DebtLine customer={value} />
           </div>
           <Button
             type="button"
@@ -125,6 +144,7 @@ export function CustomerPicker({ value, onChange, error }: CustomerPickerProps) 
                       <span className="text-sm text-muted-foreground font-mono">
                         {customer.phone} • {customer.customerCode}
                       </span>
+                      <DebtLine customer={customer} />
                     </div>
                   ))
                 ) : (

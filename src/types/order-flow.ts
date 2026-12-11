@@ -110,7 +110,8 @@ export type CollectionMethod = "CASH" | "BANK_TRANSFER_QR" | "NONE";
 export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
   CASH: "Tiền mặt",
   BANK_TRANSFER_QR: "Chuyển khoản QR",
-  NONE: "Không phải thu (đã cọc đủ)",
+  // Trung tính: đơn cọc đủ và đơn công nợ đều không thu khi giao. Chỗ nào biết loại đơn thì tự nói lý do.
+  NONE: "Không phải thu",
 };
 
 export type OrderLineType = "PRODUCT" | "COMBO" | "COMBO_COMPONENT" | "SERVICE";
@@ -352,6 +353,16 @@ export interface OrderCollection {
   remittanceConfirmedAt: string | null;
 }
 
+export type PaymentTerms = "NORMAL" | "CREDIT";
+
+/** Công nợ của một đơn CREDIT (`outstanding` = amount − paid − returned). */
+export interface OrderDebt {
+  amount: number;
+  paid: number;
+  returned: number;
+  outstanding: number;
+}
+
 export interface OrderListItem {
   id: string;
   code: string;
@@ -370,6 +381,8 @@ export interface OrderListItem {
   /** Ai xác nhận SHIPPING (trừ tồn), và lúc nào. */
   shippedBy: UserRef | null;
   shippedAt: string | null;
+  /** Lúc giao thành công (doanh thu và hoá đơn ghi theo mốc này); null khi chưa giao. */
+  deliveredAt: string | null;
   fulfillmentType: FulfillmentType;
   /** Khách tới lấy, đã đóng gói, quá ngày hẹn lấy mà chưa tới. */
   pickupOverdue: boolean;
@@ -386,6 +399,12 @@ export interface OrderListItem {
   amountDue: number;
   collection: OrderCollection | null;
   paymentStatus: OrderPaymentStatus;
+  /** Hình thức thanh toán: CREDIT là đơn tính công nợ; thiếu ở đơn cũ thì coi là NORMAL. */
+  paymentTerms?: PaymentTerms;
+  /** Hạn trả nợ `YYYY-MM-DD` của đơn CREDIT; null khi không đặt. */
+  debtDueDate?: string | null;
+  /** Công nợ của đơn CREDIT; null ở đơn thường. */
+  debt?: OrderDebt | null;
   recipientName: string | null;
   recipientPhone: string | null;
   deliveryAddress: string | null;
@@ -472,6 +491,8 @@ export interface RefundSuggestion {
   shippingFee: number;
   received: number;
   refunded: number;
+  /** Đơn công nợ: phần hàng trả được trừ vào nợ (max / suggested chỉ là phần khách trả dư). */
+  debtOffset?: number;
 }
 
 export const ORDER_SORTS = ["createdAt", "requestedDeliveryDate", "priority"] as const;
@@ -599,6 +620,10 @@ export interface CreateOrderJourneyPayload {
   deliveryAddress?: string;
   requestedDeliveryDate?: string;
   note?: string;
+  /** Hình thức thanh toán; CREDIT cần quyền `orders:sell_on_credit` và khách có tên. */
+  paymentTerms?: PaymentTerms;
+  /** Hạn trả nợ `YYYY-MM-DD`; null để xoá hạn. */
+  debtDueDate?: string | null;
 }
 
 /** Một dòng khi sửa đơn. */
@@ -1006,7 +1031,15 @@ export interface ShipmentSummary {
   carrierType: CarrierType;
   carrierName: string | null;
   trackingCode: string | null;
-  order: { id: string; code: string; status: OrderStatus; customerName: string; amountDue: number };
+  order: {
+    id: string;
+    code: string;
+    status: OrderStatus;
+    customerName: string;
+    amountDue: number;
+    /** CREDIT: shipper không thu (`amountDue` = 0), phần chưa trả thành công nợ. BE cũ không gửi. */
+    paymentTerms?: PaymentTerms;
+  };
   fulfillmentId: string;
   driver: PersonRef | null;
   recipientName: string | null;

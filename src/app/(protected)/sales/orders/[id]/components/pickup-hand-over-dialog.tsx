@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiErrorBody } from "@/lib/api/error-codes";
 import { orderJourneyApi } from "@/lib/api/order-journey";
+import { formatVND } from "@/lib/stats-format";
 import type { OrderDetail } from "@/types/order-flow";
 import { useLiveHold } from "@/hooks/use-live-refresh";
 import { LiveChangeBanner } from "@/components/live-change-banner";
@@ -32,6 +33,9 @@ export function PickupHandOverDialog({ order, onClose, onHandedOver }: Props) {
   const [receiverName, setReceiverName] = React.useState(order.recipientName ?? "");
   const [note, setNote] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+
+  // Đơn công nợ còn tiền: phần chưa trả ghi thành nợ của khách.
+  const owed = order.paymentTerms === "CREDIT" ? order.paymentSummary.due : 0;
 
   const submit = async () => {
     setSaving(true);
@@ -56,8 +60,15 @@ export function PickupHandOverDialog({ order, onClose, onHandedOver }: Props) {
         <DialogHeader>
           <DialogTitle>Giao hàng cho khách</DialogTitle>
           <DialogDescription>
-            Đơn {order.code} đã thu đủ tiền. Thao tác này trừ tồn kho, hoàn thành đơn và xuất hoá đơn, không quay lại
-            được.
+            {owed > 0 ? (
+              <>
+                Đơn {order.code} là đơn công nợ: còn <strong>{formatVND(owed)}</strong> chưa thu sẽ được ghi thành nợ
+                của khách khi giao.
+              </>
+            ) : (
+              <>Đơn {order.code} đã thu đủ tiền.</>
+            )}{" "}
+            Thao tác này trừ tồn kho, hoàn thành đơn và xuất hoá đơn, không quay lại được.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-4">

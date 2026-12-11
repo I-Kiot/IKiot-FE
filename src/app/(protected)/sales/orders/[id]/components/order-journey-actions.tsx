@@ -147,8 +147,10 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
   const showPickUp = showAwaitingPickUp;
   // Khách tới lấy: thu tiền trước rồi giao hàng.
   const pickupWaiting = pickup && order.status === "PACKED";
-  const showPickupCollect = pickupWaiting && order.paymentStatus !== "PAID";
-  const showPickupHandOver = pickupWaiting && order.paymentStatus === "PAID";
+  // Đơn công nợ giao được dù còn tiền: phần chưa trả ghi thành nợ.
+  const creditOrder = order.paymentTerms === "CREDIT";
+  const showPickupCollect = pickupWaiting && order.paymentStatus !== "PAID" && !creditOrder;
+  const showPickupHandOver = pickupWaiting && (order.paymentStatus === "PAID" || creditOrder);
   const showShip = order.status === "PICKED_UP";
   const showDeliver = order.status === "SHIPPING" && onTheRoad !== undefined;
   const failedShipment = order.shipments.find((shipment) => shipment.status === "FAILED");
@@ -211,8 +213,17 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
       },
     );
 
+  // Đơn đã giao, chờ tiền về: doanh thu đã ghi theo ngày giao.
+  const revenueNote =
+    order.status === "RECEIVED"
+      ? order.collection?.method === "BANK_TRANSFER_QR"
+        ? "Doanh thu và hoá đơn đã ghi theo ngày giao; chờ tiền chuyển khoản về."
+        : "Doanh thu và hoá đơn đã ghi theo ngày giao; chờ nhận tiền từ shipper."
+      : null;
+
   return (
     <>
+      {revenueNote && <p className="text-xs text-muted-foreground">{revenueNote}</p>}
       {hasRow && (
         <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
           {/* Trái: trạng thái đang chờ - để đọc, không bấm được. */}
@@ -225,6 +236,8 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
             <Badge variant="info" className="self-start sm:self-auto">
               {order.paymentStatus === "PAID"
                 ? "Đã thu đủ tiền, chờ giao hàng cho khách"
+                : creditOrder
+                ? "Đơn công nợ, chờ giao hàng cho khách"
                 : "Chờ khách tới lấy và thanh toán phần còn lại"}
             </Badge>
           )}

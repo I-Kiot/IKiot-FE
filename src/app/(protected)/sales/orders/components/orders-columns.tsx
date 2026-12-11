@@ -80,6 +80,11 @@ export const ordersColumns: ColumnDef<OrderListItem>[] = [
         >
           {row.original.code}
         </Link>
+        {row.original.paymentTerms === "CREDIT" && (
+          <span className="w-fit rounded bg-amber-100 px-1.5 text-[11px] font-medium text-amber-700">
+            Công nợ
+          </span>
+        )}
         <span className="text-xs text-muted-foreground">
           {row.original.branch?.name ?? "-"}
         </span>

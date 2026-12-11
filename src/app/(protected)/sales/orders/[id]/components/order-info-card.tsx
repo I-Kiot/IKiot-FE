@@ -62,6 +62,9 @@ export function OrderInfoCard({ order }: { order: OrderDetail }) {
         {order.shippedBy && (
           <InfoRow label="Xác nhận xuất kho" value={person(order.shippedBy, order.shippedAt)} />
         )}
+        {order.deliveredAt && (
+          <InfoRow label="Đã giao lúc" value={formatDateTime(order.deliveredAt)} />
+        )}
         {order.note && (
           <>
             <div className="my-2 border-t" />

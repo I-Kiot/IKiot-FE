@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export type CustomersDialogType = 'add' | 'edit' | 'delete' | 'deleteMany'
+export type CustomersDialogType = 'add' | 'edit' | 'delete' | 'deleteMany' | 'debtLedger' | 'collectDebt'
 
 export const customerFormSchema = z.object({
   name: z.string().min(1, 'Tên khách hàng là bắt buộc'),

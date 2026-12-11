@@ -40,6 +40,8 @@ export const sidebarItems = {
       // URL `/cashflow`, cần `reports:read`.
       { title: "Sổ thu chi", url: "/cashflow" },
       { title: "Đối soát tiền", url: "/reports/unreconciled" },
+      { title: "Nhập – xuất – tồn", url: "/reports/inventory-movement" },
+      { title: "Công nợ", url: "/reports/debts" },
     ],
   },
   // Biểu đồ tăng trưởng, tách khỏi trang Báo cáo (2026-11-23).

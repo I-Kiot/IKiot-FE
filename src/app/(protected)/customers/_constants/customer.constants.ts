@@ -29,5 +29,6 @@ export const COLUMN_LABELS: Record<string, string> = {
   gender: 'Giới tính',
   address: 'Địa chỉ',
   totalSpending: 'Tổng chi tiêu',
+  outstandingDebt: 'Công nợ',
   createdAt: 'Ngày tạo',
 }

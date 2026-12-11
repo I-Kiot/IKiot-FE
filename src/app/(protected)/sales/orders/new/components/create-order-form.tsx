@@ -45,9 +45,11 @@ import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import { orderJourneyApi } from "@/lib/api/order-journey";
 import { staffApi } from "@/lib/api/staff";
 import { getCachedUser } from "@/lib/auth";
+import { allows } from "@/components/sidebar/constants/role-permissions";
 import {
   ORDER_PRIORITY_LABELS,
   type CreateOrderJourneyPayload,
+  type PaymentTerms,
   type SourceLocation,
 } from "@/types/order-flow";
 import { priorityForDaysUntil } from "@/lib/order-priority";
@@ -148,6 +150,13 @@ function OrderDraftForm({
   const [promotionPickerOpen, setPromotionPickerOpen] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [attempted, setAttempted] = React.useState(false);
+  const [paymentTerms, setPaymentTerms] = React.useState<PaymentTerms>("NORMAL");
+  const [debtDueDate, setDebtDueDate] = React.useState("");
+  const canSellOnCredit = allows(getCachedUser()?.role, "orders", "sell_on_credit");
+  // Khách vãng lai không ghi nợ được; khách mới nhập tay sẽ thành khách có tên.
+  const isWalkIn = customerMode === "existing" && customer?.customerCode === "KH_VANGLAI";
+  const creditBlocked = isWalkIn || (customerMode === "existing" && !customer);
+  const credit = paymentTerms === "CREDIT" && !creditBlocked;
   const keySeq = React.useRef(0);
 
   React.useEffect(() => {
@@ -566,6 +575,9 @@ function OrderDraftForm({
         : {}),
       ...(requestedDate ? { requestedDeliveryDate: requestedDate } : {}),
       ...(note.trim() ? { note: note.trim() } : {}),
+      ...(credit
+        ? { paymentTerms: "CREDIT" as const, ...(debtDueDate ? { debtDueDate } : {}) }
+        : {}),
     };
 
     setSubmitting(true);
@@ -1164,6 +1176,63 @@ function OrderDraftForm({
                 </p>
               )}
             </div>
+
+            {canSellOnCredit && (
+              <div className="space-y-1.5">
+                <Label className={sectionLabel}>Hình thức thanh toán</Label>
+                <RadioGroup
+                  value={credit ? "CREDIT" : "NORMAL"}
+                  onValueChange={(value) => setPaymentTerms(value as PaymentTerms)}
+                  className="grid grid-cols-2 gap-3"
+                >
+                  {(
+                    [
+                      ["NORMAL", "Bình thường"],
+                      ["CREDIT", "Tính công nợ"],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <div
+                      key={value}
+                      className={cn(
+                        "flex items-center gap-2 rounded-lg border p-3",
+                        value === "CREDIT" && creditBlocked && "opacity-50",
+                      )}
+                    >
+                      <RadioGroupItem
+                        id={`payment-terms-${value}`}
+                        value={value}
+                        disabled={value === "CREDIT" && creditBlocked}
+                      />
+                      <Label htmlFor={`payment-terms-${value}`} className="cursor-pointer text-sm">
+                        {label}
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+                {creditBlocked && (
+                  <p className="text-xs text-muted-foreground">
+                    Cần chọn khách có tên (không phải khách vãng lai) mới tính công nợ được.
+                  </p>
+                )}
+                {credit && (
+                  <div className="space-y-1.5">
+                    <p className="text-xs text-muted-foreground">
+                      Hoá đơn và doanh thu ghi lúc giao hàng; phần khách chưa trả thành công nợ, shipper không thu tiền.
+                    </p>
+                    <Label htmlFor="debt-due-date" className={sectionLabel}>
+                      Hạn trả nợ (không bắt buộc)
+                    </Label>
+                    <Input
+                      id="debt-due-date"
+                      type="date"
+                      min={todayIso()}
+                      value={debtDueDate}
+                      onChange={(event) => setDebtDueDate(event.target.value)}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
 
             <Separator className="my-2" />
 

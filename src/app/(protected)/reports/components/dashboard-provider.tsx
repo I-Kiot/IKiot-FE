@@ -27,7 +27,8 @@ export function DashboardProvider({ children }: { children: React.ReactNode }) {
   const { period, setPeriod } = useReportPeriod()
   const location = useReportLocation()
   const stats = useDashboardStats(period, location.locationKey)
-  const [activeTab, setActiveTab] = useState('result')
+  // Mở trang là thấy báo cáo tài chính nhiều kỳ trước, các bảng chi tiết theo khoảng ngày ở các tab sau.
+  const [activeTab, setActiveTab] = useState('financial')
 
   // Dùng để đổi locationId của dòng sắp hết hàng thành tên chi nhánh/kho thực tế.
   const branchOptions = useMemo(() => location.branches.map((b) => ({ value: b.id, label: b.name })), [location.branches])

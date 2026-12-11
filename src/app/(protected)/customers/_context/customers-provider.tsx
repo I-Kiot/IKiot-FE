@@ -19,12 +19,13 @@ type CustomersContextType = {
   setSelectedIds: (ids: string[]) => void
   handleDeleteMany: (ids: string[]) => Promise<boolean>
   selectionVersion: number
+  refetch: () => Promise<void>
 }
 
 const CustomersContext = React.createContext<CustomersContextType | null>(null)
 
 export function CustomersProvider({ children }: { children: React.ReactNode }) {
-  const { customers, isLoading, handleAdd, handleEdit, handleDelete, handleDeleteMany } =
+  const { customers, isLoading, handleAdd, handleEdit, handleDelete, handleDeleteMany, fetchCustomers } =
     useCustomersMutations()
   const [open, setOpen] = useState<CustomersDialogType | null>(null)
   const [currentRow, setCurrentRow] = useState<Customer | null>(null)
@@ -56,6 +57,7 @@ export function CustomersProvider({ children }: { children: React.ReactNode }) {
         setSelectedIds,
         handleDeleteMany: handleDeleteManyWrapper,
         selectionVersion,
+        refetch: fetchCustomers,
       }}
     >
       {children}

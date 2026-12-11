@@ -45,6 +45,7 @@ export function CustomersToolbar({
   onSpendingToChange,
 }: CustomersToolbarProps) {
   const genderFilter = table.getColumn('gender')?.getFilterValue() as string
+  const hasDebtFilter = table.getColumn('outstandingDebt')?.getFilterValue() === true
 
   return (
     <div className="flex items-center justify-between">
@@ -75,6 +76,16 @@ export function CustomersToolbar({
             <SelectItem value="OTHER">Khác</SelectItem>
           </SelectContent>
         </Select>
+
+        <Button
+          variant={hasDebtFilter ? 'default' : 'outline'}
+          size="sm"
+          className="h-9 cursor-pointer text-sm"
+          aria-pressed={hasDebtFilter}
+          onClick={() => table.getColumn('outstandingDebt')?.setFilterValue(hasDebtFilter ? undefined : true)}
+        >
+          Còn nợ
+        </Button>
 
         <div className="flex items-center gap-1.5">
           <CalendarIcon className="size-4 text-muted-foreground shrink-0" />
