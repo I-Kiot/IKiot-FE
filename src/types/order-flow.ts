@@ -110,7 +110,8 @@ export type CollectionMethod = "CASH" | "BANK_TRANSFER_QR" | "NONE";
 export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
   CASH: "Tiền mặt",
   BANK_TRANSFER_QR: "Chuyển khoản QR",
-  NONE: "Không phải thu (đã cọc đủ)",
+  // Trung tính: đơn cọc đủ và đơn công nợ đều không thu khi giao. Chỗ nào biết loại đơn thì tự nói lý do.
+  NONE: "Không phải thu",
 };
 
 export type OrderLineType = "PRODUCT" | "COMBO" | "COMBO_COMPONENT" | "SERVICE";
@@ -1030,7 +1031,15 @@ export interface ShipmentSummary {
   carrierType: CarrierType;
   carrierName: string | null;
   trackingCode: string | null;
-  order: { id: string; code: string; status: OrderStatus; customerName: string; amountDue: number };
+  order: {
+    id: string;
+    code: string;
+    status: OrderStatus;
+    customerName: string;
+    amountDue: number;
+    /** CREDIT: shipper không thu (`amountDue` = 0), phần chưa trả thành công nợ. BE cũ không gửi. */
+    paymentTerms?: PaymentTerms;
+  };
   fulfillmentId: string;
   driver: PersonRef | null;
   recipientName: string | null;

@@ -167,7 +167,13 @@ export function OrderPaymentCard({
             <p className="text-sm font-semibold">{pickup ? "Thu tiền tại quầy" : "Thu tiền khi giao"}</p>
             <InfoRow
               label="Hình thức"
-              value={COLLECTION_METHOD_LABELS[collection.method] ?? collection.method}
+              value={
+                collection.method === "NONE"
+                  ? credit
+                    ? "Không thu (đơn công nợ)"
+                    : "Không phải thu (đã cọc đủ)"
+                  : (COLLECTION_METHOD_LABELS[collection.method] ?? collection.method)
+              }
             />
             {/* Đã cọc đủ: không thu thêm gì nên không hiện số tiền hay người thu. */}
             {collection.method !== "NONE" && (
