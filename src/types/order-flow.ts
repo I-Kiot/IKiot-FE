@@ -352,6 +352,16 @@ export interface OrderCollection {
   remittanceConfirmedAt: string | null;
 }
 
+export type PaymentTerms = "NORMAL" | "CREDIT";
+
+/** Công nợ của một đơn CREDIT (`outstanding` = amount − paid − returned). */
+export interface OrderDebt {
+  amount: number;
+  paid: number;
+  returned: number;
+  outstanding: number;
+}
+
 export interface OrderListItem {
   id: string;
   code: string;
@@ -388,6 +398,12 @@ export interface OrderListItem {
   amountDue: number;
   collection: OrderCollection | null;
   paymentStatus: OrderPaymentStatus;
+  /** Hình thức thanh toán: CREDIT là đơn tính công nợ; thiếu ở đơn cũ thì coi là NORMAL. */
+  paymentTerms?: PaymentTerms;
+  /** Hạn trả nợ `YYYY-MM-DD` của đơn CREDIT; null khi không đặt. */
+  debtDueDate?: string | null;
+  /** Công nợ của đơn CREDIT; null ở đơn thường. */
+  debt?: OrderDebt | null;
   recipientName: string | null;
   recipientPhone: string | null;
   deliveryAddress: string | null;
@@ -601,6 +617,10 @@ export interface CreateOrderJourneyPayload {
   deliveryAddress?: string;
   requestedDeliveryDate?: string;
   note?: string;
+  /** Hình thức thanh toán; CREDIT cần quyền `orders:sell_on_credit` và khách có tên. */
+  paymentTerms?: PaymentTerms;
+  /** Hạn trả nợ `YYYY-MM-DD`; null để xoá hạn. */
+  debtDueDate?: string | null;
 }
 
 /** Một dòng khi sửa đơn. */
