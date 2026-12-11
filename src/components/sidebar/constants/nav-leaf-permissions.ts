@@ -14,6 +14,8 @@ const LEAF_NAV_PERMISSION: Record<string, PermissionPair | readonly PermissionPa
   "/reports/staff": ["reports", "read"],
   "/reports/sales-journal": ["reports", "read"],
   "/reports/unreconciled": ["reports", "read"],
+  "/reports/inventory-movement": ["reports", "read"],
+  "/reports/debts": ["reports", "read"],
   "/statistics": ["reports", "read"],
   "/cashflow": ["reports", "read"],
   // `/workshop/*` cần `production:deliver`, BE tự cấp cho tài khoản gắn xưởng.
