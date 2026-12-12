@@ -112,7 +112,7 @@ export function LayoutSearch({ locationId, nodes, onMatchIds, onPick, onGoto }: 
               type="button"
               className="absolute right-2 top-2 text-muted-foreground hover:text-foreground"
               onClick={() => changeQuery("")}
-              title="Xoá từ khoá"
+              title="Xóa từ khóa"
             >
               <X className="size-4" />
             </button>

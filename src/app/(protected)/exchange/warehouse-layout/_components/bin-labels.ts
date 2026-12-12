@@ -28,6 +28,19 @@ export function allHoldingNodes(nodes: StorageNodeDto[]): StorageNodeDto[] {
     .sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true }));
 }
 
+/** Ô dùng được khi chính nó và toàn bộ kệ / khu cha đều đang hoạt động. */
+export function isNodeActive(nodes: StorageNodeDto[], node: StorageNodeDto): boolean {
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const seen = new Set<string>();
+  let current: StorageNodeDto | undefined = node;
+  while (current && !seen.has(current.id)) {
+    if (current.status !== "ACTIVE") return false;
+    seen.add(current.id);
+    current = current.parentId ? byId.get(current.parentId) : undefined;
+  }
+  return true;
+}
+
 /** Nhãn QR cho các ô: mã ô làm QR + chữ, dòng phụ là tên kho. */
 export function toBinLabels(bins: StorageNodeDto[], locationName: string | null): QrLabel[] {
   return bins.map((b) => {
