@@ -5,7 +5,6 @@ import { format } from "date-fns";
 import { vi } from "date-fns/locale";
 import { toast } from "sonner";
 import {
-  ArrowRight,
   Building2,
   CalendarDays,
   Plus,
@@ -152,13 +151,6 @@ export function MovementExpandedPanel({
     requireImportPrice,
   });
 
-  // Đang sửa dòng / nhập số nhận: người khác đổi phiếu thì hoãn tải lại và báo, không ghi đè.
-  const editing =
-    isExpanded &&
-    (showReceiveForm ||
-      detail.status === "OPENING" ||
-      (detail.movementType === "IMPORT" && detail.status === "PENDING"));
-  const { pending: livePending, clear: clearLive } = useLiveHold(editing, [request.id]);
 
   const [cancelConfirmOpen, setCancelConfirmOpen] = useState(false);
   const [returnConfirmOpen, setReturnConfirmOpen] = useState(false);
@@ -167,6 +159,16 @@ export function MovementExpandedPanel({
   // Serial đã quét theo từng dòng (productItemId) khi xuất và khi nhận.
   const [shipScans, setShipScans] = useState<SerialScans>({});
   const [receiveScans, setReceiveScans] = useState<SerialScans>({});
+  const hasShipScans = Object.values(shipScans).some((list) => list.length > 0);
+
+  // Đang sửa dòng / nhập số nhận / quét serial để xuất: người khác đổi phiếu thì hoãn tải lại và báo, không ghi đè.
+  const editing =
+    isExpanded &&
+    (showReceiveForm ||
+      hasShipScans ||
+      detail.status === "OPENING" ||
+      (detail.movementType === "IMPORT" && detail.status === "PENDING"));
+  const { pending: livePending, clear: clearLive } = useLiveHold(editing, [request.id]);
   const locationKey = useAuthStore((s) => s.locationKey);
   const effectiveScope = useMemo(
     () => getEffectiveLocationScope(locationKey),
@@ -562,6 +564,9 @@ export function MovementExpandedPanel({
         reloadLabel="Tải lại phiếu"
         onReload={() => {
           reset();
+          // Serial quét theo trạng thái cũ của phiếu, tải lại thì bỏ.
+          setShipScans({});
+          setReceiveScans({});
           void refreshDetail();
           clearLive();
         }}
@@ -576,28 +581,6 @@ export function MovementExpandedPanel({
 
       {mode === "transfer" ? (
         <>
-          <div className="mb-4 flex items-center gap-3 rounded-lg bg-muted/50 p-3">
-            <div className="flex flex-col items-center text-sm">
-              <Warehouse className="mb-1 size-5 text-muted-foreground" />
-              <span className="font-medium">
-                {detail.fromLocationName ?? "-"}
-              </span>
-              <span className="text-xs text-muted-foreground capitalize">
-                {detail.fromLocationType === "WAREHOUSE" ? "Kho" : "Chi nhánh"}
-              </span>
-            </div>
-            <ArrowRight className="size-5 shrink-0 text-muted-foreground" />
-            <div className="flex flex-col items-center text-sm">
-              <Warehouse className="mb-1 size-5 text-muted-foreground" />
-              <span className="font-medium">
-                {detail.toLocationName || "-"}
-              </span>
-              <span className="text-xs text-muted-foreground capitalize">
-                {detail.toLocationType === "WAREHOUSE" ? "Kho" : "Chi nhánh"}
-              </span>
-            </div>
-          </div>
-
           <div className="mb-4 grid grid-cols-2 gap-4">
             <InfoItem
               icon={<User className="size-4" />}

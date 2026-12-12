@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { toast } from "sonner";
+import { confirmLeave } from "@/lib/leave-guard";
 import { branchApi } from "@/lib/api/branch";
 import { parseLocationKey } from "@/lib/location-key";
 import { warehouseApi } from "@/lib/api/warehouse";
@@ -185,11 +186,13 @@ export function useBranchSwitcher() {
     }
   }, [locationKey, dbBranches, dbWarehouses, mapBranchToItem, mapWarehouseToItem]);
 
-  const handleSelect = (item: SwitcherItem) => {
+  const handleSelect = async (item: SwitcherItem, opts: { force?: boolean } = {}) => {
     if (item.status === "INACTIVE") {
       toast.warning(`Chi nhánh/kho hàng "${item.name}" đã bị ngừng hoạt động!`);
       return;
     }
+    // Đổi nơi làm các màn đổi theo (đóng phiếu, đổi sơ đồ...): đang có việc dở thì hỏi trước.
+    if (!opts.force && !(await confirmLeave())) return;
     const key = item.id === "all-branches" ? "all" : `${item.type}-${item.id}`;
     setLocationKey(key);
     // Tương thích ngược:
@@ -294,7 +297,8 @@ export function useBranchSwitcher() {
       }
 
       if (activeItem && activeItem.id === id) {
-        handleSelect(ALL_LOCATIONS_ITEM);
+        // Nơi đang chọn vừa bị xoá: phải về "Tổng", không hỏi.
+        void handleSelect(ALL_LOCATIONS_ITEM, { force: true });
       }
       await fetchBranches();
       window.dispatchEvent(new Event("branches-updated"));

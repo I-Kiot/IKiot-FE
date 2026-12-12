@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Plus, Trash2 } from 'lucide-react'
+import { ArrowDownToLine, ArrowUpFromLine, Plus, Trash2, Undo2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -13,7 +13,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { Separator } from '@/components/ui/separator'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { stockMovementApi } from '@/lib/api/stock-movement'
 import {
   filterLocationsByAuthScope,
@@ -306,9 +306,11 @@ export function TransfersCreateDialog({ open, onOpenChange }: TransfersCreateDia
   const onBranchRequestKindChange = (value: string) => {
     if (value !== 'transfer' && value !== 'return' && value !== 'inbound') return
     setBranchRequestKind(value)
-    // Hai đầu đổi vai nhau nên xoá cả hai; effect ở trên gán lại đầu bị khoá.
-    form.setValue('fromLocationId', '')
-    form.setValue('toLocationId', '')
+    // Hai đầu đổi vai nhau: gán lại đầu bị khoá (chỗ mình) ngay tại đây, không trông vào effect ở trên - effect đó
+    // chỉ chạy lại khi `isInboundRequest` đổi, nên chuyển hàng <-> trả hàng để trống nơi gửi mà ô thì bị khoá.
+    const own = effectiveScope.locationId ?? ''
+    form.setValue('fromLocationId', value === 'inbound' ? '' : own)
+    form.setValue('toLocationId', value === 'inbound' ? own : '')
     form.setValue('details', [{ ...EMPTY_DETAIL }])
   }
 
@@ -390,32 +392,26 @@ export function TransfersCreateDialog({ open, onOpenChange }: TransfersCreateDia
                 <p className="text-sm font-medium">
                   Loại yêu cầu <span className="text-destructive">*</span>
                 </p>
-                <ToggleGroup
-                  type="single"
-                  variant="outline"
+                <Tabs
                   value={branchRequestKind}
                   onValueChange={onBranchRequestKindChange}
-                  className="grid w-full grid-cols-3 gap-2"
+                  className="w-fit"
                 >
-                  <ToggleGroupItem
-                    value="transfer"
-                    className="h-10 cursor-pointer data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  >
-                    Yêu cầu chuyển hàng
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="return"
-                    className="h-10 cursor-pointer data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  >
-                    Yêu cầu trả hàng
-                  </ToggleGroupItem>
-                  <ToggleGroupItem
-                    value="inbound"
-                    className="h-10 cursor-pointer data-[state=on]:bg-primary data-[state=on]:text-primary-foreground"
-                  >
-                    Yêu cầu nhận hàng
-                  </ToggleGroupItem>
-                </ToggleGroup>
+                  <TabsList>
+                    <TabsTrigger value="transfer" className="cursor-pointer">
+                      <ArrowUpFromLine />
+                      Yêu cầu chuyển hàng
+                    </TabsTrigger>
+                    <TabsTrigger value="return" className="cursor-pointer">
+                      <Undo2 />
+                      Yêu cầu trả hàng
+                    </TabsTrigger>
+                    <TabsTrigger value="inbound" className="cursor-pointer">
+                      <ArrowDownToLine />
+                      Yêu cầu nhận hàng
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
                 <p className="text-xs text-muted-foreground">
                   {branchRequestKind === 'inbound'
                     ? 'Xin hàng về chi nhánh của bạn - nơi gửi sẽ nhận thông báo và soạn hàng.'

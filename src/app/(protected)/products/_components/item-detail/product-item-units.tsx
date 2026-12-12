@@ -32,6 +32,8 @@ import type { QrLabelLayout } from "@/lib/labels/print-qr-labels";
 import { useHistoryPage } from "@/components/history/use-history-page";
 import { stockUnitApi } from "@/lib/api/stock-unit";
 import { getCachedUser } from "@/lib/auth";
+import { parseLocationKey } from "@/lib/location-key";
+import { useAuthStore } from "@/store/auth-store";
 import type { DamagedAction } from "@/lib/api/inventory";
 import type { StockDetail } from "@/types/product";
 import {
@@ -101,6 +103,10 @@ export function ProductItemUnits({
   });
   const [status, setStatus] = useState<string>(ALL);
   const [locationId, setLocationId] = useState<string>(ALL);
+  // Thanh bên đang ở một kho / chi nhánh thì bảng chỉ có chiếc ở đó; ô chọn nơi chỉ dùng khi ở «Tổng».
+  const locationKey = useAuthStore((s) => s.locationKey);
+  const pinnedLocationId = parseLocationKey(locationKey)?.locationId ?? null;
+  const effectiveLocationId = pinnedLocationId ?? (locationId === ALL ? undefined : locationId);
   const [search, setSearch] = useState("");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -125,7 +131,7 @@ export function ProductItemUnits({
       const res = await stockUnitApi.getList({
         productItemId: itemId,
         status: status === ALL ? undefined : status,
-        locationId: locationId === ALL ? undefined : locationId,
+        locationId: effectiveLocationId,
         q: q || undefined,
         page,
         limit: PAGE_SIZE,
@@ -133,13 +139,13 @@ export function ProductItemUnits({
       setCounts(res.summary.byStatus);
       return res;
     },
-    [itemId, status, locationId, q],
+    [itemId, status, effectiveLocationId, q],
   );
   const { rows, pagination, loading, error, setPage, reload } =
     useHistoryPage<StockUnit>(
       fetchPage,
       tracked,
-      `${itemId}:${status}:${locationId}:${q}`,
+      `${itemId}:${status}:${effectiveLocationId ?? ALL}:${q}`,
     );
 
   // Chiếc đổi ở tab / máy khác: đọc lại trang đang xem.
@@ -179,7 +185,7 @@ export function ProductItemUnits({
       {
         productItemId: itemId,
         status: status === ALL ? undefined : status,
-        locationId: locationId === ALL ? undefined : locationId,
+        locationId: effectiveLocationId,
         q: q || undefined,
       },
       layout,
@@ -247,7 +253,7 @@ export function ProductItemUnits({
               ))}
             </SelectContent>
           </Select>
-          {locations.length > 1 && (
+          {!pinnedLocationId && locations.length > 1 && (
             <Select value={locationId} onValueChange={setLocationId}>
               <SelectTrigger size="sm" className="h-7 w-36 text-xs">
                 <SelectValue />
