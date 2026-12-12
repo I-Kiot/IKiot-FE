@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input";
 import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import { stockUnitApi } from "@/lib/api/stock-unit";
 import { STOCK_HOLDING_TYPES, type StorageNodeDto } from "@/types/warehouse-layout";
+import { isNodeActive } from "./bin-labels";
 
 interface Props {
   /** Các chiếc cần chuyển; rỗng thì đóng. */
@@ -38,7 +39,7 @@ export function MoveUnitsDialog({ unitIds, nodes, fromNodeId, onClose, onDone }:
   const options = useMemo(() => {
     const q = search.trim().toLowerCase();
     return nodes
-      .filter((n) => STOCK_HOLDING_TYPES.includes(n.type) && n.status === "ACTIVE" && n.id !== fromNodeId)
+      .filter((n) => STOCK_HOLDING_TYPES.includes(n.type) && isNodeActive(nodes, n) && n.id !== fromNodeId)
       .filter((n) => !q || n.code.toLowerCase().includes(q) || (n.name ?? "").toLowerCase().includes(q))
       .sort((a, b) => a.code.localeCompare(b.code));
   }, [nodes, search, fromNodeId]);
@@ -58,7 +59,7 @@ export function MoveUnitsDialog({ unitIds, nodes, fromNodeId, onClose, onDone }:
     } catch (error) {
       const body = getApiErrorBody(error);
       if (body?.code === "STORAGE_NODE_FULL") setAskFull(true);
-      else toast.error(messageForCode(body?.code) ?? body?.message ?? "Không chuyển được ô");
+      else toast.error(messageForCode(body?.code) ?? body?.message ?? "Không thể chuyển hàng vào ô đã chọn.");
     } finally {
       setSaving(false);
     }
@@ -68,12 +69,12 @@ export function MoveUnitsDialog({ unitIds, nodes, fromNodeId, onClose, onDone }:
     <Dialog open onOpenChange={(v) => !v && !saving && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Chuyển {unitIds.length} chiếc sang ô khác</DialogTitle>
-          <DialogDescription>Chọn ô đích trong cùng nơi.</DialogDescription>
+          <DialogTitle>{askFull ? "Ô đích đã đầy. Vẫn chuyển hàng?" : `Chuyển ${unitIds.length} chiếc sang ô khác?`}</DialogTitle>
+          <DialogDescription>{askFull ? "Số lượng chuyển sẽ vượt sức chứa của ô đích. Bạn có chắc chắn muốn tiếp tục?" : "Chọn một ô đích đang hoạt động trong cùng kho."}</DialogDescription>
         </DialogHeader>
 
         {askFull ? (
-          <p className="text-sm">Ô đích đã đầy, vẫn cất vượt sức chứa?</p>
+          <p className="text-sm">Hãy kiểm tra lại ô đích trước khi tiếp tục.</p>
         ) : (
           <div className="grid gap-2">
             <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Tìm mã ô" className="h-8 text-sm" />
@@ -105,7 +106,7 @@ export function MoveUnitsDialog({ unitIds, nodes, fromNodeId, onClose, onDone }:
           </Button>
           <Button onClick={() => void submit(askFull)} disabled={!targetId || saving}>
             {saving && <Loader2 className="size-4 animate-spin" />}
-            {askFull ? "Vẫn cất" : "Chuyển ô"}
+            {askFull ? "Chuyển hàng" : "Chuyển hàng"}
           </Button>
         </DialogFooter>
       </DialogContent>

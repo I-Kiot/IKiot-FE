@@ -181,7 +181,7 @@ function LayoutSizeDialog({
           <DialogHeader>
             <DialogTitle>Chỉnh sửa mặt bằng</DialogTitle>
             <DialogDescription>
-              Kích thước sàn và chiều cao trần (mét). Không thu nhỏ được nếu làm kệ hoặc khu đang có bị cắt mất.
+              Thay đổi kích thước mặt bằng và chiều cao trần. Hãy đảm bảo các kệ và khu vực hiện có vẫn nằm gọn trong mặt bằng mới.
             </DialogDescription>
           </DialogHeader>
           {/* Khoá theo version và lần mở: mở lại thì đọc số đang lưu, không giữ số gõ dở. */}
@@ -268,9 +268,9 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
   // In nhãn QR mọi ô chứa hàng của sơ đồ.
   const printAllLabels = async (layoutKind: QrLabelLayout) => {
     const bins = allHoldingNodes(wl.nodes);
-    if (bins.length === 0) return void toast.info("Chưa có ô nào để in nhãn");
+    if (bins.length === 0) return void toast.info("Chưa có ô chứa hàng để in nhãn.");
     const ok = await printQrLabels(toBinLabels(bins, locationName), { layout: layoutKind, title: "Nhãn tất cả ô" });
-    if (!ok) toast.error("Không mở được cửa sổ in. Hãy cho phép cửa sổ bật lên.");
+    if (!ok) toast.error("Không thể mở màn hình in. Vui lòng cho phép trình duyệt mở cửa sổ mới.");
   };
 
   const title = locationName ? `Sơ đồ kho - ${locationName}` : "Sơ đồ kho";
@@ -448,6 +448,7 @@ export function LayoutWorkspace({ locationId }: { locationId: string }) {
                         key={selectedNode.id}
                         locationId={locationId}
                         node={selectedNode}
+                        nodes={wl.nodes}
                         occupancy={wl.occupancy}
                         onMoved={wl.reload}
                       />

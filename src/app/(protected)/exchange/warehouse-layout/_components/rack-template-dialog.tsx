@@ -334,7 +334,7 @@ function TemplateForm({
 
   const save = async () => {
     const spec = draftToSpec(draft);
-    if (!name.trim()) return void toast.error("Nhập tên mẫu kệ");
+    if (!name.trim()) return void toast.error("Vui lòng nhập tên mẫu kệ.");
     if (typeof spec === "string") return void toast.error(spec);
     const blocked = check?.(spec);
     if (blocked) return void toast.error(blocked);
@@ -369,7 +369,7 @@ function TemplateForm({
     setSaving(true);
     try {
       await rackTemplateApi.remove(template.id);
-      toast.success("Đã xoá mẫu kệ");
+      toast.success("Đã xóa mẫu kệ");
       onSaved(null);
       onClose();
     } catch (e) {
@@ -384,7 +384,7 @@ function TemplateForm({
     <>
       <DialogHeader>
         <DialogTitle>{template ? "Sửa mẫu kệ" : "Tạo mẫu kệ"}</DialogTitle>
-        <DialogDescription>Mẫu chỉ dùng cho kệ đặt mới; kệ đã đặt giữ nguyên thông số.</DialogDescription>
+        <DialogDescription>Mẫu này chỉ áp dụng cho kệ tạo mới. Kệ đã có sẽ không thay đổi.</DialogDescription>
       </DialogHeader>
       <div className="flex flex-col gap-3">
         <div className="grid grid-cols-[1fr_auto] items-end gap-3">
@@ -408,18 +408,18 @@ function TemplateForm({
         {template ? (
           confirmDelete ? (
             <div className="flex items-center gap-2 text-sm">
-              Xoá mẫu này?
+              Xóa mẫu kệ này?
               <Button size="sm" variant="destructive" disabled={saving} onClick={() => void remove()}>
-                Xoá
+                Xóa mẫu
               </Button>
               <Button size="sm" variant="outline" disabled={saving} onClick={() => setConfirmDelete(false)}>
-                Không
+                Hủy
               </Button>
             </div>
           ) : (
             <Button variant="outline" className="text-destructive" disabled={saving} onClick={() => setConfirmDelete(true)}>
               <Trash2 className="size-4" />
-              Xoá mẫu
+              Xóa mẫu
             </Button>
           )
         ) : (
@@ -427,7 +427,7 @@ function TemplateForm({
         )}
         <div className="flex gap-2">
           <Button variant="outline" onClick={onClose} disabled={saving}>
-            Huỷ
+            Hủy
           </Button>
           <Button onClick={() => void save()} disabled={saving || !!specBlocker(draft, check)}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
@@ -503,19 +503,19 @@ function RebuildForm({
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Dựng lại kệ {rackCode}</DialogTitle>
+        <DialogTitle>Dựng lại kệ {rackCode}?</DialogTitle>
         <DialogDescription>
-          Các tầng và ô cũ bị xoá rồi sinh lại theo thông số mới. Kệ còn hàng thì không dựng lại được.
+          Thao tác này sẽ thay thế các tầng và ô hiện tại theo thông số mới. Hãy đảm bảo kệ không còn hàng.
         </DialogDescription>
       </DialogHeader>
       <RackSpecFields value={draft} onChange={setDraft} check={check} />
       <DialogFooter>
         <Button variant="outline" onClick={onClose} disabled={saving}>
-          Huỷ
+          Hủy
         </Button>
         <Button onClick={() => void submit()} disabled={saving || !!specBlocker(draft, check)}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-          Dựng lại
+          Dựng lại kệ
         </Button>
       </DialogFooter>
     </>

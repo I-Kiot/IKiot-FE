@@ -117,7 +117,7 @@ export function useWarehouseLayout(locationId: string) {
       setDto((prev) =>
         prev && prev.layout ? { ...prev, layout: { ...prev.layout, version: result.version }, nodes: result.nodes } : prev,
       );
-      toast.success("Đã lưu sắp xếp");
+      toast.success("Đã lưu vị trí sắp xếp.");
       return true;
     } catch (e) {
       if (getApiErrorBody(e)?.code === "STORAGE_LAYOUT_STALE") {

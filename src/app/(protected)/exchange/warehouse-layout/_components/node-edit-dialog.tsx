@@ -126,7 +126,7 @@ function EditForm({
     const newCode = code.trim();
     if (newCode && newCode !== node.code) {
       // Trùng mã vị trí khác (bỏ qua hoa/thường) thì chặn; đổi hoa/thường của chính nó (A-01 → a-01) vẫn được.
-      if (isCodeTaken(newCode, nodes, node.id)) return void toast.error("Mã đã tồn tại trong sơ đồ này");
+      if (isCodeTaken(newCode, nodes, node.id)) return void toast.error("Mã vị trí đã được sử dụng trong sơ đồ này");
       payload.code = newCode;
     }
     if (name.trim() !== (node.name ?? "")) payload.name = name.trim() || null;
@@ -145,7 +145,7 @@ function EditForm({
     try {
       if (hasPatch) await storageNodeApi.update(node.id, payload);
       if (levelsChanged) await storageNodeApi.setLevelHeights(node.id, levelNums);
-      toast.success("Đã lưu");
+      toast.success("Đã lưu thay đổi");
       onChanged();
       onClose();
     } catch (e) {
@@ -174,10 +174,10 @@ function EditForm({
         </DialogTitle>
         <DialogDescription>
           {isRack
-            ? "Đổi chiều cao tầng không làm mất ô hay hàng; tầng phía trên dịch theo."
+            ? "Bạn có thể thay đổi chiều cao từng tầng; các tầng phía trên sẽ được điều chỉnh theo."
             : node.type === "BIN"
-              ? "Kích thước ô đi theo tầng và khoang của kệ."
-              : "Vị trí và góc xoay chỉnh bằng cách kéo trên sơ đồ."}
+              ? "Kích thước ô được tính theo tầng và khoang của kệ."
+              : "Kéo vị trí trên sơ đồ để thay đổi vị trí và góc xoay."}
         </DialogDescription>
       </DialogHeader>
 
@@ -242,11 +242,11 @@ function EditForm({
 
       <DialogFooter>
         <Button variant="outline" onClick={onClose} disabled={saving}>
-          Huỷ
+          Hủy
         </Button>
         <Button disabled={saving || !!error} onClick={() => void save()}>
           {saving ? <Loader2 className="size-4 animate-spin" /> : null}
-          Lưu
+          Lưu thay đổi
         </Button>
       </DialogFooter>
     </>

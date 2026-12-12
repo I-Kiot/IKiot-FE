@@ -64,21 +64,25 @@ export function RackBinGrid({
   activeId?: string | null;
   onPick: (node: StorageNodeDto) => void;
 }) {
-  const levels = useMemo(() => {
+  // Mỗi cột là một (bay, slot) của kệ, chung cho mọi tầng: xoá một ô thì chỗ đó để trống chứ các ô sau không dồn sang trái.
+  const { levels, columnCount } = useMemo(() => {
     const bins = descendantsOf(rack.id, nodes).filter((n) => STOCK_HOLDING_TYPES.includes(n.type));
-    const byLevel = new Map<number, StorageNodeDto[]>();
+    const colKey = (b: StorageNodeDto) => `${b.bayIndex ?? 0}:${b.slotIndex ?? 0}`;
+    const columns = [...new Map(bins.map((b) => [colKey(b), [b.bayIndex ?? 0, b.slotIndex ?? 0] as const])).entries()]
+      .sort(([, a], [, b]) => a[0] - b[0] || a[1] - b[1])
+      .map(([key]) => key);
+    const columnOf = new Map(columns.map((key, i) => [key, i + 1]));
+    const byLevel = new Map<number, (StorageNodeDto & { column: number })[]>();
     for (const b of bins) {
       const key = b.levelIndex ?? 0;
-      byLevel.set(key, [...(byLevel.get(key) ?? []), b]);
+      byLevel.set(key, [...(byLevel.get(key) ?? []), { ...b, column: columnOf.get(colKey(b)) ?? 1 }]);
     }
-    return [...byLevel.entries()]
-      .sort(([a], [b]) => b - a)
-      .map(([level, list]) => ({
-        level,
-        bins: list.sort(
-          (a, b) => (a.bayIndex ?? 0) - (b.bayIndex ?? 0) || (a.slotIndex ?? 0) - (b.slotIndex ?? 0) || a.code.localeCompare(b.code),
-        ),
-      }));
+    return {
+      columnCount: columns.length,
+      levels: [...byLevel.entries()]
+        .sort(([a], [b]) => b - a)
+        .map(([level, list]) => ({ level, bins: list.sort((a, b) => a.column - b.column || a.code.localeCompare(b.code)) })),
+    };
   }, [rack.id, nodes]);
 
   if (levels.length === 0) return <p className="text-xs text-muted-foreground">Kệ {rack.code} chưa có ô chứa hàng.</p>;
@@ -88,17 +92,18 @@ export function RackBinGrid({
       {levels.map(({ level, bins }) => (
         <div key={level} className="flex items-center gap-1.5">
           <span className="w-6 shrink-0 text-[10px] text-muted-foreground">T{level}</span>
-          <div className="flex flex-1 flex-wrap gap-1">
+          <div className="grid flex-1 gap-1" style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(2.75rem, 1fr))` }}>
             {bins.map((b) => {
               const occ = occupancyById.get(b.id);
-              const inactive = b.status !== "ACTIVE";
+              const inactive = rack.status !== "ACTIVE" || b.status !== "ACTIVE";
               return (
                 <button
                   key={b.id}
                   type="button"
+                  style={{ gridColumn: b.column }}
                   title={`${b.code} · ${binUsageText(occ)}${inactive ? " · ngừng dùng" : ""}`}
                   onClick={() => onPick(b)}
-                  className={`h-8 min-w-11 rounded border px-1.5 font-mono text-[11px] text-foreground transition-colors hover:border-primary ${fillClass(occ)} ${
+                  className={`h-8 rounded border px-1.5 font-mono text-[11px] text-foreground transition-colors hover:border-primary ${fillClass(occ)} ${
                     b.id === activeId ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""
                   } ${inactive ? "opacity-40" : ""}`}
                 >

@@ -436,8 +436,8 @@ export const ERROR_MESSAGES = {
   // Sơ đồ kho
   STORAGE_NODE_NOT_FOUND: "Không tìm thấy vị trí trong sơ đồ kho",
   STORAGE_NODE_CODE_TAKEN: "Mã vị trí đã tồn tại trong sơ đồ này",
-  STORAGE_NODE_NOT_EMPTY: "Vị trí vẫn còn hàng nên không thể xoá hoặc dựng lại",
-  STORAGE_NODE_NOT_HOLDING: "Vị trí này không phải ô chứa hàng (cần chọn ô, khu sàn hoặc khu trưng bày)",
+  STORAGE_NODE_NOT_EMPTY: "Không thể xóa hoặc dựng lại vì vị trí vẫn còn hàng. Hãy chuyển hết hàng ra trước.",
+  STORAGE_NODE_NOT_HOLDING: "Vị trí này không thể nhận hàng. Hãy chọn một ô đang hoạt động.",
   STORAGE_NODE_WRONG_LOCATION: "Vị trí này thuộc kho hoặc chi nhánh khác",
   STORAGE_NODE_FULL: "Ô đã đầy, vượt quá sức chứa",
   STORAGE_NODE_OVERLAP: "Vị trí đè lên một kệ hoặc khu khác",

@@ -265,7 +265,7 @@ function PlaceRackDialog({
         posY: spot?.y ?? 0,
         templateId: template.id,
       });
-      toast.success(`Đã đặt kệ ${res.rack.code} (${res.children.filter((c) => c.type === "BIN").length} ô)`);
+      toast.success(`Đã đặt kệ ${res.rack.code} gồm ${res.children.filter((c) => c.type === "BIN").length} ô`);
       onOpenChange(false);
       setCode(null);
       onCreated(res.rack.id);
@@ -281,9 +281,9 @@ function PlaceRackDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Đặt kệ từ mẫu «{template.name}»</DialogTitle>
+          <DialogTitle>Đặt kệ từ mẫu «{template.name}»?</DialogTitle>
           <DialogDescription>
-            {roundMeters(size.width)} × {roundMeters(size.depth)} m, sinh {bins} ô. Kệ được đặt ở chỗ trống đầu tiên trên sàn, sau đó kéo tới vị trí mong muốn.
+            Kệ mới rộng {roundMeters(size.width)} × dài {roundMeters(size.depth)} m, gồm {bins} ô và được đặt tại vị trí trống đầu tiên trên mặt bằng. Bạn có thể kéo kệ đến vị trí mong muốn.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-1">
@@ -293,7 +293,7 @@ function PlaceRackDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
-            Huỷ
+            Hủy
           </Button>
           <Button onClick={() => void submit()} disabled={saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}
@@ -336,9 +336,9 @@ function AddZoneDialog({
     if (err) return void toast.error(err);
     const w = Number(width);
     const d = Number(depth);
-    if (!(w > 0) || !(d > 0)) return void toast.error("Rộng và dài phải lớn hơn 0");
+    if (!(w > 0) || !(d > 0)) return void toast.error("Chiều rộng và chiều dài phải lớn hơn 0.");
     const cap = capacity.trim() === "" ? null : Number(capacity);
-    if (cap !== null && !(Number.isInteger(cap) && cap >= 1)) return void toast.error("Sức chứa phải là số nguyên từ 1");
+    if (cap !== null && !(Number.isInteger(cap) && cap >= 1)) return void toast.error("Sức chứa phải là số nguyên từ 1.");
     // Như đặt kệ: bản nháp, hết chỗ trống thì đặt ở góc sàn; chỉ lưu sắp xếp mới bị chặn.
     const spot = findFreeSpot(nodes, layout, w, d, type !== "AREA");
     setSaving(true);
@@ -369,7 +369,7 @@ function AddZoneDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Thêm {kind.label.toLowerCase()}</DialogTitle>
-          <DialogDescription>Đặt ở chỗ trống đầu tiên trên sàn, sau đó kéo tới vị trí mong muốn.</DialogDescription>
+          <DialogDescription>Khu mới được đặt tại vị trí trống đầu tiên trên mặt bằng. Bạn có thể kéo khu đến vị trí mong muốn.</DialogDescription>
         </DialogHeader>
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1">
@@ -401,7 +401,7 @@ function AddZoneDialog({
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onClose} disabled={saving}>
-            Huỷ
+          Hủy
           </Button>
           <Button onClick={() => void submit()} disabled={saving}>
             {saving ? <Loader2 className="size-4 animate-spin" /> : null}

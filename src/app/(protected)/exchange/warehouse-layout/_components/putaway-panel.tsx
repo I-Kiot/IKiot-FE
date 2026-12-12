@@ -25,6 +25,7 @@ import { CHANGE_RESOURCES } from "@/types/change-feed";
 import { UNIT_STATUS_LABELS, type MoveUnitsPayload, type StockUnit } from "@/types/stock-unit";
 import { STOCK_HOLDING_TYPES, type OccupancyDto, type StorageNodeDto } from "@/types/warehouse-layout";
 import { SerialScanField, makeInStockSuggest, type SerialCheckResult } from "../../shared/serial-scan-field";
+import { isNodeActive } from "./bin-labels";
 
 // Mảng hằng ở cấp module để tham chiếu ổn định.
 const LIVE_RESOURCES = [CHANGE_RESOURCES.STOCK_UNITS] as const;
@@ -32,8 +33,8 @@ const PAGE_SIZE = 20;
 const MAX_UNITS = 500;
 
 /** Node cất hàng được: ô chứa hàng còn dùng. */
-export function isPutawayTarget(node: StorageNodeDto): boolean {
-  return STOCK_HOLDING_TYPES.includes(node.type) && node.status === "ACTIVE";
+export function isPutawayTarget(node: StorageNodeDto, nodes?: StorageNodeDto[]): boolean {
+  return STOCK_HOLDING_TYPES.includes(node.type) && (!nodes ? node.status === "ACTIVE" : isNodeActive(nodes, node));
 }
 
 /** Số liệu BE gửi kèm lỗi `STORAGE_NODE_FULL`: chỗ còn trống và số đã ghi sẵn ở «Hàng hay để ở đây». */
@@ -55,9 +56,9 @@ function fullDetailsOf(error: unknown): FullDetails {
 
 /** Câu hỏi lại trong hộp «Ô không đủ chỗ», nói rõ phần đã ghi sẵn nếu có. */
 function fullQuestion(details: FullDetails, count: number): string {
-  if (details.free === null) return "Ô đã đầy. Vẫn cất?";
+  if (details.free === null) return "Ô đã đầy. Hàng sẽ vượt sức chứa cho phép. Bạn có chắc chắn muốn tiếp tục?";
   const declaredNote = details.declared > 0 ? ` (đã ghi sẵn ${details.declared} hàng để ở đây)` : "";
-  return `Ô còn trống ${details.free}${declaredNote}, bạn đang cất ${count} chiếc. Vẫn cất?`;
+  return `Ô còn trống ${details.free}${declaredNote}; bạn đang cất ${count} chiếc. Bạn có chắc chắn muốn tiếp tục?`;
 }
 
 /** Cất hàng khi chưa chọn ô: quét mã ô để mở ô đó (rồi quét chiếc ở chi tiết ô). Số chiếc chưa cất chỉ hiện khi đã mở ô (tab «Chưa cất»). */
@@ -71,7 +72,7 @@ export function PutawayStart({
 }) {
   const [nodeText, setNodeText] = useState("");
   const [nodeError, setNodeError] = useState<string | null>(null);
-  const hasHolding = useMemo(() => nodes.some(isPutawayTarget), [nodes]);
+  const hasHolding = useMemo(() => nodes.some((node) => isPutawayTarget(node, nodes)), [nodes]);
 
   if (!hasHolding) {
     return <p className="text-sm text-muted-foreground">Sơ đồ chưa có ô chứa hàng nào. Đặt kệ hoặc khu sàn trên sơ đồ trước khi cất hàng.</p>;
@@ -85,7 +86,7 @@ export function PutawayStart({
     setNodeText("");
     if (!node) return setNodeError(`Không có ô mã ${raw.trim()} ở nơi này`);
     if (!STOCK_HOLDING_TYPES.includes(node.type)) return setNodeError(`${node.code} không phải ô chứa hàng, hãy quét mã ô (BIN) hoặc khu sàn`);
-    if (node.status !== "ACTIVE") return setNodeError(`Ô ${node.code} đã ngừng dùng`);
+    if (!isPutawayTarget(node, nodes)) return setNodeError(`Ô ${node.code} hoặc kệ cha đã ngừng dùng`);
     setNodeError(null);
     onPick(node);
   }
@@ -120,6 +121,8 @@ interface IntoProps {
   locationId: string;
   /** Ô đang xem: cất thẳng vào đây. */
   node: StorageNodeDto;
+  /** Toàn bộ node để kiểm tra trạng thái của kệ / khu cha. */
+  nodes: StorageNodeDto[];
   occupancy: OccupancyDto | null;
   /** Gọi sau khi cất xong để sơ đồ tải lại độ đầy và nội dung ô. */
   onMoved: () => void;
@@ -129,7 +132,7 @@ interface IntoProps {
  * Cất hàng vào ô đang xem: quét chiếc, hoặc chọn trong danh sách chiếc chưa cất. Ô đích luôn là ô đang mở ở panel
  * chi tiết, nên không còn bước «chọn ô» riêng. Cha nên khoá theo `node.id` để đổi ô là xoá danh sách đã quét.
  */
-export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoProps) {
+export function PutawayIntoNode({ locationId, node, nodes, occupancy, onMoved }: IntoProps) {
   const [serials, setSerials] = useState<string[]>([]);
   // Mã ô hiện tại của chiếc đã quét (null = chưa cất), theo serial.
   const [scannedNode, setScannedNode] = useState<Record<string, string | null>>({});
@@ -220,7 +223,7 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
         setAskFull({ payload, details: fullDetailsOf(error), count });
       } else {
         setAskFull(null);
-        toast.error(messageForCode(body?.code) ?? body?.message ?? "Không cất được");
+        toast.error(messageForCode(body?.code) ?? body?.message ?? "Không thể cất hàng vào ô đã chọn.");
       }
     } finally {
       setSaving(false);
@@ -250,7 +253,7 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
     });
   }
 
-  if (!isPutawayTarget(node)) return <p className="text-xs text-muted-foreground">Ô này đã ngừng dùng, không cất thêm được.</p>;
+  if (!isPutawayTarget(node, nodes)) return <p className="text-xs text-muted-foreground">Ô này hoặc kệ cha đã ngừng dùng, không cất thêm được.</p>;
 
   const unplacedCount = occupancy?.unplacedUnits ?? 0;
 
@@ -334,7 +337,7 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
       <Dialog open={!!askFull} onOpenChange={(v) => !v && !saving && setAskFull(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Ô không đủ chỗ</DialogTitle>
+            <DialogTitle>Vẫn cất hàng vào ô này?</DialogTitle>
             <DialogDescription>{askFull ? fullQuestion(askFull.details, askFull.count) : null}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
@@ -355,7 +358,7 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
               }}
             >
               {saving && <Loader2 className="size-4 animate-spin" />}
-              Vẫn cất
+              Cất hàng
             </Button>
           </DialogFooter>
         </DialogContent>

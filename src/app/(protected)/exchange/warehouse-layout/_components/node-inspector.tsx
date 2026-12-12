@@ -1,10 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ChevronLeft, ChevronRight, Hammer, Loader2, MoreHorizontal, Pencil, Printer, Trash2 } from "lucide-react";
+import { ChevronLeft, ChevronRight, Hammer, Loader2, MoreHorizontal, Pencil, Power, PowerOff, Printer, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import {
   Dialog,
   DialogContent,
@@ -73,7 +75,9 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
   const [editOpen, setEditOpen] = useState(false);
   const [rebuildOpen, setRebuildOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [updatingStatus, setUpdatingStatus] = useState(false);
 
   const isRack = node.type === "RACK" && !!node.rackSpec;
   const holding = STOCK_HOLDING_TYPES.includes(node.type);
@@ -98,6 +102,7 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
             .filter(Boolean)
             .join(" · ")
         : dims;
+  const inlineNodeLabel = `(${node.code})${node.name ? ` ${node.name}` : ""}`;
 
   // Độ đầy = (chiếc đang ở trong ô + số đã ghi sẵn) / sức chứa, cùng cách tính với màu ô trên sơ đồ
   const usedSpace = sum.units + sum.declared;
@@ -105,22 +110,24 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
   const canPrint = sum.bins > 0;
   const canDelete = canEdit && root;
   const canRebuild = canEdit && isRack;
+  const canToggleStatus = canEdit && node.type === "RACK";
+  const isActive = node.status === "ACTIVE";
 
   // Dựng lại kệ: chỉ cần vừa mặt bằng; to ra đè vật bên cạnh vẫn dựng được, rồi dời ra mới lưu được sắp xếp.
   const rebuildCheck: SpecCheck = (spec) => floorCheck(layout)?.(spec) ?? null;
 
   const printLabels = async () => {
     const bins = holdingNodesUnder(nodes, node.id);
-    if (bins.length === 0) return void toast.info("Chưa có ô nào để in nhãn");
+    if (bins.length === 0) return void toast.info("Chưa có ô chứa hàng để in nhãn.");
     const ok = await printQrLabels(toBinLabels(bins, locationName), { title: `Nhãn ô ${node.code}` });
-    if (!ok) toast.error("Không mở được cửa sổ in. Hãy cho phép cửa sổ bật lên.");
+    if (!ok) toast.error("Không thể mở màn hình in. Vui lòng cho phép trình duyệt mở cửa sổ mới.");
   };
 
   const remove = async () => {
     setDeleting(true);
     try {
       await storageNodeApi.remove(node.id);
-      toast.success("Đã xoá vị trí");
+      toast.success(`Đã xóa ${NODE_TYPE_LABELS[node.type].toLowerCase()} ${node.code}`);
       setConfirmDelete(false);
       onDeleted();
       onChanged();
@@ -130,6 +137,21 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
       setConfirmDelete(false);
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const updateStatus = async () => {
+    setUpdatingStatus(true);
+    try {
+      await storageNodeApi.update(node.id, { status: isActive ? "INACTIVE" : "ACTIVE" });
+      toast.success(isActive ? `Đã ngừng hoạt động kệ ${node.code}` : `Đã bật lại kệ ${node.code}`);
+      setConfirmStatus(false);
+      onChanged();
+    } catch (e) {
+      toast.error(layoutErrorMessage(e));
+      setConfirmStatus(false);
+    } finally {
+      setUpdatingStatus(false);
     }
   };
 
@@ -159,8 +181,22 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
       <div className="flex items-start gap-2">
         <div className="min-w-0 flex-1">
           <p className="text-xs text-muted-foreground">{NODE_TYPE_LABELS[node.type]}</p>
-          <p className="truncate font-mono text-lg font-semibold leading-tight">{node.code}</p>
-          {node.name ? <p className="truncate text-sm">{node.name}</p> : null}
+          {node.type === "RACK" || node.type === "BIN" ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <p className="truncate font-mono text-lg font-semibold leading-tight">{inlineNodeLabel}</p>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" className="whitespace-nowrap">
+                {inlineNodeLabel}
+              </TooltipContent>
+            </Tooltip>
+          ) : (
+            <>
+              <p className="truncate font-mono text-lg font-semibold leading-tight">{node.code}</p>
+              {node.name ? <p className="truncate text-sm">{node.name}</p> : null}
+            </>
+          )}
+          {node.type === "RACK" && !isActive ? <Badge variant="error">Đã ngừng hoạt động</Badge> : null}
         </div>
         {canEdit ? (
           <Button size="sm" variant="outline" onClick={() => setEditOpen(true)}>
@@ -188,12 +224,24 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
                   Dựng lại kệ
                 </DropdownMenuItem>
               ) : null}
-              {canDelete ? (
+              {canToggleStatus ? (
                 <>
                   {canPrint || canRebuild ? <DropdownMenuSeparator /> : null}
+                  <DropdownMenuItem
+                    variant={isActive ? "destructive" : "default"}
+                    onSelect={() => setConfirmStatus(true)}
+                  >
+                    {isActive ? <PowerOff className="size-4" /> : <Power className="size-4" />}
+                    {isActive ? "Ngừng hoạt động" : "Bật lại"}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
+              {canDelete ? (
+                <>
+                  {canPrint || canRebuild || canToggleStatus ? <DropdownMenuSeparator /> : null}
                   <DropdownMenuItem variant="destructive" onSelect={() => setConfirmDelete(true)}>
                     <Trash2 className="size-4" />
-                    Xoá {NODE_TYPE_LABELS[node.type].toLowerCase()}
+                    Xóa {NODE_TYPE_LABELS[node.type].toLowerCase()}
                   </DropdownMenuItem>
                 </>
               ) : null}
@@ -264,21 +312,49 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
         />
       ) : null}
 
+      <Dialog open={confirmStatus} onOpenChange={(open) => !updatingStatus && setConfirmStatus(open)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {isActive ? "Ngừng hoạt động" : "Bật lại"} kệ {node.code}?
+            </DialogTitle>
+            <DialogDescription>
+              {isActive
+                ? "Kệ chỉ có thể ngừng hoạt động khi tất cả các ô bên trong đã trống và không còn hàng hóa khai báo. Bạn có chắc chắn muốn tiếp tục?"
+                : "Kệ sẽ được sử dụng lại để chứa hàng. Bạn có chắc chắn muốn tiếp tục?"}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmStatus(false)} disabled={updatingStatus}>
+              Hủy
+            </Button>
+            <Button
+              variant={isActive ? "destructive" : "default"}
+              onClick={() => void updateStatus()}
+              disabled={updatingStatus}
+            >
+              {updatingStatus ? <Loader2 className="size-4 animate-spin" /> : null}
+              {isActive ? "Ngừng hoạt động" : "Bật lại"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              Xoá {NODE_TYPE_LABELS[node.type].toLowerCase()} {node.code}?
+              Xóa {NODE_TYPE_LABELS[node.type].toLowerCase()} {node.code}?
             </DialogTitle>
-            <DialogDescription>Các tầng và ô bên trong cũng bị xoá. Vị trí còn hàng thì không xoá được.</DialogDescription>
+            <DialogDescription>Xóa vị trí này sẽ xóa cả các tầng và ô bên trong. Hãy đảm bảo vị trí không còn hàng.</DialogDescription>
           </DialogHeader>
           <DialogFooter>
             <Button variant="outline" onClick={() => setConfirmDelete(false)} disabled={deleting}>
-              Huỷ
+              Hủy
             </Button>
             <Button variant="destructive" onClick={() => void remove()} disabled={deleting}>
               {deleting ? <Loader2 className="size-4 animate-spin" /> : null}
-              Xoá
+              {`Xóa ${NODE_TYPE_LABELS[node.type].toLowerCase()}`}
             </Button>
           </DialogFooter>
         </DialogContent>

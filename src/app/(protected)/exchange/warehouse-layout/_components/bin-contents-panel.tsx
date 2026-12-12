@@ -399,7 +399,7 @@ function PlacementRow({
               variant="ghost"
               className="size-7 text-destructive"
               disabled={busy}
-              title="Xoá khai báo"
+              title="Xóa thông tin khai báo"
               onClick={() => void run(() => storageNodeApi.removePlacement(nodeId, placement.productItemId))}
             >
               <Trash2 className="size-4" />
