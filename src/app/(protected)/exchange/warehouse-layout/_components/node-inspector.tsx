@@ -51,18 +51,21 @@ interface Props {
 function summaryOf(node: StorageNodeDto, nodes: StorageNodeDto[], occupancyById: Map<string, NodeOccupancy>) {
   const bins = holdingNodesUnder(nodes, node.id);
   let units = 0;
+  // Số đã ghi ở «Hàng hay để ở đây»: cũng chiếm chỗ, BE tính như vậy khi kiểm ô đầy
+  let declared = 0;
   let damaged = 0;
   let capacity = 0;
   let allCapped = bins.length > 0;
   for (const b of bins) {
     const occ = occupancyById.get(b.id);
     units += occ?.unitCount ?? 0;
+    declared += occ?.placementQty ?? 0;
     damaged += occ?.damagedCount ?? 0;
     const cap = occ?.capacity ?? b.capacity;
     if (cap == null) allCapped = false;
     else capacity += cap;
   }
-  return { bins: bins.length, units, damaged, capacity: allCapped ? capacity : null };
+  return { bins: bins.length, units, declared, damaged, capacity: allCapped ? capacity : null };
 }
 
 /** Đầu panel chi tiết: chỉ để xem. Sửa đi qua dialog «Sửa», các việc khác nằm trong menu ⋯. */
@@ -96,7 +99,9 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
             .join(" · ")
         : dims;
 
-  const fillPct = sum.capacity ? Math.round((sum.units / sum.capacity) * 100) : null;
+  // Độ đầy = (chiếc đang ở trong ô + số đã ghi sẵn) / sức chứa, cùng cách tính với màu ô trên sơ đồ
+  const usedSpace = sum.units + sum.declared;
+  const fillPct = sum.capacity ? Math.round((usedSpace / sum.capacity) * 100) : null;
   const canPrint = sum.bins > 0;
   const canDelete = canEdit && root;
   const canRebuild = canEdit && isRack;
@@ -203,10 +208,19 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
         <div className="flex flex-col gap-1.5 rounded-md bg-muted/50 p-2">
           <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-xs">
             {!holding ? <span>{sum.bins} ô</span> : null}
-            <span>
-              <span className="text-sm font-semibold">{sum.units}</span>
-              {sum.capacity != null ? `/${sum.capacity}` : ""} chiếc
-            </span>
+            {sum.declared > 0 ? (
+              // Có hàng ghi sẵn: tách hai phần cho khỏi nhầm, vd. «3 chiếc + 4 ghi sẵn / 4»
+              <span>
+                <span className="text-sm font-semibold">{sum.units}</span> chiếc +{" "}
+                <span className="text-sm font-semibold">{sum.declared}</span> ghi sẵn
+                {sum.capacity != null ? ` / ${sum.capacity}` : ""}
+              </span>
+            ) : (
+              <span>
+                <span className="text-sm font-semibold">{sum.units}</span>
+                {sum.capacity != null ? `/${sum.capacity}` : ""} chiếc
+              </span>
+            )}
             {fillPct != null ? <span>đầy {fillPct}%</span> : null}
             {sum.damaged > 0 ? <span className="text-destructive">{sum.damaged} hỏng</span> : null}
           </div>
