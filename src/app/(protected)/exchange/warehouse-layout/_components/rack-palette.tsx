@@ -30,6 +30,7 @@ import type { OrientedRect } from "./layout-geometry";
 import { countBins, RackTemplateDialog } from "./rack-template-dialog";
 import { layoutErrorMessage } from "./layout-errors";
 import { AxisLabel } from "./axis-label";
+import { isCodeTaken, isCodeTakenError } from "./node-code";
 
 /** Giá trị của mục «Mẫu mới» cuối danh sách: mở dialog tạo mẫu, không phải một mẫu để chọn. */
 const NEW_TEMPLATE = "__new__";
@@ -53,7 +54,8 @@ const ZONE_KINDS: Record<PlainNodeType, ZoneKind> = {
 /** Gợi ý mã kế tiếp theo tiền tố, ví dụ A-01 → A-02; tránh mã đã dùng. */
 export function suggestNextCode(nodes: StorageNodeDto[], fallbackPrefix: string, onlyType?: string): string {
   const pool = onlyType ? nodes.filter((n) => n.type === onlyType) : nodes;
-  const used = new Set(nodes.map((n) => n.code));
+  // Mã đã dùng so bỏ qua hoa/thường: có a-02 thì không gợi ý A-02.
+  const used = new Set(nodes.map((n) => n.code.toLowerCase()));
   // Lấy tiền tố của mã cuối cùng có đuôi số, không có thì dùng tiền tố mặc định.
   let prefix = fallbackPrefix;
   let width = 2;
@@ -69,7 +71,7 @@ export function suggestNextCode(nodes: StorageNodeDto[], fallbackPrefix: string,
   }
   let n = max + 1;
   let code = `${prefix}${String(n).padStart(width, "0")}`;
-  while (used.has(code)) {
+  while (used.has(code.toLowerCase())) {
     n += 1;
     code = `${prefix}${String(n).padStart(width, "0")}`;
   }
@@ -192,6 +194,7 @@ export function RackPalette({ locationId, layout, nodes, templates, onChanged, o
             onChanged();
             onCreated(id);
           }}
+          onCodeTaken={onChanged}
         />
       ) : null}
       {zoneType ? (
@@ -206,6 +209,7 @@ export function RackPalette({ locationId, layout, nodes, templates, onChanged, o
             onChanged();
             onCreated(id);
           }}
+          onCodeTaken={onChanged}
         />
       ) : null}
     </div>
@@ -216,7 +220,7 @@ function codeError(code: string, nodes: StorageNodeDto[]): string | null {
   const c = code.trim();
   if (!c) return "Nhập mã";
   if (c.includes("#")) return "Mã không được chứa ký tự #";
-  if (nodes.some((n) => n.code === c)) return "Mã đã tồn tại trong sơ đồ này";
+  if (isCodeTaken(c, nodes)) return "Mã đã tồn tại trong sơ đồ này";
   return null;
 }
 
@@ -228,6 +232,7 @@ function PlaceRackDialog({
   nodes,
   template,
   onCreated,
+  onCodeTaken,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -236,6 +241,8 @@ function PlaceRackDialog({
   nodes: StorageNodeDto[];
   template: RackTemplate;
   onCreated: (id: string) => void;
+  /** BE báo mã đã có (sơ đồ trên máy đã cũ): tải lại sơ đồ, dialog vẫn mở để nhập mã khác. */
+  onCodeTaken: () => void;
 }) {
   const suggestion = useMemo(() => suggestNextCode(nodes, "A-", "RACK"), [nodes]);
   const [code, setCode] = useState<string | null>(null);
@@ -264,6 +271,7 @@ function PlaceRackDialog({
       onCreated(res.rack.id);
     } catch (e) {
       toast.error(layoutErrorMessage(e));
+      if (isCodeTakenError(e)) onCodeTaken();
     } finally {
       setSaving(false);
     }
@@ -304,6 +312,7 @@ function AddZoneDialog({
   nodes,
   onClose,
   onCreated,
+  onCodeTaken,
 }: {
   type: PlainNodeType;
   locationId: string;
@@ -311,6 +320,8 @@ function AddZoneDialog({
   nodes: StorageNodeDto[];
   onClose: () => void;
   onCreated: (id: string) => void;
+  /** BE báo mã đã có (sơ đồ trên máy đã cũ): tải lại sơ đồ, dialog vẫn mở để nhập mã khác. */
+  onCodeTaken: () => void;
 }) {
   const kind = ZONE_KINDS[type];
   const [code, setCode] = useState(() => suggestNextCode(nodes, kind.prefix, type));
@@ -347,6 +358,7 @@ function AddZoneDialog({
       onCreated(node.id);
     } catch (e) {
       toast.error(layoutErrorMessage(e));
+      if (isCodeTakenError(e)) onCodeTaken();
     } finally {
       setSaving(false);
     }

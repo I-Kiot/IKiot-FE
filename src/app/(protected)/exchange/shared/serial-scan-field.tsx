@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Loader2, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { stockUnitApi } from "@/lib/api/stock-unit";
@@ -22,6 +22,8 @@ type Props = {
   placeholder?: string;
   hint?: string;
   disabled?: boolean;
+  /** Báo cha khi bắt đầu / xong kiểm serial, để cha khoá nút gửi trong lúc còn serial chưa kiểm xong. */
+  onBusyChange?: (busy: boolean) => void;
 };
 
 /** Tách chuỗi dán / quét thành các serial: theo dòng, dấu phẩy, chấm phẩy hoặc khoảng trắng. */
@@ -63,47 +65,77 @@ export function makeShipSerialCheck(opts: { productItemId: string; fromLocationI
 }
 
 /** Ô quét serial: nhận Enter từ máy quét bàn phím và dán nhiều dòng; hiện chip kèm đếm. */
-export function SerialScanField({ label, max, value, onChange, check, placeholder, hint, disabled }: Props) {
+export function SerialScanField({ label, max, value, onChange, check, placeholder, hint, disabled, onBusyChange }: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
 
-  async function addSerials(raw: string) {
-    const tokens = splitSerials(raw);
-    if (tokens.length === 0) return;
-    setBusy(true);
+  // Hàng đợi serial chờ kiểm: máy quét gõ serial mới khi serial trước còn đang kiểm thì xếp hàng, không mất phím.
+  const queueRef = useRef<string[]>([]);
+  const drainingRef = useRef(false);
+  // Danh sách đã quét mới nhất. Kiểm serial là bất đồng bộ nên không dùng `value` của lần render cũ,
+  // tránh hai lần quét sát nhau cùng thêm vào một danh sách cũ rồi ghi đè lên nhau.
+  const valueRef = useRef(value);
+  useEffect(() => {
+    valueRef.current = value;
+  }, [value]);
+
+  /** Đổi trạng thái đang kiểm và báo cho cha (cha khoá nút gửi trong lúc này). */
+  function changeBusy(next: boolean) {
+    setBusy(next);
+    onBusyChange?.(next);
+  }
+
+  /** Kiểm và thêm một serial; trả câu báo lỗi, hoặc null nếu đã thêm. */
+  async function addOne(token: string): Promise<string | null> {
+    const before = valueRef.current;
+    if (before.length >= max) {
+      // Đã đủ: bỏ luôn các serial còn chờ, chỉ báo một lần
+      queueRef.current = [];
+      return `Đã đủ ${max} chiếc cho dòng này, không thêm được ${token}`;
+    }
+    if (before.some((s) => s.toUpperCase() === token.toUpperCase())) {
+      return `Serial ${token} đã được quét`;
+    }
+    const res = await check(token);
+    if (!res.ok) return res.message;
+
+    // Đọc lại sau khi chờ BE: trong lúc đó người dùng có thể đã xoá chip hoặc danh sách đã đổi
+    const latest = valueRef.current;
+    if (latest.includes(res.serial)) return `Serial ${res.serial} đã được quét`;
+    if (latest.length >= max) return `Đã đủ ${max} chiếc cho dòng này, không thêm được ${res.serial}`;
+    const next = [...latest, res.serial];
+    valueRef.current = next;
+    onChange(next);
+    return null;
+  }
+
+  /** Kiểm lần lượt từng serial trong hàng đợi cho tới khi hết. */
+  async function drainQueue() {
+    drainingRef.current = true;
+    changeBusy(true);
     setError(null);
-    let next = value;
     const errors: string[] = [];
     try {
-      for (const token of tokens) {
-        if (next.length >= max) {
-          errors.push(`Đã đủ ${max} chiếc cho dòng này, không thêm được ${token}`);
-          break;
-        }
-        if (next.some((s) => s.toUpperCase() === token.toUpperCase())) {
-          errors.push(`Serial ${token} đã được quét`);
-          continue;
-        }
-        const res = await check(token);
-        if (!res.ok) {
-          errors.push(res.message);
-          continue;
-        }
-        if (next.includes(res.serial)) {
-          errors.push(`Serial ${res.serial} đã được quét`);
-          continue;
-        }
-        next = [...next, res.serial];
+      while (queueRef.current.length > 0) {
+        const token = queueRef.current.shift() as string;
+        const message = await addOne(token);
+        if (message) errors.push(message);
       }
     } finally {
-      if (next !== value) onChange(next);
-      setBusy(false);
-      setText("");
+      drainingRef.current = false;
+      changeBusy(false);
       if (errors.length) setError(errors.slice(0, 3).join(". "));
-      inputRef.current?.focus();
     }
+  }
+
+  /** Nhận chuỗi vừa quét / dán: tách serial, đưa vào hàng đợi, xoá ô nhập để quét tiếp ngay. */
+  function addSerials(raw: string) {
+    const tokens = splitSerials(raw);
+    setText("");
+    if (tokens.length === 0) return;
+    queueRef.current.push(...tokens);
+    if (!drainingRef.current) void drainQueue();
   }
 
   return (
@@ -115,24 +147,24 @@ export function SerialScanField({ label, max, value, onChange, check, placeholde
         </span>
       </div>
       <div className="relative">
+        {/* Không khoá ô nhập khi đang kiểm (busy): ô bị disabled sẽ mất focus và máy quét gõ tiếp vào hư không. */}
         <Input
-          ref={inputRef}
           aria-label={`Quét serial ${label}`}
           value={text}
-          disabled={disabled || busy}
+          disabled={disabled}
           placeholder={placeholder ?? "Quét hoặc nhập serial rồi nhấn Enter"}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              void addSerials(text);
+              addSerials(text);
             }
           }}
           onPaste={(e) => {
             const pasted = e.clipboardData.getData("text");
             if (/[\s,;]/.test(pasted.trim())) {
               e.preventDefault();
-              void addSerials(`${text} ${pasted}`);
+              addSerials(`${text} ${pasted}`);
             }
           }}
         />
@@ -153,7 +185,11 @@ export function SerialScanField({ label, max, value, onChange, check, placeholde
                 aria-label={`Xoá ${serial}`}
                 className="cursor-pointer text-muted-foreground hover:text-foreground"
                 disabled={disabled}
-                onClick={() => onChange(value.filter((s) => s !== serial))}
+                onClick={() => {
+                  const next = valueRef.current.filter((s) => s !== serial);
+                  valueRef.current = next;
+                  onChange(next);
+                }}
               >
                 <X className="size-3" />
               </button>

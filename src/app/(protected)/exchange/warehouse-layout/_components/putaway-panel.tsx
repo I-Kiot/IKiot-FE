@@ -36,11 +36,28 @@ export function isPutawayTarget(node: StorageNodeDto): boolean {
   return STOCK_HOLDING_TYPES.includes(node.type) && node.status === "ACTIVE";
 }
 
-/** Số chỗ trống báo trong `details` của lỗi `STORAGE_NODE_FULL`. */
-function fullFreeOf(error: unknown): number | null {
-  const body = getApiErrorBody(error) as { details?: { free?: unknown } } | undefined;
+/** Số liệu BE gửi kèm lỗi `STORAGE_NODE_FULL`: chỗ còn trống và số đã ghi sẵn ở «Hàng hay để ở đây». */
+interface FullDetails {
+  free: number | null;
+  declared: number;
+}
+
+/** Đọc `details` của lỗi `STORAGE_NODE_FULL`; thiếu trường nào thì coi như không biết (free) hoặc 0 (declared). */
+function fullDetailsOf(error: unknown): FullDetails {
+  const body = getApiErrorBody(error) as { details?: { free?: unknown; declared?: unknown } } | undefined;
   const free = body?.details?.free;
-  return typeof free === "number" ? free : null;
+  const declared = body?.details?.declared;
+  return {
+    free: typeof free === "number" ? free : null,
+    declared: typeof declared === "number" ? declared : 0,
+  };
+}
+
+/** Câu hỏi lại trong hộp «Ô không đủ chỗ», nói rõ phần đã ghi sẵn nếu có. */
+function fullQuestion(details: FullDetails, count: number): string {
+  if (details.free === null) return "Ô đã đầy. Vẫn cất?";
+  const declaredNote = details.declared > 0 ? ` (đã ghi sẵn ${details.declared} hàng để ở đây)` : "";
+  return `Ô còn trống ${details.free}${declaredNote}, bạn đang cất ${count} chiếc. Vẫn cất?`;
 }
 
 /** Cất hàng khi chưa chọn ô: quét mã ô để mở ô đó (rồi quét chiếc ở chi tiết ô). Số chiếc chưa cất chỉ hiện khi đã mở ô (tab «Chưa cất»). */
@@ -117,7 +134,9 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
   // Mã ô hiện tại của chiếc đã quét (null = chưa cất), theo serial.
   const [scannedNode, setScannedNode] = useState<Record<string, string | null>>({});
   const [saving, setSaving] = useState(false);
-  const [askFull, setAskFull] = useState<{ payload: MoveUnitsPayload; free: number | null; count: number } | null>(null);
+  const [askFull, setAskFull] = useState<{ payload: MoveUnitsPayload; details: FullDetails; count: number } | null>(null);
+  // Ô quét đang kiểm serial với BE: khoá nút «Cất» để không gửi thiếu chiếc vừa quét.
+  const [scanBusy, setScanBusy] = useState(false);
 
   const [unplaced, setUnplaced] = useState<StockUnit[] | null>(null);
   const [unplacedPage, setUnplacedPage] = useState(1);
@@ -195,7 +214,7 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
     } catch (error) {
       const body = getApiErrorBody(error);
       if (body?.code === "STORAGE_NODE_FULL" && !payload.allowOverCapacity) {
-        setAskFull({ payload, free: fullFreeOf(error), count });
+        setAskFull({ payload, details: fullDetailsOf(error), count });
       } else {
         setAskFull(null);
         toast.error(messageForCode(body?.code) ?? body?.message ?? "Không cất được");
@@ -244,7 +263,15 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
 
         <TabsContent value="scan" className="flex flex-col gap-3">
           <div ref={scanBoxRef}>
-            <SerialScanField label="Quét serial để cất vào ô này" max={MAX_UNITS} value={serials} onChange={setSerials} check={check} disabled={saving} />
+            <SerialScanField
+              label="Quét serial để cất vào ô này"
+              max={MAX_UNITS}
+              value={serials}
+              onChange={setSerials}
+              check={check}
+              disabled={saving}
+              onBusyChange={setScanBusy}
+            />
           </div>
           {serials.length > 0 && (
             <ul className="max-h-48 divide-y overflow-y-auto overscroll-contain rounded-md border text-sm">
@@ -259,7 +286,7 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
               })}
             </ul>
           )}
-          <Button disabled={serials.length === 0 || saving} onClick={putScanned}>
+          <Button disabled={serials.length === 0 || saving || scanBusy} onClick={putScanned}>
             {saving && <Loader2 className="size-4 animate-spin" />}
             Cất vào {node.code}
             {serials.length ? ` (${serials.length})` : ""}
@@ -312,9 +339,7 @@ export function PutawayIntoNode({ locationId, node, occupancy, onMoved }: IntoPr
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Ô không đủ chỗ</DialogTitle>
-            <DialogDescription>
-              {askFull?.free != null ? `Ô còn trống ${askFull.free}, bạn đang cất ${askFull.count} chiếc.` : "Ô đã đầy."} Vẫn cất?
-            </DialogDescription>
+            <DialogDescription>{askFull ? fullQuestion(askFull.details, askFull.count) : null}</DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2">
             <Button variant="outline" disabled={saving} onClick={() => setAskFull(null)}>

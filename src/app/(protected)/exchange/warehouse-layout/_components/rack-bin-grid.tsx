@@ -32,6 +32,19 @@ export function fillClass(occ: NodeOccupancy | undefined): string {
   return "border-red-500/60 bg-red-500/25";
 }
 
+/** Chữ tooltip chỗ đã dùng của một ô: «3/4 chiếc», có hàng ghi sẵn thì «3 chiếc + 4 ghi sẵn / 4». */
+function binUsageText(occ: NodeOccupancy | undefined): string {
+  const units = occ?.unitCount ?? 0;
+  const declared = occ?.placementQty ?? 0;
+  const capacity = occ?.capacity;
+  if (declared > 0) {
+    const capacityPart = capacity != null ? ` / ${capacity}` : "";
+    return `${units} chiếc + ${declared} ghi sẵn${capacityPart}`;
+  }
+  const capacityPart = capacity != null ? `/${capacity}` : "";
+  return `${units}${capacityPart} chiếc`;
+}
+
 /** Mã ngắn của ô trong kệ: bỏ tiền tố mã kệ và tầng («A-03-L2-B01» → «B01»). */
 export function shortBinCode(bin: StorageNodeDto, rackCode: string): string {
   return bin.code.startsWith(`${rackCode}-`) ? bin.code.slice(rackCode.length + 1).replace(/^L\d+-/, "") : bin.code;
@@ -83,7 +96,7 @@ export function RackBinGrid({
                 <button
                   key={b.id}
                   type="button"
-                  title={`${b.code} · ${occ?.unitCount ?? 0}${occ?.capacity != null ? `/${occ.capacity}` : ""} chiếc${inactive ? " · ngừng dùng" : ""}`}
+                  title={`${b.code} · ${binUsageText(occ)}${inactive ? " · ngừng dùng" : ""}`}
                   onClick={() => onPick(b)}
                   className={`h-8 min-w-11 rounded border px-1.5 font-mono text-[11px] text-foreground transition-colors hover:border-primary ${fillClass(occ)} ${
                     b.id === activeId ? "ring-2 ring-primary ring-offset-1 ring-offset-background" : ""

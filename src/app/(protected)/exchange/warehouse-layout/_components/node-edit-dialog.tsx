@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { storageNodeApi } from "@/lib/api/warehouse-layout";
 import type { StorageLayout, StorageNodeDto, UpdateNodePayload } from "@/types/warehouse-layout";
 import { layoutErrorMessage } from "./layout-errors";
+import { isCodeTaken } from "./node-code";
 import {
   firstSpaceConflict,
   sizeConflict,
@@ -122,7 +123,12 @@ function EditForm({
 
   const save = async () => {
     const payload: UpdateNodePayload = {};
-    if (code.trim() && code.trim() !== node.code) payload.code = code.trim();
+    const newCode = code.trim();
+    if (newCode && newCode !== node.code) {
+      // Trùng mã vị trí khác (bỏ qua hoa/thường) thì chặn; đổi hoa/thường của chính nó (A-01 → a-01) vẫn được.
+      if (isCodeTaken(newCode, nodes, node.id)) return void toast.error("Mã đã tồn tại trong sơ đồ này");
+      payload.code = newCode;
+    }
     if (name.trim() !== (node.name ?? "")) payload.name = name.trim() || null;
     const cap = toNum(capacity);
     if (cap !== node.capacity) payload.capacity = cap;
