@@ -23,13 +23,25 @@ export function descendantsOf(rootId: string, nodes: StorageNodeDto[]): StorageN
   return out;
 }
 
-/** Màu ô theo độ đầy, cùng thang với chú thích 3D. */
+/**
+ * Lớp màu của ô trong lưới 2D, dùng chung cho ô và chú thích để hai nơi luôn khớp.
+ * «Có hàng hỏng» là màu tím, khác hẳn đỏ của «Đầy» (WL-09); cùng màu với khối đánh dấu hỏng ở 3D.
+ */
+const BIN_FILL_CLASS = {
+  empty: "border-border bg-muted/40",
+  low: "border-emerald-500/60 bg-emerald-500/15",
+  mid: "border-amber-500/60 bg-amber-500/15",
+  full: "border-red-500/60 bg-red-500/25",
+  damaged: "border-violet-500/60 bg-violet-500/20",
+} as const;
+
+/** Màu ô theo độ đầy, cùng thang với chú thích 3D. Có hàng hỏng thì ưu tiên tô màu hỏng để người xem chú ý trước. */
 export function fillClass(occ: NodeOccupancy | undefined): string {
-  if (!occ || occ.unitCount + occ.placementQty === 0) return "border-border bg-muted/40";
-  if (occ.damagedCount > 0) return "border-red-500/60 bg-red-500/15";
-  if (occ.fill == null || occ.fill < 0.7) return "border-emerald-500/60 bg-emerald-500/15";
-  if (occ.fill < 1) return "border-amber-500/60 bg-amber-500/15";
-  return "border-red-500/60 bg-red-500/25";
+  if (!occ || occ.unitCount + occ.placementQty === 0) return BIN_FILL_CLASS.empty;
+  if (occ.damagedCount > 0) return BIN_FILL_CLASS.damaged;
+  if (occ.fill == null || occ.fill < 0.7) return BIN_FILL_CLASS.low;
+  if (occ.fill < 1) return BIN_FILL_CLASS.mid;
+  return BIN_FILL_CLASS.full;
 }
 
 /** Chữ tooltip chỗ đã dùng của một ô: «3/4 chiếc», có hàng ghi sẵn thì «3 chiếc + 4 ghi sẵn / 4». */
@@ -116,10 +128,11 @@ export function RackBinGrid({
         </div>
       ))}
       <div className="flex flex-wrap gap-x-3 gap-y-1 pt-1 text-[10px] text-muted-foreground">
-        <Legend className="border-border bg-muted/40" label="Trống" />
-        <Legend className="border-emerald-500/60 bg-emerald-500/15" label="Còn chỗ" />
-        <Legend className="border-amber-500/60 bg-amber-500/15" label="Gần đầy" />
-        <Legend className="border-red-500/60 bg-red-500/25" label="Đầy / có hỏng" />
+        <Legend className={BIN_FILL_CLASS.empty} label="Trống" />
+        <Legend className={BIN_FILL_CLASS.low} label="Còn chỗ" />
+        <Legend className={BIN_FILL_CLASS.mid} label="Gần đầy" />
+        <Legend className={BIN_FILL_CLASS.full} label="Đầy" />
+        <Legend className={BIN_FILL_CLASS.damaged} label="Có hàng hỏng" />
       </div>
     </div>
   );
