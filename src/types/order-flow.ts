@@ -254,6 +254,10 @@ export interface OrderItemSpec {
 }
 
 export interface OrderItemCustomization {
+  /** Tên phiên bản đặt cho SKU làm riêng (chỉ gửi lên); bỏ trống thì SKU mới lấy tên SKU gốc. */
+  variantName?: string;
+  /** SKU đặt cho SKU làm riêng (chỉ gửi lên); bỏ trống thì tự sinh. */
+  variantSku?: string;
   lengthCm?: number | null;
   widthCm?: number | null;
   heightCm?: number | null;
@@ -829,6 +833,12 @@ export interface ProductionRequestLinePayload {
   retailPrice?: number;
   /** Ảnh gửi xưởng, đã tải qua POST /uploads. */
   attachmentUrls?: string[];
+  /** Tên phiên bản cho SKU mới tạo khi đổi thuộc tính; bỏ trống thì lấy tên SKU gốc. */
+  variantName?: string;
+  /** SKU đặt cho SKU mới; bỏ trống thì tự sinh. */
+  variantSku?: string;
+  /** Chỉ khi thêm một dòng vào YCSX có sẵn; tạo / sửa cả YCSX thì gửi ở cấp YCSX. */
+  confirmOverOrder?: boolean;
 }
 
 export interface CreateProductionRequestPayload {
@@ -837,6 +847,8 @@ export interface CreateProductionRequestPayload {
   /** `YYYY-MM-DD`. */
   expectedReadyDate?: string;
   note?: string;
+  /** Đã được hỏi và đồng ý đặt nhiều hơn phần đơn còn thiếu. */
+  confirmOverOrder?: boolean;
   items: ProductionRequestLinePayload[];
 }
 

@@ -24,6 +24,10 @@ export interface LineVariantDraft {
   /** Ô giá, điền sẵn giá SKU; chỉ sửa được khi `updatePrice`. */
   price: string;
   updatePrice: boolean;
+  /** Tên phiên bản cho SKU mới (chỉ có tác dụng khi đổi thuộc tính và chưa có SKU đúng bộ đó). */
+  variantName?: string;
+  /** SKU cho SKU mới; bỏ trống thì tự sinh. */
+  variantSku?: string;
 }
 
 /** Thuộc tính của sản phẩm + giá trị và giá của SKU, để dựng phần sửa của một dòng. */
@@ -57,6 +61,18 @@ export function changedAttributes(variant: LineVariantDraft | undefined) {
   return variant.attrs
     .filter((attr) => attr.value.trim() && attr.value.trim() !== attr.base.trim())
     .map((attr) => ({ attributeId: attr.attributeId, value: attr.value.trim() }));
+}
+
+/** Tên phiên bản gửi lên: chỉ khi có đổi thuộc tính (mới có SKU mới để đặt tên). */
+export function variantNameToSend(variant: LineVariantDraft | undefined): string | undefined {
+  if (!variant || changedAttributes(variant).length === 0) return undefined;
+  return variant.variantName?.trim() || undefined;
+}
+
+/** SKU gửi lên: cùng điều kiện với tên phiên bản. */
+export function variantSkuToSend(variant: LineVariantDraft | undefined): string | undefined {
+  if (!variant || changedAttributes(variant).length === 0) return undefined;
+  return variant.variantSku?.trim() || undefined;
 }
 
 /** Giá gửi lên: chỉ khi đã tick "Cập nhật giá mới" và nhập số hợp lệ. */
@@ -141,7 +157,7 @@ export function ProductionLineVariant({ lineKey, productId, variant, onChange }:
       <div className="flex flex-wrap items-end gap-3">
         <div className="grid gap-1">
           <Label htmlFor={`${lineKey}-price`} className="text-xs">
-            Giá bán {changed ? "của SKU mới" : "của SKU"} (đ)
+            Giá bán {changed ? "bản mới" : ""} (đ)
           </Label>
           <MoneyInput
             id={`${lineKey}-price`}
@@ -171,10 +187,35 @@ export function ProductionLineVariant({ lineKey, productId, variant, onChange }:
       </div>
 
       {changed && (
-        <p className="text-xs text-amber-600 dark:text-amber-400">
-          Đã đổi thuộc tính: khi lưu sẽ dùng SKU đúng bộ thuộc tính này nếu đã có, chưa có thì tạo SKU mới (sao chép
-          giá vốn, kích thước, kiện, ảnh, nhà cung cấp từ SKU gốc).
-        </p>
+        <div className="grid gap-1">
+          <Label htmlFor={`${lineKey}-variant-name`} className="text-xs">
+            Tên bản mới
+          </Label>
+          <Input
+            id={`${lineKey}-variant-name`}
+            className="h-8"
+            maxLength={200}
+            value={variant.variantName ?? ""}
+            placeholder="Bỏ trống thì dùng tên mặt hàng hiện tại"
+            onChange={(e) => onChange({ ...variant, variantName: e.target.value })}
+          />
+        </div>
+      )}
+
+      {changed && (
+        <div className="grid gap-1">
+          <Label htmlFor={`${lineKey}-variant-sku`} className="text-xs">
+            Mã SKU bản mới
+          </Label>
+          <Input
+            id={`${lineKey}-variant-sku`}
+            className="h-8"
+            maxLength={100}
+            value={variant.variantSku ?? ""}
+            placeholder="Bỏ trống thì hệ thống tự tạo mã"
+            onChange={(e) => onChange({ ...variant, variantSku: e.target.value })}
+          />
+        </div>
       )}
     </div>
   );
