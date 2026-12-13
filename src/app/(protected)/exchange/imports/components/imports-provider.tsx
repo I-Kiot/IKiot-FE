@@ -20,7 +20,7 @@ interface ImportsContextType {
     details: { productItemId: string; quantity: number; importPrice?: number; note?: string }[],
   ) => Promise<void>
   handleShip: (id: string) => Promise<void>
-  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number }[], note?: string) => Promise<void>
+  handleReceive: (id: string, receivedDetails: { productItemId: string; receivedQuantity: number; manufacturerSerials?: string[] }[], note?: string) => Promise<void>
   handleCancel: (id: string) => Promise<void>
 }
 
@@ -103,7 +103,7 @@ export function ImportsProvider({ children, refreshSignal }: Props) {
 
   const handleReceive = async (
     id: string,
-    receivedDetails: { productItemId: string; receivedQuantity: number }[],
+    receivedDetails: { productItemId: string; receivedQuantity: number; manufacturerSerials?: string[] }[],
   ) => {
     try {
       await stockMovementApi.receive(id, { details: receivedDetails })

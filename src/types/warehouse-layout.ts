@@ -219,7 +219,7 @@ export interface LayoutSearchResult {
 export interface NodeContentUnit {
   id: string;
   serialCode: string;
-  manufacturerSerial: string | null;
+  serialSource: "GENERATED" | "MANUFACTURER";
   status: string;
   isSellable: boolean;
   transferCount: number;

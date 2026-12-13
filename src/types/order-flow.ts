@@ -676,6 +676,8 @@ export interface ProductionRequestLine {
   productId: string;
   sku: string | null;
   productName: string;
+  /** SERIAL = nhận hàng có thể nhập serial hãng cho từng chiếc. */
+  trackingMode: "NONE" | "SERIAL";
   retailPrice: number;
   /** Thuộc tính của SKU - xưởng làm đúng bộ này. */
   attributes: SkuAttributeValue[];
@@ -781,6 +783,7 @@ export interface ProductionDelivery {
     productItemId: string;
     sku: string | null;
     productName: string;
+    trackingMode: "NONE" | "SERIAL";
     /** Số xưởng ghi là giao. */
     quantity: number;
     receivedQuantity: number | null;
@@ -852,6 +855,8 @@ export interface ReceiveProductionPayload {
     defectQuantity?: number;
     /** Giá xưởng cho mỗi đơn vị; để trống = giá vốn của SKU. */
     unitCost?: number;
+    /** SKU theo dõi từng chiếc: serial thật của hãng, gán cho hàng đạt trước rồi tới hàng lỗi. */
+    manufacturerSerials?: string[];
   }[];
   note?: string;
 }

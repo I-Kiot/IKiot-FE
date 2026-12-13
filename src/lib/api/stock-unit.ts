@@ -1,5 +1,7 @@
 import client from "./client";
 import type {
+  CorrectSerialPayload,
+  CorrectSerialResult,
   MoveUnitsPayload,
   MoveUnitsResult,
   SetTrackingResult,
@@ -15,6 +17,15 @@ export const stockUnitApi = {
     const res = await client.get<StockUnitListResponse & { success: boolean }>("/stock-units", { params });
     const { data, pagination, summary } = res.data;
     return { data, pagination, summary: summary ?? { byStatus: {} } };
+  },
+
+  /** Sửa serial hãng nhập sai; BE chỉ cho mã MANUFACTURER, chiếc còn trong kho. */
+  correctSerial: async (id: string, payload: CorrectSerialPayload): Promise<CorrectSerialResult> => {
+    const res = await client.patch<{ data: CorrectSerialResult }>(
+      `/stock-units/${encodeURIComponent(id)}/serial`,
+      payload,
+    );
+    return res.data.data;
   },
 
   getById: async (id: string): Promise<StockUnitDetail> => {

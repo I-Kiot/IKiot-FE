@@ -1,5 +1,6 @@
 /** Hợp đồng `/stock-units`, phản chiếu BE `src/common/constants/stock-unit.ts`. */
 export type TrackingMode = "NONE" | "SERIAL";
+export type SerialSource = "GENERATED" | "MANUFACTURER";
 
 export type UnitStatus = "IN_STOCK" | "PACKED" | "IN_TRANSIT" | "SOLD" | "RETURNED" | "WRITTEN_OFF" | "LOST";
 
@@ -21,7 +22,8 @@ export type UnitEventType =
   | "REPAIR"
   | "WRITE_OFF"
   | "COUNT_FOUND"
-  | "COUNT_MISSING";
+  | "COUNT_MISSING"
+  | "SERIAL_CORRECTED";
 
 export const UNIT_STATUSES: readonly UnitStatus[] = [
   "IN_STOCK",
@@ -65,6 +67,7 @@ export const UNIT_EVENT_LABELS: Record<UnitEventType, string> = {
   WRITE_OFF: "Huỷ hàng hỏng",
   COUNT_FOUND: "Kiểm kê thấy",
   COUNT_MISSING: "Kiểm kê thiếu",
+  SERIAL_CORRECTED: "Sửa serial",
 };
 
 export interface StockUnitLocationRef {
@@ -83,7 +86,8 @@ export interface StockUnitNodeRef {
 export interface StockUnit {
   id: string;
   serialCode: string;
-  manufacturerSerial: string | null;
+  /** MANUFACTURER = `serialCode` là serial thật của hãng; GENERATED = hệ thống tự sinh. */
+  serialSource: SerialSource;
   status: UnitStatus;
   isSellable: boolean;
   transferCount: number;
@@ -145,8 +149,9 @@ export interface StockUnitQueryParams {
   movementId?: string;
   /** Chỉ chiếc IN_STOCK chưa có ô. */
   unplaced?: boolean;
-  /** Tìm theo serial. */
+  /** Tìm theo serial (gồm serial hãng). */
   q?: string;
+  serialSource?: SerialSource;
   page?: number;
   limit?: number;
 }
@@ -170,6 +175,17 @@ export interface SetTrackingResult {
   sku: string;
   trackingMode: TrackingMode;
   createdUnits: number;
+}
+
+export interface CorrectSerialPayload {
+  serialCode: string;
+  reason: string;
+}
+
+export interface CorrectSerialResult {
+  id: string;
+  serialCode: string;
+  previousSerial: string;
 }
 
 export interface MoveUnitsPayload {

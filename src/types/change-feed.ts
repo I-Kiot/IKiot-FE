@@ -85,6 +85,7 @@ export type ChangeAction =
   // Theo dõi từng chiếc
   | "STOCK_UNIT_TRACKING_CHANGED"
   | "STOCK_UNITS_MOVED"
+  | "STOCK_UNIT_SERIAL_CORRECTED"
   // Sơ đồ kho
   | "WAREHOUSE_LAYOUT_UPDATED"
   | "STORAGE_NODE_CREATED"
