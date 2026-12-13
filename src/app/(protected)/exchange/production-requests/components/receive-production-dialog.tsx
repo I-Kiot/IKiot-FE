@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import { MoneyInput } from "@/app/(protected)/exchange/shared/form-fields";
+import { ManufacturerSerialField, serialListProblem } from "@/app/(protected)/exchange/shared/manufacturer-serial-field";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -28,7 +29,7 @@ import { getApiErrorBody } from "@/lib/api/error-codes";
 import type { ProductionRequest } from "@/types/order-flow";
 
 
-type LineInput = { received: string; defect: string; unitCost: string };
+type LineInput = { received: string; defect: string; unitCost: string; serials: string[] };
 
 type Props = {
   request: ProductionRequest;
@@ -44,7 +45,7 @@ export function ReceiveProductionDialog({ request, open, onOpenChange, onReceive
   const pending = request.items.filter((line) => line.receivedQuantity < line.quantity);
   const [inputs, setInputs] = React.useState<Record<string, LineInput>>(() =>
     Object.fromEntries(
-      pending.map((line) => [line.id, { received: "", defect: "", unitCost: "" }]),
+      pending.map((line) => [line.id, { received: "", defect: "", unitCost: "", serials: [] }]),
     ),
   );
   const [note, setNote] = React.useState("");
@@ -62,7 +63,7 @@ export function ReceiveProductionDialog({ request, open, onOpenChange, onReceive
     if (received < 0 || defect < 0) return "Số lượng không được âm";
     if (received > remaining) return `Còn ${remaining} chưa nhận`;
     if (defect > received) return "Số lỗi vượt số nhận";
-    return null;
+    return serialListProblem(input.serials, received);
   });
   const anyReceived = pending.some((line) => toInt(inputs[line.id].received) > 0);
   const anyDefect = pending.some((line) => toInt(inputs[line.id].defect) > 0);
@@ -82,6 +83,7 @@ export function ReceiveProductionDialog({ request, open, onOpenChange, onReceive
               receivedQuantity: toInt(input.received),
               defectQuantity: toInt(input.defect) || undefined,
               unitCost: input.unitCost.trim() === "" ? undefined : Number(input.unitCost),
+              manufacturerSerials: input.serials.length > 0 ? input.serials : undefined,
             };
           }),
         note: note.trim() || undefined,
@@ -178,6 +180,28 @@ export function ReceiveProductionDialog({ request, open, onOpenChange, onReceive
             </TableBody>
           </Table>
         </div>
+
+        {pending.some((line) => line.trackingMode === "SERIAL" && toInt(inputs[line.id].received) > 0) && (
+          <div className="max-h-64 space-y-3 overflow-y-auto rounded-md border p-3">
+            <p className="text-sm font-semibold">Serial hãng (không bắt buộc)</p>
+            <p className="text-xs text-muted-foreground">
+              Có serial thật của hãng thì nhập, đó sẽ là mã của chiếc. Hàng đạt được gán trước, rồi tới hàng lỗi.
+              Chiếc không có serial thì hệ thống tự sinh mã.
+            </p>
+            {pending
+              .filter((line) => line.trackingMode === "SERIAL" && toInt(inputs[line.id].received) > 0)
+              .map((line) => (
+                <ManufacturerSerialField
+                  key={line.id}
+                  label={`${line.productName}${line.sku ? ` (${line.sku})` : ""}`}
+                  max={toInt(inputs[line.id].received)}
+                  value={inputs[line.id].serials}
+                  onChange={(next) => set(line.id, { serials: next })}
+                  disabled={saving}
+                />
+              ))}
+          </div>
+        )}
 
         <div className="grid gap-4">
           {anyDefect && (

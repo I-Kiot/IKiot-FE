@@ -394,7 +394,7 @@ export function ProductsExpandedPanel({
                             variant="outline"
                             title="Mỗi chiếc nhập về được cấp một mã serial riêng"
                           >
-                            Serial từng chiếc
+                            Qua Serial
                           </Badge>
                         </span>
                       </div>

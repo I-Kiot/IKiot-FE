@@ -2,8 +2,20 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, Loader2, Wand2 } from "lucide-react";
+import { ArrowRight, Loader2, Pencil, Wand2 } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import {
   Sheet,
   SheetContent,
@@ -12,6 +24,8 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { stockUnitApi } from "@/lib/api/stock-unit";
+import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
+import { printFilteredUnits } from "./unit-tracking-toggle";
 import { allows } from "@/components/sidebar/constants/role-permissions";
 import { getCachedUser } from "@/lib/auth";
 import { formatDateTime } from "@/app/(protected)/sales/orders/shared/order-display";
@@ -110,6 +124,8 @@ export function StockUnitTimelineSheet({
     detail: StockUnitDetail | null;
   } | null>(null);
   const role = getCachedUser()?.role;
+  const [reloadKey, setReloadKey] = useState(0);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     if (!unitId) return;
@@ -121,12 +137,18 @@ export function StockUnitTimelineSheet({
     return () => {
       cancelled = true;
     };
-  }, [unitId]);
+  }, [unitId, reloadKey]);
 
   const loading = !!unitId && loaded?.id !== unitId;
   const detail = loaded?.id === unitId ? loaded.detail : null;
   // Mới nhất ở trên.
   const events = detail ? [...detail.events].reverse() : [];
+  // Chỉ mã của hãng, và chỉ khi chiếc còn trong kho: sau đó mã đã đi vào đơn hay phiếu (BE kiểm lại).
+  const canEditSerial =
+    !!detail &&
+    detail.serialSource === "MANUFACTURER" &&
+    (detail.status === "IN_STOCK" || detail.status === "RETURNED") &&
+    allows(role, "inventory", "update");
 
   return (
     <Sheet open={!!unitId} onOpenChange={(v) => !v && onClose()}>
@@ -167,12 +189,27 @@ export function StockUnitTimelineSheet({
                     .join(" / ") || "-"}
                 </span>
               </div>
-              {detail.manufacturerSerial && (
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-muted-foreground">Serial hãng</span>
-                  <span className="font-mono">{detail.manufacturerSerial}</span>
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-muted-foreground">Nguồn mã</span>
+                <span className="flex items-center gap-1.5">
+                  {detail.serialSource === "MANUFACTURER"
+                    ? "Serial của hãng"
+                    : "Hệ thống tự sinh"}
+                  {canEditSerial && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-6 cursor-pointer"
+                      aria-label="Sửa serial"
+                      title="Sửa serial nhập sai"
+                      onClick={() => setEditing(true)}
+                    >
+                      <Pencil className="size-3.5" />
+                    </Button>
+                  )}
+                </span>
+              </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Ngày nhập</span>
                 <span>{formatDateTime(detail.receivedAt)}</span>
@@ -288,6 +325,110 @@ export function StockUnitTimelineSheet({
           </div>
         )}
       </SheetContent>
+      {detail && (
+        <CorrectSerialDialog
+          open={editing}
+          unitId={detail.id}
+          productItemId={detail.productItem.id}
+          current={detail.serialCode}
+          onClose={() => setEditing(false)}
+          onDone={() => {
+            setEditing(false);
+            setReloadKey((n) => n + 1);
+          }}
+        />
+      )}
     </Sheet>
+  );
+}
+
+/** Hỏi serial đúng và lý do; sau khi sửa nhắc in lại nhãn QR vì nhãn cũ mang mã sai. */
+function CorrectSerialDialog({
+  open,
+  unitId,
+  productItemId,
+  current,
+  onClose,
+  onDone,
+}: {
+  open: boolean;
+  unitId: string;
+  productItemId: string;
+  current: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [serial, setSerial] = useState("");
+  const [reason, setReason] = useState("");
+  const [saving, setSaving] = useState(false);
+  const next = serial.replace(/\s+/g, "");
+  const valid = next !== "" && next !== current && reason.trim() !== "";
+
+  async function submit() {
+    if (!valid) return;
+    setSaving(true);
+    try {
+      const res = await stockUnitApi.correctSerial(unitId, { serialCode: next, reason: reason.trim() });
+      toast.success(`Đã sửa serial thành ${res.serialCode}`, {
+        description: "Nhãn QR cũ mang mã sai, hãy in lại nhãn.",
+        action: {
+          label: "In nhãn mới",
+          onClick: () => void printFilteredUnits({ productItemId, q: res.serialCode }, "label-50x30"),
+        },
+      });
+      setSerial("");
+      setReason("");
+      onDone();
+    } catch (error) {
+      const body = getApiErrorBody(error);
+      toast.error(messageForCode(body?.code) ?? body?.message ?? "Không sửa được serial");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(v) => !v && !saving && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>Sửa serial nhập sai</DialogTitle>
+          <DialogDescription>
+            Serial hiện tại <span className="font-mono">{current}</span>. Chỉ sửa được khi chiếc còn trong
+            kho. Lịch sử giữ lại mã cũ và lý do.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="correct-serial">Serial đúng</Label>
+            <Input
+              id="correct-serial"
+              className="font-mono"
+              value={serial}
+              disabled={saving}
+              onChange={(e) => setSerial(e.target.value)}
+            />
+          </div>
+          <div className="grid gap-1.5">
+            <Label htmlFor="correct-serial-reason">Lý do</Label>
+            <Input
+              id="correct-serial-reason"
+              value={reason}
+              maxLength={200}
+              disabled={saving}
+              placeholder="Ví dụ: gõ nhầm khi nhập hàng"
+              onChange={(e) => setReason(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose} disabled={saving}>
+            Huỷ
+          </Button>
+          <Button onClick={submit} disabled={!valid || saving}>
+            {saving ? "Đang sửa..." : "Sửa serial"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

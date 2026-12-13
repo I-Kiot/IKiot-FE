@@ -340,7 +340,7 @@ export function TransfersTable() {
                       ))}
                     </TableRow>
                     {isExpanded ? (
-                      <TableRow className="border-transparent bg-muted/40 hover:bg-muted/40">
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
                         <TableCell
                           colSpan={row.getVisibleCells().length}
                           className="p-0"

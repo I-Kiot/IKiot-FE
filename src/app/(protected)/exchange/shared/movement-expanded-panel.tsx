@@ -19,6 +19,7 @@ import { MovementActors } from "@/app/(protected)/exchange/shared/movement-actor
 import { MovementOrderNote } from "@/app/(protected)/exchange/shared/movement-order-note";
 import { CancelConfirmDialog } from "@/app/(protected)/exchange/shared/cancel-confirm-dialog";
 import { buildReceivePayload } from "@/app/(protected)/exchange/shared/qty";
+import { serialListProblem } from "@/app/(protected)/exchange/shared/manufacturer-serial-field";
 import { InfoItem } from "@/app/(protected)/exchange/shared/form-fields";
 import {
   buildRetailPriceByItemId,
@@ -60,7 +61,7 @@ export type MovementImportActions = {
   handleShip: (id: string) => Promise<void>;
   handleReceive: (
     id: string,
-    payload: { productItemId: string; receivedQuantity: number }[],
+    payload: { productItemId: string; receivedQuantity: number; manufacturerSerials?: string[] }[],
     note?: string,
   ) => Promise<void>;
   handleCancel: (id: string) => Promise<void>;
@@ -378,6 +379,8 @@ export function MovementExpandedPanel({
   // Quét serial nào thì tự điền số nhận của dòng đó bằng số đã quét; xoá hết chip thì về mặc định.
   const onReceiveScansChange = (productItemId: string, serials: string[]) => {
     setReceiveScans((prev) => ({ ...prev, [productItemId]: serials }));
+    // Phiếu nhập NCC: serial hãng chỉ là phần của số nhận, không quyết định số nhận.
+    if (mode === "import") return;
     setReceivedQtys((prev) => {
       if (serials.length > 0) return { ...prev, [productItemId]: serials.length };
       const rest = { ...prev };
@@ -395,11 +398,7 @@ export function MovementExpandedPanel({
 
   const onReceive = async (e: React.MouseEvent) => {
     e.stopPropagation();
-    const handleReceive =
-      mode === "import"
-        ? importActions?.handleReceive
-        : transferActions?.handleReceive;
-    if (!handleReceive) return;
+    if (!(mode === "import" ? importActions : transferActions)) return;
 
     const payload = buildReceivePayload(detail.details, receivedQtys);
     const err = validateReceiveDetails(payload);
@@ -407,8 +406,19 @@ export function MovementExpandedPanel({
       toast.error(err);
       return;
     }
-    // SKU có quét serial thì số nhận phải bằng số chiếc đã quét.
-    const scannedLines = Object.entries(receiveScans).filter(([, list]) => list.length > 0);
+    // Phiếu nhập NCC: serial hãng không vượt số nhận, không lặp; chiếc không có serial thì tự sinh mã.
+    if (mode === "import") {
+      for (const line of payload) {
+        const problem = serialListProblem(receiveScans[line.productItemId] ?? [], line.receivedQuantity);
+        if (problem) {
+          toast.error(problem);
+          return;
+        }
+      }
+    }
+    // Phiếu chuyển: SKU có quét serial thì số nhận phải bằng số chiếc đã quét.
+    const scannedLines =
+      mode === "import" ? [] : Object.entries(receiveScans).filter(([, list]) => list.length > 0);
     for (const [productItemId, list] of scannedLines) {
       const line = payload.find((p) => p.productItemId === productItemId);
       if (line && line.receivedQuantity !== list.length) {
@@ -424,12 +434,22 @@ export function MovementExpandedPanel({
       return;
     }
     await withRefresh(async () => {
-      await handleReceive(
-        detail.id,
-        payload,
-        mode === "transfer" && receiveShortfall > 0 ? note : undefined,
-        mode === "transfer" && serials.length ? serials : undefined,
-      );
+      if (mode === "import") {
+        await importActions?.handleReceive(
+          detail.id,
+          payload.map((line) => {
+            const list = receiveScans[line.productItemId] ?? [];
+            return list.length > 0 ? { ...line, manufacturerSerials: list } : line;
+          }),
+        );
+      } else {
+        await transferActions?.handleReceive(
+          detail.id,
+          payload,
+          receiveShortfall > 0 ? note : undefined,
+          serials.length ? serials : undefined,
+        );
+      }
       setShowReceiveForm(false);
       setReceivedQtys({});
       setReceiveScans({});
@@ -521,7 +541,7 @@ export function MovementExpandedPanel({
   if (loading) {
     if (mode === "import") {
       return (
-        <div className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
+        <div className="space-y-4 rounded-xl bg-card p-4">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
             {Array.from({ length: 4 }).map((_, i) => (
               <div key={i} className="flex flex-col gap-1.5">
@@ -535,7 +555,7 @@ export function MovementExpandedPanel({
       );
     }
     return (
-      <div className="space-y-4 rounded-xl border bg-card p-4 shadow-sm">
+      <div className="space-y-4 rounded-xl bg-card p-4">
         <Skeleton className="h-16 w-full rounded-lg" />
         <Skeleton className="h-32 w-full rounded-md" />
       </div>
@@ -557,7 +577,7 @@ export function MovementExpandedPanel({
         }`;
 
   return (
-    <div className="rounded-xl border bg-card p-4 shadow-sm animate-in fade-in-0 duration-200">
+    <div className="rounded-xl bg-card p-4 animate-in fade-in-0 duration-200">
       <LiveChangeBanner
         className="mb-4"
         event={livePending}
@@ -697,6 +717,7 @@ export function MovementExpandedPanel({
         onShipScansChange={(id, list) => setShipScans((prev) => ({ ...prev, [id]: list }))}
         receiveScans={receiveScans}
         onReceiveScansChange={onReceiveScansChange}
+        receivedQtys={receivedQtys}
         disabled={isActionLoading}
       />
 
