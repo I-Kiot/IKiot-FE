@@ -25,6 +25,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { MovementProductSearch } from "@/app/(protected)/exchange/shared/movement-product-search";
+import { OverOrderConfirmDialog, overOrderOf, type OverOrder } from "./over-order-confirm-dialog";
 import { productionRequestApi } from "@/lib/api/production-request";
 import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import type {
@@ -37,6 +38,8 @@ import {
   changedAttributes,
   loadLineVariant,
   priceToSend,
+  variantNameToSend,
+  variantSkuToSend,
   ProductionLineVariant,
   type LineVariantDraft,
 } from "./production-line-variant";
@@ -222,11 +225,14 @@ export function ProductionRequestForm({
       (line) => Number.isInteger(line.quantity) && line.quantity >= 1,
     );
 
-  async function submit() {
+  const [overOrder, setOverOrder] = React.useState<OverOrder | null>(null);
+
+  async function submit(confirmOverOrder = false) {
     if (!valid) return;
     setSaving(true);
     onSubmittingChange?.(true);
     const payload = {
+      ...(confirmOverOrder ? { confirmOverOrder: true } : {}),
       supplierId,
       locationId,
       expectedReadyDate: expectedReadyDate || undefined,
@@ -243,6 +249,8 @@ export function ProductionRequestForm({
           : {
               attributeValues: changedAttributes(line.variant),
               retailPrice: priceToSend(line.variant),
+              variantName: variantNameToSend(line.variant),
+              variantSku: variantSkuToSend(line.variant),
             }),
       })),
     };
@@ -253,8 +261,16 @@ export function ProductionRequestForm({
       toast.success(
         isEdit ? "Đã lưu yêu cầu sản xuất" : `Đã tạo ${saved.code}`,
       );
+      setOverOrder(null);
       onSaved(saved);
     } catch (error) {
+      // Đặt nhiều hơn phần đơn còn thiếu: hỏi lại, đồng ý thì gửi lại kèm cờ xác nhận.
+      const over = overOrderOf(error);
+      if (over && !confirmOverOrder) {
+        setOverOrder(over);
+        return;
+      }
+      setOverOrder(null);
       // Message của BE là tiếng Anh cho log; người dùng đọc câu tiếng Việt theo mã lỗi.
       const body = getApiErrorBody(error);
       toast.error(
@@ -362,8 +378,8 @@ export function ProductionRequestForm({
               </span>
             </h3>
             <span className="text-xs text-muted-foreground">
-              Đổi thuộc tính của dòng hàng tồn để làm bản khác - hệ thống tự
-              dùng / tạo SKU đúng bộ thuộc tính khi lưu.
+              Đổi thuộc tính của dòng hàng để đặt xưởng làm bản khác. Khi lưu, hệ
+              thống tự dùng bản đã có hoặc tạo bản mới.
             </span>
           </div>
           <div className="sticky top-0 z-10 -mx-1 bg-background px-1 pb-1">
@@ -561,11 +577,17 @@ export function ProductionRequestForm({
           >
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={!valid || saving}>
+          <Button onClick={() => void submit()} disabled={!valid || saving}>
             {saving ? "Đang lưu..." : isEdit ? "Lưu" : "Tạo yêu cầu"}
           </Button>
         </div>
       </DialogFooter>
+      <OverOrderConfirmDialog
+        info={overOrder}
+        isLoading={saving}
+        onCancel={() => setOverOrder(null)}
+        onConfirm={() => void submit(true)}
+      />
     </>
   );
 }

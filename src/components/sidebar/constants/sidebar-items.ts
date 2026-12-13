@@ -91,7 +91,7 @@ export const sidebarItems = {
     items: [
       { title: "Nhà cung cấp", url: "/exchange/suppliers" },
       // Trang tạo mới chung cho đơn nhập NCC và yêu cầu sản xuất; trang tự chọn nguồn tài khoản được tạo.
-      { title: "Tạo đơn nhập/YCSX", url: "/exchange/imports/new" },
+      { title: "Tạo phiếu nhập / yêu cầu sản xuất", url: "/exchange/imports/new" },
       { title: "Danh sách đơn nhập", url: "/exchange/imports" },
       { title: "Chuyển kho", url: "/exchange/exports" },
       { title: "Điều chỉnh tồn kho", url: "/exchange/adjustments" },

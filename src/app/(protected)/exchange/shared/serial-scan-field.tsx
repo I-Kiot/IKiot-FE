@@ -19,6 +19,8 @@ export type SerialSuggestion = { serial: string; hint?: string };
 type Props = {
   /** Nhãn hiện trên ô nhập, thường là tên + SKU của dòng. */
   label: string;
+  /** Ẩn tên ở đầu ô khi cha đã hiện tên ngay phía trên (nhãn vẫn dùng cho aria và câu hỏi khi thoát). */
+  hideLabel?: boolean;
   /** Số chiếc tối đa được quét (số lượng của dòng). */
   max: number;
   value: string[];
@@ -111,7 +113,7 @@ type QueuedSerial = { token: string; done: (added: string | null, error: string 
  * Ô quét serial: nhận Enter từ máy quét bàn phím, dán nhiều dòng, quét QR bằng camera, và gõ tay có gợi ý.
  * Mọi đường đều đi qua `addSerials`, nên cùng một hàng đợi và cùng một bước `check`.
  */
-export function SerialScanField({ label, max, value, onChange, check, suggest, placeholder, hint, disabled, onBusyChange }: Props) {
+export function SerialScanField({ label, hideLabel, max, value, onChange, check, suggest, placeholder, hint, disabled, onBusyChange }: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -268,7 +270,7 @@ export function SerialScanField({ label, max, value, onChange, check, suggest, p
   return (
     <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
       <div className="flex items-center justify-between gap-2">
-        <span className="min-w-0 truncate text-sm font-medium">{label}</span>
+        {hideLabel ? <span /> : <span className="min-w-0 truncate text-sm font-medium">{label}</span>}
         <span className="shrink-0 text-xs text-muted-foreground">
           Đã quét {value.length}/{max}
         </span>

@@ -216,11 +216,6 @@ export function createTransfersColumns(
     header: "",
     cell: ({ row }) => (
       <div className="flex items-center justify-end gap-2">
-        {row.getIsExpanded() ? (
-          <span className="text-[11px] font-medium text-muted-foreground">
-            Đang xem
-          </span>
-        ) : null}
         <ChevronRight
           className={cn(
             "size-4 text-muted-foreground transition-transform duration-200",

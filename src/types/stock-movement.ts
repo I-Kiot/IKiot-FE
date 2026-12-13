@@ -127,8 +127,10 @@ export interface ReceiveRequestPayload {
   details: {
     productItemId: string;
     receivedQuantity: number;
+    /** Phiếu nhập NCC: serial thật của hãng cho các chiếc nhận về; thiếu thì chiếc còn lại tự sinh mã. */
+    manufacturerSerials?: string[];
   }[];
-  /** Serial đã quét; SKU nào có quét thì số chiếc phải bằng `receivedQuantity`. */
+  /** Phiếu chuyển kho: serial đã quét; SKU nào có quét thì số chiếc phải bằng `receivedQuantity`. */
   serials?: string[];
   /** Lý do nhận thiếu (phiếu chuyển kho), lưu vào sổ kho cùng số thiếu. */
   note?: string;

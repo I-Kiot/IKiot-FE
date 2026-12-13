@@ -254,6 +254,10 @@ export interface OrderItemSpec {
 }
 
 export interface OrderItemCustomization {
+  /** Tên phiên bản đặt cho SKU làm riêng (chỉ gửi lên); bỏ trống thì SKU mới lấy tên SKU gốc. */
+  variantName?: string;
+  /** SKU đặt cho SKU làm riêng (chỉ gửi lên); bỏ trống thì tự sinh. */
+  variantSku?: string;
   lengthCm?: number | null;
   widthCm?: number | null;
   heightCm?: number | null;
@@ -676,6 +680,8 @@ export interface ProductionRequestLine {
   productId: string;
   sku: string | null;
   productName: string;
+  /** SERIAL = nhận hàng có thể nhập serial hãng cho từng chiếc. */
+  trackingMode: "NONE" | "SERIAL";
   retailPrice: number;
   /** Thuộc tính của SKU - xưởng làm đúng bộ này. */
   attributes: SkuAttributeValue[];
@@ -781,6 +787,7 @@ export interface ProductionDelivery {
     productItemId: string;
     sku: string | null;
     productName: string;
+    trackingMode: "NONE" | "SERIAL";
     /** Số xưởng ghi là giao. */
     quantity: number;
     receivedQuantity: number | null;
@@ -826,6 +833,12 @@ export interface ProductionRequestLinePayload {
   retailPrice?: number;
   /** Ảnh gửi xưởng, đã tải qua POST /uploads. */
   attachmentUrls?: string[];
+  /** Tên phiên bản cho SKU mới tạo khi đổi thuộc tính; bỏ trống thì lấy tên SKU gốc. */
+  variantName?: string;
+  /** SKU đặt cho SKU mới; bỏ trống thì tự sinh. */
+  variantSku?: string;
+  /** Chỉ khi thêm một dòng vào YCSX có sẵn; tạo / sửa cả YCSX thì gửi ở cấp YCSX. */
+  confirmOverOrder?: boolean;
 }
 
 export interface CreateProductionRequestPayload {
@@ -834,6 +847,8 @@ export interface CreateProductionRequestPayload {
   /** `YYYY-MM-DD`. */
   expectedReadyDate?: string;
   note?: string;
+  /** Đã được hỏi và đồng ý đặt nhiều hơn phần đơn còn thiếu. */
+  confirmOverOrder?: boolean;
   items: ProductionRequestLinePayload[];
 }
 
@@ -852,6 +867,8 @@ export interface ReceiveProductionPayload {
     defectQuantity?: number;
     /** Giá xưởng cho mỗi đơn vị; để trống = giá vốn của SKU. */
     unitCost?: number;
+    /** SKU theo dõi từng chiếc: serial thật của hãng, gán cho hàng đạt trước rồi tới hàng lỗi. */
+    manufacturerSerials?: string[];
   }[];
   note?: string;
 }

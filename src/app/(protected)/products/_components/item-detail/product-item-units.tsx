@@ -66,7 +66,6 @@ import {
   TableMessageRow,
 } from "./detail-table-section";
 import {
-  AutoAssignedMark,
   StockUnitTimelineSheet,
   unitStatusVariant,
 } from "./stock-unit-timeline-sheet";
@@ -364,10 +363,7 @@ export function ProductItemUnits({
                     />
                   </TableCell>
                   <TableCell className="whitespace-nowrap py-1 font-mono">
-                    <span className="inline-flex items-center gap-1">
-                      {unit.serialCode}
-                      {unit.lastEvent?.autoAssigned && <AutoAssignedMark />}
-                    </span>
+                    {unit.serialCode}
                   </TableCell>
                   <TableCell className="py-1">
                     <Badge

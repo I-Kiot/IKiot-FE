@@ -371,7 +371,8 @@ export function NavMain({
                               target={(item.title === "Auth Pages" || item.title === "Errors") ? "_blank" : undefined}
                               rel={(item.title === "Auth Pages" || item.title === "Errors") ? "noopener noreferrer" : undefined}
                             >
-                              <span className="min-w-0 flex-1 leading-snug">{subItem.title}</span>
+                              {/* !: SidebarMenuSubButton cắt chữ của span cuối (truncate), nên phải ghi đè mới xuống dòng được. */}
+                              <span className="min-w-0 flex-1 leading-snug !overflow-visible !whitespace-normal !text-clip">{subItem.title}</span>
                               {alertByUrl[subItem.url] && (
                                 <CountBadge
                                   className="ml-auto"
