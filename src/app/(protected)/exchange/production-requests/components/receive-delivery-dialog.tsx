@@ -188,10 +188,7 @@ export function ReceiveDeliveryDialog({ delivery, open, onOpenChange, onReceived
         ) && (
           <div className="max-h-64 space-y-3 overflow-y-auto rounded-md border p-3">
             <p className="text-sm font-semibold">Serial hãng (không bắt buộc)</p>
-            <p className="text-xs text-muted-foreground">
-              Có serial thật của hãng thì nhập, đó sẽ là mã của chiếc. Hàng đạt được gán trước, rồi tới hàng lỗi.
-              Chiếc không có serial thì hệ thống tự sinh mã.
-            </p>
+            <div className="divide-y [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
             {delivery.items
               .filter(
                 (line) => line.trackingMode === "SERIAL" && toInt(inputs[line.productionRequestItemId].received) > 0,
@@ -206,6 +203,7 @@ export function ReceiveDeliveryDialog({ delivery, open, onOpenChange, onReceived
                   disabled={saving}
                 />
               ))}
+            </div>
           </div>
         )}
 

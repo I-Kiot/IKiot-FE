@@ -18,7 +18,7 @@ export function ProductsImportDialog({ open, onOpenChange }: ProductsImportDialo
       open={open}
       onOpenChange={onOpenChange}
       title="Nhập hàng hóa từ file Excel"
-      description="Mỗi dòng trong file tạo một mặt hàng (SKU); các dòng cùng tên hàng hóa được gộp thành các phiên bản của một hàng hóa."
+      description="Mỗi dòng trong file tạo một mặt hàng (mã SKU); các dòng cùng tên hàng hóa được gộp thành các phiên bản của một hàng hóa."
       noun="hàng hóa"
       submitLabel="Nhập hàng hóa"
       templateFileName="mau-nhap-hang-hoa.xlsx"
@@ -43,7 +43,7 @@ export function ProductsImportDialog({ open, onOpenChange }: ProductsImportDialo
           </li>
           <li>
             Danh mục, thương hiệu, nhà cung cấp chọn trong ô thả xuống - lấy từ dữ liệu hiện có của cửa hàng. Mã
-            hàng, SKU bỏ trống để hệ thống tự sinh.
+            hàng, mã SKU bỏ trống thì hệ thống tự tạo.
           </li>
           <li>
             Tồn kho: mỗi kho/chi nhánh một cột <strong className="text-foreground">Tồn kho - tên địa điểm</strong>{' '}

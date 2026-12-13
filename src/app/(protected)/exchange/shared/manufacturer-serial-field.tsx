@@ -105,6 +105,7 @@ export function ManufacturerSerialField({ label, max, value, onChange, disabled 
       {mode === "scan" ? (
         <SerialScanField
           label={label}
+          hideLabel
           max={max}
           value={value}
           onChange={onChange}

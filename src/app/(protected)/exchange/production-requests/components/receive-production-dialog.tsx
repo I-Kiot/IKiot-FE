@@ -184,10 +184,7 @@ export function ReceiveProductionDialog({ request, open, onOpenChange, onReceive
         {pending.some((line) => line.trackingMode === "SERIAL" && toInt(inputs[line.id].received) > 0) && (
           <div className="max-h-64 space-y-3 overflow-y-auto rounded-md border p-3">
             <p className="text-sm font-semibold">Serial hãng (không bắt buộc)</p>
-            <p className="text-xs text-muted-foreground">
-              Có serial thật của hãng thì nhập, đó sẽ là mã của chiếc. Hàng đạt được gán trước, rồi tới hàng lỗi.
-              Chiếc không có serial thì hệ thống tự sinh mã.
-            </p>
+            <div className="divide-y [&>*]:py-3 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
             {pending
               .filter((line) => line.trackingMode === "SERIAL" && toInt(inputs[line.id].received) > 0)
               .map((line) => (
@@ -200,6 +197,7 @@ export function ReceiveProductionDialog({ request, open, onOpenChange, onReceive
                   disabled={saving}
                 />
               ))}
+            </div>
           </div>
         )}
 

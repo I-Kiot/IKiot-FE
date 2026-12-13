@@ -246,7 +246,7 @@ export function MovementSerialSection({
               ? (receiveScans[line.productItemId] ?? [])
               : (shipScans[line.productItemId] ?? []);
           return (
-            <div key={line.productItemId} className="space-y-2">
+            <div key={line.productItemId} className="space-y-2 [&:nth-child(n+3)]:border-t [&:nth-child(n+3)]:pt-3">
               {canScan && phase === "ship" && (
                 <SerialScanField
                   label={lineLabel(line)}
