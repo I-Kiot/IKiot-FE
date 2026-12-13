@@ -224,6 +224,11 @@ export function PutawayIntoNode({ locationId, node, nodes, occupancy, onMoved }:
       } else {
         setAskFull(null);
         toast.error(messageForCode(body?.code) ?? body?.message ?? "Không thể cất hàng vào ô đã chọn.");
+        // Ô vừa bị người khác xoá / ngừng: tải lại sơ đồ để panel không còn đứng ở ô cũ (WL-14).
+        const nodeIsGone = body?.code === "STORAGE_NODE_NOT_FOUND" || body?.code === "STORAGE_NODE_NOT_HOLDING";
+        if (nodeIsGone) {
+          onMoved();
+        }
       }
     } finally {
       setSaving(false);
