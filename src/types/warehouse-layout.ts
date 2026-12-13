@@ -208,7 +208,8 @@ export interface LayoutSearchMatch {
   productItemId: string;
   sku: string;
   productName: string;
-  quantity: number;
+  /** Chiếc đã cất luôn là 1; hàng ghi sẵn chưa nhập số thì null. */
+  quantity: number | null;
 }
 
 export interface LayoutSearchResult {

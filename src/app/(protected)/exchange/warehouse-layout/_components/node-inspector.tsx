@@ -270,7 +270,7 @@ export function NodeInspector({ node, nodes, layout, occupancyById, locationName
               </span>
             )}
             {fillPct != null ? <span>đầy {fillPct}%</span> : null}
-            {sum.damaged > 0 ? <span className="text-destructive">{sum.damaged} hỏng</span> : null}
+            {sum.damaged > 0 ? <span className="text-violet-600">{sum.damaged} hỏng</span> : null}
           </div>
           {fillPct != null ? (
             <Progress

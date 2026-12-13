@@ -25,6 +25,13 @@ interface Props {
   onGoto: (nodeIds: string[]) => void;
 }
 
+/** Chữ số lượng ở cuối mỗi dòng kết quả: chiếc đã cất là "1 chiếc", hàng ghi sẵn chưa nhập số là "-" (WL-08). */
+function matchQuantityLabel(match: LayoutSearchMatch): string {
+  if (match.kind === "UNIT") return "1 chiếc";
+  if (match.quantity === null) return "-";
+  return `khoảng ${match.quantity}`;
+}
+
 /** Ô tìm serial / SKU / tên trên thanh công cụ; kết quả là danh sách ô khớp. */
 export function LayoutSearch({ locationId, nodes, onMatchIds, onPick, onGoto }: Props) {
   const [q, setQ] = useState("");
@@ -148,7 +155,7 @@ export function LayoutSearch({ locationId, nodes, onMatchIds, onPick, onGoto }: 
                       <span className="shrink-0 text-xs">
                         <span className="font-mono">{node?.code ?? "?"}</span>
                         <span className="pl-2 text-muted-foreground">
-                          {m.kind === "UNIT" ? "1 chiếc" : `khoảng ${m.quantity}`}
+                          {matchQuantityLabel(m)}
                         </span>
                       </span>
                     </button>

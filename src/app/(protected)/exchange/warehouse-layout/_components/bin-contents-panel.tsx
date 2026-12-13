@@ -12,6 +12,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { Input } from "@/components/ui/input";
 import { useLiveTick } from "@/hooks/use-live-refresh";
 import { productApi } from "@/lib/api/product";
+import { getApiErrorBody } from "@/lib/api/error-codes";
 import { getApiErrorMessage } from "@/lib/api/staff-mapper";
 import { storageNodeApi } from "@/lib/api/warehouse-layout";
 import { CHANGE_RESOURCES } from "@/types/change-feed";
@@ -324,6 +325,23 @@ export function BinContentsPanel({ node, nodes, locationId, locationType, canEdi
   );
 }
 
+/**
+ * Câu báo khi số ghi sẵn làm ô vượt sức chứa, đọc từ `details` của lỗi `STORAGE_NODE_FULL`.
+ * Thiếu số liệu thì chỉ báo chung là ô không đủ chỗ.
+ */
+function placementFullMessage(error: unknown): string {
+  const body = getApiErrorBody(error) as { details?: { capacity?: unknown; current?: unknown; declared?: unknown; free?: unknown } } | undefined;
+  const details = body?.details;
+  const capacity = details?.capacity;
+  const current = details?.current;
+  const declared = details?.declared;
+  const free = details?.free;
+  const hasNumbers =
+    typeof capacity === "number" && typeof current === "number" && typeof declared === "number" && typeof free === "number";
+  if (!hasNumbers) return "Không lưu được: ô không đủ chỗ cho số lượng này.";
+  return `Không lưu được: ô chứa tối đa ${capacity}, đang có ${current} chiếc đã cất và ${declared} ghi sẵn của hàng khác, chỉ còn trống ${free}.`;
+}
+
 /** Một dòng placement: sửa số lượng khoảng, đặt mặc định, xoá. */
 function PlacementRow({
   nodeId,
@@ -353,11 +371,36 @@ function PlacementRow({
     }
   };
 
+  // Lỗi vượt sức chứa của lần lưu gần nhất; hiện ngay dưới dòng cho tới khi người dùng sửa lại số.
+  const [capacityError, setCapacityError] = useState<string | null>(null);
+
+  const resetQty = () => setQty(placement.quantity == null ? "" : String(placement.quantity));
+
   const saveQty = () => {
     const next = qty.trim() === "" ? null : Math.floor(Number(qty));
-    if (next !== null && (!Number.isFinite(next) || next < 0)) return setQty(placement.quantity == null ? "" : String(placement.quantity));
+    if (next !== null && (!Number.isFinite(next) || next < 0)) return resetQty();
     if (next === placement.quantity) return;
-    void run(() => storageNodeApi.setPlacement(nodeId, placement.productItemId, { quantity: next }));
+    void saveQuantity(next);
+  };
+
+  /** Lưu số ghi sẵn; vượt sức chứa thì BE chặn hẳn (WL-07) → báo còn trống bao nhiêu và trả ô nhập về số cũ. */
+  const saveQuantity = async (next: number | null) => {
+    setBusy(true);
+    try {
+      await storageNodeApi.setPlacement(nodeId, placement.productItemId, { quantity: next });
+      setCapacityError(null);
+      onChanged();
+    } catch (e) {
+      resetQty();
+      const body = getApiErrorBody(e);
+      if (body?.code === "STORAGE_NODE_FULL") {
+        setCapacityError(placementFullMessage(e));
+      } else {
+        toast.error(getApiErrorMessage(e));
+      }
+    } finally {
+      setBusy(false);
+    }
   };
 
   const over = stock !== undefined && (placement.quantity ?? 0) > stock;
@@ -376,7 +419,10 @@ function PlacementRow({
           min={0}
           value={qty}
           disabled={!canEdit || busy}
-          onChange={(e) => setQty(e.target.value)}
+          onChange={(e) => {
+            setQty(e.target.value);
+            setCapacityError(null);
+          }}
           onBlur={saveQty}
           onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
         />
@@ -409,6 +455,7 @@ function PlacementRow({
           <Star className="size-4 fill-amber-400 text-amber-500" />
         ) : null}
       </div>
+      {capacityError ? <p className="text-xs text-destructive">{capacityError}</p> : null}
       {over ? (
         <p className="text-xs text-amber-600">Số khai báo lớn hơn tồn của nơi này ({stock}).</p>
       ) : null}

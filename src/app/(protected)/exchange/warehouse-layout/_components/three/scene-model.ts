@@ -152,7 +152,8 @@ export const BIN_COLORS = {
   low: "#22c55e",
   mid: "#eab308",
   full: "#ef4444",
-  damaged: "#dc2626",
+  // Tím (violet-600), khác hẳn đỏ của «Đầy» để không nhầm hai trạng thái (WL-09).
+  damaged: "#7c3aed",
   hover: "#3b82f6",
   highlight: "#06b6d4",
   dim: "#e8edf3",
