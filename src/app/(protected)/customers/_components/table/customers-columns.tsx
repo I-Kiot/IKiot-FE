@@ -134,8 +134,6 @@ export const customersColumns: ColumnDef<Customer>[] = [
         </span>
       )
     },
-    // Bộ lọc "Còn nợ": giá trị true chỉ giữ khách có nợ > 0.
-    filterFn: (row, columnId, value: boolean) => !value || (row.getValue(columnId) as number) > 0,
   },
   {
     accessorKey: 'createdAt',
