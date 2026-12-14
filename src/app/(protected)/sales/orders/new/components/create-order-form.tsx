@@ -44,6 +44,8 @@ import { orderReturnApi } from "@/lib/api/order-return";
 import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import { orderJourneyApi } from "@/lib/api/order-journey";
 import { staffApi } from "@/lib/api/staff";
+import { orderApi, sellerLabel } from "@/lib/api/order";
+import type { SellerOption } from "@/types/order";
 import { getCachedUser } from "@/lib/auth";
 import { allows } from "@/components/sidebar/constants/role-permissions";
 import {
@@ -116,6 +118,10 @@ function OrderDraftForm({
   // Nhân viên bán hàng: mặc định là người tạo đơn, chốt khi tạo.
   const [myId, setMyId] = React.useState("");
   const [pickedSellerId, setSellerId] = React.useState("");
+  // Người bán lấy từ `GET /orders/sellers` (chỉ cần `orders:create`), không từ `/users` như ô người phụ trách:
+  // nhân viên không có `users:read` vẫn chọn được người bán.
+  const [sellers, setSellers] = React.useState<SellerOption[]>([]);
+  const [sellersReady, setSellersReady] = React.useState(false);
   const [fulfillment, setFulfillment] =
     React.useState<FulfillmentChoice>("HOME_DELIVERY");
   const [requestedDate, setRequestedDate] = React.useState("");
@@ -215,6 +221,21 @@ function OrderDraftForm({
     };
   }, []);
 
+  React.useEffect(() => {
+    let stale = false;
+    orderApi
+      .getSellers()
+      .catch(() => [] as SellerOption[])
+      .then((list) => {
+        if (stale) return;
+        setSellers(list);
+        setSellersReady(true);
+      });
+    return () => {
+      stale = true;
+    };
+  }, []);
+
   const branch = branches.find((b) => b.id === branchId) ?? null;
   // Chỉ người làm tại nơi bán mới phụ trách được đơn; đổi nơi bán thì người đã chọn ở nơi cũ bị bỏ chọn.
   const assigneeOptions = assignees.filter(
@@ -225,6 +246,10 @@ function OrderDraftForm({
     : "";
   // Nhân viên bán hàng chọn được ở mọi nơi làm việc.
   const sellerId = pickedSellerId || myId;
+  const sellerOptions = sellers.map((seller) => ({
+    id: seller.id,
+    name: seller.id === myId ? `${sellerLabel(seller)} (tôi)` : sellerLabel(seller),
+  }));
   // Nơi xuất hàng mặc định: kho xuất mặc định của nơi bán, không có thì lấy chính nơi bán.
   const defaultFulfillment = branch?.defaultFulfillmentLocationId;
   const defaultSource = branch
@@ -928,12 +953,12 @@ function OrderDraftForm({
             </div>
             <div className="space-y-1.5">
               <Label className={sectionLabel}>Nhân viên bán hàng</Label>
-              <Select value={sellerId} onValueChange={setSellerId} disabled={!optionsReady}>
+              <Select value={sellerId} onValueChange={setSellerId} disabled={!sellersReady}>
                 <SelectTrigger className="w-full" aria-label="Nhân viên bán hàng">
                   <SelectValue placeholder="Chọn người" />
                 </SelectTrigger>
                 <SelectContent>
-                  {assignees.map((a) => (
+                  {sellerOptions.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.name}
                     </SelectItem>

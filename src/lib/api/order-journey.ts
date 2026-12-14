@@ -15,6 +15,7 @@ import type {
   OrderListItem,
   PackableOrder,
   PackResult,
+  PackUnitsInput,
   Paginated,
   PickupCollectPayload,
   PickupCollectResult,
@@ -195,12 +196,16 @@ export const orderJourneyApi = {
     return { data: res.data.data, pagination: res.data.pagination };
   },
 
-  /** CONFIRMED → PACKED (C-1): khoá hàng trên kệ và tự sinh kiện. */
-  pack: async (id: string, note?: string): Promise<PackResult> => {
-    const res = await client.post<Envelope<PackResult>>(
-      `/orders/${id}/pack`,
-      note ? { note } : {},
-    );
+  /**
+   * CONFIRMED → PACKED (C-1): khoá hàng trên kệ và tự sinh kiện. `units` là serial quét được (không bắt buộc);
+   * chiếc nào chưa quét thì BE tự gán.
+   */
+  pack: async (id: string, options: { note?: string; units?: PackUnitsInput[] } = {}): Promise<PackResult> => {
+    const units = options.units?.filter((u) => u.serials.length > 0) ?? [];
+    const res = await client.post<Envelope<PackResult>>(`/orders/${id}/pack`, {
+      ...(options.note ? { note: options.note } : {}),
+      ...(units.length > 0 ? { units } : {}),
+    });
     return res.data.data;
   },
 

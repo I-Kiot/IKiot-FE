@@ -291,6 +291,10 @@ export interface OrderLine {
   production: LineProduction;
   /** Sản phẩm có đặt xưởng được không. */
   isManufacturable: boolean;
+  /** SERIAL = SKU theo dõi từng chiếc: quét được serial khi đóng gói (không bắt buộc). */
+  trackingMode?: "NONE" | "SERIAL";
+  /** Kho xuất của dòng; null với dòng COMBO / SERVICE. */
+  sourceLocationId?: string | null;
 }
 
 /** Tiến độ một YCSX gắn dòng đơn (mọi trạng thái trừ CANCELLED). Ngày là chuỗi ISO. */
@@ -1007,13 +1011,31 @@ export interface PackableOrder {
   createdAt: string;
   branch: LocationRef;
   customer: { id: string; name: string; phone: string | null };
-  items: { id: string; productName: string | null; sku: string | null; quantity: number }[];
+  items: {
+    id: string;
+    productItemId: string;
+    productName: string | null;
+    sku: string | null;
+    quantity: number;
+    lineType: OrderLineType;
+    parentItemId: string | null;
+    trackingMode?: "NONE" | "SERIAL";
+    sourceLocationId?: string | null;
+  }[];
+}
+
+/** Serial quét cho một dòng lúc đóng gói; dòng không có trong danh sách thì hệ thống tự gán hết. */
+export interface PackUnitsInput {
+  orderItemId: string;
+  serials: string[];
 }
 
 /** Kết quả `POST /orders/:id/pack` - phần màn hình cần (BE trả cả Fulfillment kèm items). */
 export interface PackResult {
   id: string;
   packages: { id: string; code: string }[];
+  /** Chiếc đã đóng theo dòng (chỉ SKU theo dõi từng chiếc); `autoAssigned` = hệ thống tự gán. */
+  units: { orderItemId: string; serialCode: string; autoAssigned: boolean }[];
 }
 
 /** Một người trong payload của BE: `{ id, phoneNumber, profile }` (`withNestedProfile`). */

@@ -5,13 +5,44 @@ export type OrderPaymentMethod = 'CASH' | 'BANK_TRANSFER' | 'MOMO' | 'VNPAY' | '
 export interface OrderItemPayload {
   productItemId: string;
   quantity: number;
+  /** Giá thoả thuận, bỏ trống là giá bán lẻ; BE từ chối khi đi kèm khuyến mãi. */
+  unitPrice?: number;
   /** Chiết khấu nhập tay cho dòng; bỏ qua khi đơn có `appliedPromotions`. */
   discountAmount?: number;
+  /** SKU theo dõi từng chiếc: serial quét (không bắt buộc), chiếc chưa quét BE tự gán. */
+  serials?: string[];
+  /** Dòng combo: serial quét cho từng thành phần theo dõi từng chiếc (không bắt buộc). */
+  componentSerials?: { productItemId: string; serials: string[] }[];
+}
+
+/** Người chọn được làm nhân viên bán hàng (`GET /orders/sellers`), chỉ tên. */
+export interface SellerOption {
+  id: string;
+  systemRole: string;
+  phoneNumber: string;
+  profile: { firstName: string | null; lastName: string | null };
+}
+
+/** Serial vừa quét ở quầy (`GET /orders/pos/serials/:serial`). */
+export interface PosSerialLookup {
+  serialCode: string;
+  productItemId: string;
+  available: boolean;
+  problem: "NOT_IN_STOCK" | "OTHER_BRANCH" | "DAMAGED" | "MADE_FOR_ORDER" | null;
+}
+
+/** Gợi ý serial bán được ở quầy (`GET /orders/pos/serials`). */
+export interface PosSerialSuggestion {
+  serialCode: string;
+  productItemId: string;
+  storageNodeCode: string | null;
 }
 
 /** Body tạo đơn quầy. */
 export type OrderCreatePayload = {
   customerId?: string;
+  /** Nhân viên bán hàng (tính doanh số), bỏ trống là người thu ngân. */
+  sellerId?: string;
   branchId: string;
   paymentMethod: OrderPaymentMethod;
   items: OrderItemPayload[];
