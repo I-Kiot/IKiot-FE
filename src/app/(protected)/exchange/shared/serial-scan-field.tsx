@@ -4,14 +4,23 @@ import { useEffect, useRef, useState } from "react";
 import { Camera, Loader2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from "@/components/ui/popover";
 import { stockUnitApi } from "@/lib/api/stock-unit";
 import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import { UNIT_STATUS_LABELS, type StockUnitDetail } from "@/types/stock-unit";
 import { useLeaveGuard } from "@/lib/leave-guard";
-import { SerialCameraDialog, type CameraScanFeedback } from "./serial-camera-dialog";
+import {
+  SerialCameraDialog,
+  type CameraScanFeedback,
+} from "./serial-camera-dialog";
 
 /** Kết quả kiểm một serial: serial chuẩn (theo BE) hoặc câu báo lỗi. */
-export type SerialCheckResult = { ok: true; serial: string } | { ok: false; message: string };
+export type SerialCheckResult =
+  { ok: true; serial: string } | { ok: false; message: string };
 
 /** Một serial gợi ý khi gõ tay; `hint` là chữ phụ (ô đang cất, ...). */
 export type SerialSuggestion = { serial: string; hint?: string };
@@ -53,7 +62,8 @@ async function lookupUnit(serial: string): Promise<StockUnitDetail | string> {
     return await stockUnitApi.getBySerial(serial);
   } catch (error) {
     const body = getApiErrorBody(error);
-    if (body?.code === "STOCK_UNIT_NOT_FOUND") return `Không tìm thấy serial ${serial}`;
+    if (body?.code === "STOCK_UNIT_NOT_FOUND")
+      return `Không tìm thấy serial ${serial}`;
     return messageForCode(body?.code) ?? `Không kiểm tra được serial ${serial}`;
   }
 }
@@ -65,7 +75,11 @@ const SUGGEST_LIMIT = 8;
  * Gợi ý chiếc đang trong kho (IN_STOCK) theo chữ đang gõ, lọc theo SKU / nơi nếu có. Hàng hỏng bị bỏ khi
  * `sellableOnly`, vì xuất chuyển kho chỉ lấy hàng bán được. Chữ phụ là ô đang cất.
  */
-export function makeInStockSuggest(opts: { productItemId?: string; locationId?: string; sellableOnly?: boolean }) {
+export function makeInStockSuggest(opts: {
+  productItemId?: string;
+  locationId?: string;
+  sellableOnly?: boolean;
+}) {
   return async (query: string): Promise<SerialSuggestion[]> => {
     const res = await stockUnitApi.getList({
       productItemId: opts.productItemId,
@@ -76,24 +90,88 @@ export function makeInStockSuggest(opts: { productItemId?: string; locationId?: 
     });
     return res.data
       .filter((u) => !opts.sellableOnly || u.isSellable)
-      .map((u) => ({ serial: u.serialCode, hint: u.storageNode?.code ?? "Chưa cất" }));
+      .map((u) => ({
+        serial: u.serialCode,
+        hint: u.storageNode?.code ?? "Chưa cất",
+      }));
   };
 }
 
 /** Kiểm serial khi xuất: đúng SKU của dòng, đang IN_STOCK tại nơi gửi. */
-export function makeShipSerialCheck(opts: { productItemId: string; fromLocationId?: string }) {
+export function makeShipSerialCheck(opts: {
+  productItemId: string;
+  fromLocationId?: string;
+}) {
   return async (serial: string): Promise<SerialCheckResult> => {
     const unit = await lookupUnit(serial);
     if (typeof unit === "string") return { ok: false, message: unit };
     if (unit.productItem.id !== opts.productItemId) {
       const sku = unit.productItem.sku || unit.productItem.productCode;
-      return { ok: false, message: `Serial ${unit.serialCode} thuộc mặt hàng khác (${sku}), không đúng dòng này` };
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} thuộc mặt hàng khác (${sku}), không đúng dòng này`,
+      };
     }
     if (unit.status !== "IN_STOCK") {
-      return { ok: false, message: `Serial ${unit.serialCode} đang ở trạng thái "${UNIT_STATUS_LABELS[unit.status]}", không xuất được` };
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} đang ở trạng thái "${UNIT_STATUS_LABELS[unit.status]}", không xuất được`,
+      };
     }
     if (opts.fromLocationId && unit.location?.id !== opts.fromLocationId) {
-      return { ok: false, message: `Serial ${unit.serialCode} không nằm ở nơi gửi của phiếu` };
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} không nằm ở nơi gửi của phiếu`,
+      };
+    }
+    return { ok: true, serial: unit.serialCode };
+  };
+}
+
+/**
+ * Kiểm serial khi đóng gói đơn: đúng SKU của dòng, đang IN_STOCK, bán được, tại nơi xuất, và không thuộc lô làm
+ * riêng cho dòng đơn khác. Cùng các điều kiện `takeUnits` (pool SHELF) của BE kiểm, để báo ngay lúc quét. Quầy không
+ * dùng hàm này mà tra qua `GET /orders/pos/serials/:serial` (`lookupTillSerial`), vì thu ngân thường không có
+ * `stock_units:read`.
+ */
+export function makePackSerialCheck(opts: {
+  productItemId: string;
+  locationId?: string;
+  orderItemId?: string;
+}) {
+  return async (serial: string): Promise<SerialCheckResult> => {
+    const unit = await lookupUnit(serial);
+    if (typeof unit === "string") return { ok: false, message: unit };
+    if (unit.productItem.id !== opts.productItemId) {
+      const sku = unit.productItem.sku || unit.productItem.productCode;
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} thuộc mặt hàng khác (${sku}), không đúng dòng này`,
+      };
+    }
+    if (unit.status !== "IN_STOCK") {
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} đang ở trạng thái "${UNIT_STATUS_LABELS[unit.status]}", không đóng gói được`,
+      };
+    }
+    if (opts.locationId && unit.location?.id !== opts.locationId) {
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} không nằm ở nơi xuất hàng của đơn`,
+      };
+    }
+    if (!unit.isSellable) {
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} là hàng hỏng, không đóng gói để bán được`,
+      };
+    }
+    if (unit.lot.orderItemId && unit.lot.orderItemId !== opts.orderItemId) {
+      return {
+        ok: false,
+        message: `Serial ${unit.serialCode} được làm riêng cho đơn khác`,
+      };
     }
     return { ok: true, serial: unit.serialCode };
   };
@@ -107,21 +185,40 @@ const SUGGEST_MIN_CHARS = 2;
 type AddOutcome = { added: string[]; errors: string[] };
 
 /** Một serial chờ kiểm; `done` báo kết quả cho lần quét / dán đã đưa nó vào. */
-type QueuedSerial = { token: string; done: (added: string | null, error: string | null) => void };
+type QueuedSerial = {
+  token: string;
+  done: (added: string | null, error: string | null) => void;
+};
 
 /**
  * Ô quét serial: nhận Enter từ máy quét bàn phím, dán nhiều dòng, quét QR bằng camera, và gõ tay có gợi ý.
  * Mọi đường đều đi qua `addSerials`, nên cùng một hàng đợi và cùng một bước `check`.
  */
-export function SerialScanField({ label, hideLabel, max, value, onChange, check, suggest, placeholder, hint, disabled, onBusyChange }: Props) {
+export function SerialScanField({
+  label,
+  hideLabel,
+  max,
+  value,
+  onChange,
+  check,
+  suggest,
+  placeholder,
+  hint,
+  disabled,
+  onBusyChange,
+}: Props) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [cameraOpen, setCameraOpen] = useState(false);
-  const [found, setFound] = useState<{ query: string; list: SerialSuggestion[] } | null>(null);
+  const [found, setFound] = useState<{
+    query: string;
+    list: SerialSuggestion[];
+  } | null>(null);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [active, setActive] = useState(-1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const anchorRef = useRef<HTMLDivElement>(null);
 
   // Hàng đợi serial chờ kiểm: máy quét gõ serial mới khi serial trước còn đang kiểm thì xếp hàng, không mất phím.
   const queueRef = useRef<QueuedSerial[]>([]);
@@ -147,7 +244,8 @@ export function SerialScanField({ label, hideLabel, max, value, onChange, check,
 
   const query = text.trim();
   // Đang dán / quét nhiều mã một lúc thì không gợi ý.
-  const canSuggest = !!suggest && query.length >= SUGGEST_MIN_CHARS && !/[\s,;]/.test(query);
+  const canSuggest =
+    !!suggest && query.length >= SUGGEST_MIN_CHARS && !/[\s,;]/.test(query);
 
   // Kết quả gợi ý gắn với chữ đã tìm; "đang tìm" suy ra khi chữ hiện tại chưa có kết quả.
   useEffect(() => {
@@ -173,8 +271,13 @@ export function SerialScanField({ label, hideLabel, max, value, onChange, check,
   const suggesting = canSuggest && found?.query !== query;
   // Đang tìm chữ mới thì giữ danh sách cũ cho đỡ nháy.
   const suggestions = canSuggest ? (found?.list ?? []) : [];
-  const visibleSuggestions = suggestions.filter((s) => !chosen.has(s.serial.toUpperCase()));
-  const showSuggestions = suggestOpen && canSuggest && (suggesting || visibleSuggestions.length > 0 || !!query);
+  const visibleSuggestions = suggestions.filter(
+    (s) => !chosen.has(s.serial.toUpperCase()),
+  );
+  const showSuggestions =
+    suggestOpen &&
+    canSuggest &&
+    (suggesting || visibleSuggestions.length > 0 || !!query);
 
   /** Đổi trạng thái đang kiểm và báo cho cha (cha khoá nút gửi trong lúc này). */
   function changeBusy(next: boolean) {
@@ -183,10 +286,16 @@ export function SerialScanField({ label, hideLabel, max, value, onChange, check,
   }
 
   /** Kiểm và thêm một serial; trả serial đã thêm hoặc câu báo lỗi. `full` = danh sách đã đủ. */
-  async function addOne(token: string): Promise<{ added: string | null; error: string | null; full?: boolean }> {
+  async function addOne(
+    token: string,
+  ): Promise<{ added: string | null; error: string | null; full?: boolean }> {
     const before = valueRef.current;
     if (before.length >= max) {
-      return { added: null, error: `Đã đủ ${max} chiếc cho dòng này, không thêm được ${token}`, full: true };
+      return {
+        added: null,
+        error: `Đã đủ ${max} chiếc cho dòng này, không thêm được ${token}`,
+        full: true,
+      };
     }
     if (before.some((s) => s.toUpperCase() === token.toUpperCase())) {
       return { added: null, error: `Serial ${token} đã được quét` };
@@ -196,9 +305,14 @@ export function SerialScanField({ label, hideLabel, max, value, onChange, check,
 
     // Đọc lại sau khi chờ BE: trong lúc đó người dùng có thể đã xoá chip hoặc danh sách đã đổi
     const latest = valueRef.current;
-    if (latest.includes(res.serial)) return { added: null, error: `Serial ${res.serial} đã được quét` };
+    if (latest.includes(res.serial))
+      return { added: null, error: `Serial ${res.serial} đã được quét` };
     if (latest.length >= max) {
-      return { added: null, error: `Đã đủ ${max} chiếc cho dòng này, không thêm được ${res.serial}`, full: true };
+      return {
+        added: null,
+        error: `Đã đủ ${max} chiếc cho dòng này, không thêm được ${res.serial}`,
+        full: true,
+      };
     }
     const next = [...latest, res.serial];
     valueRef.current = next;
@@ -263,94 +377,128 @@ export function SerialScanField({ label, hideLabel, max, value, onChange, check,
 
   async function addFromCamera(code: string): Promise<CameraScanFeedback> {
     const { added, errors } = await addSerials(code);
-    if (added.length > 0) return { ok: true, text: `Đã thêm ${added.join(", ")}` };
+    if (added.length > 0)
+      return { ok: true, text: `Đã thêm ${added.join(", ")}` };
     return { ok: false, text: errors[0] ?? `Không thêm được ${code}` };
   }
 
   return (
     <div className="space-y-1.5" onClick={(e) => e.stopPropagation()}>
-      <div className="flex items-center justify-between gap-2">
-        {hideLabel ? <span /> : <span className="min-w-0 truncate text-sm font-medium">{label}</span>}
-        <span className="shrink-0 text-xs text-muted-foreground">
-          Đã quét {value.length}/{max}
-        </span>
-      </div>
+      {!hideLabel && <p className="truncate text-sm font-medium">{label}</p>}
       <div className="flex gap-2">
-        <div className="relative flex-1">
-          <Input
-            ref={inputRef}
-            aria-label={`Quét serial ${label}`}
-            role={suggest ? "combobox" : undefined}
-            aria-expanded={suggest ? showSuggestions : undefined}
-            aria-autocomplete={suggest ? "list" : undefined}
-            value={text}
-            // Không khoá ô khi đang kiểm (busy): ô bị disabled mất focus và máy quét gõ tiếp vào hư không; serial xếp hàng đợi.
-            disabled={disabled}
-            placeholder={placeholder ?? (suggest ? "Quét, hoặc gõ serial để tìm rồi chọn / Enter" : "Quét hoặc nhập serial rồi nhấn Enter")}
-            onChange={(e) => {
-              setText(e.target.value);
-              setSuggestOpen(true);
+        {/* Danh sách gợi ý nằm trong Popover (portal): đặt tuyệt đối trong ô thì bị khung cuộn của dialog cắt mất. */}
+        <Popover
+          open={showSuggestions}
+          onOpenChange={(next) => !next && setSuggestOpen(false)}
+        >
+          <PopoverAnchor asChild>
+            <div ref={anchorRef} className="relative flex-1">
+              <Input
+                ref={inputRef}
+                aria-label={`Quét serial ${label}`}
+                role={suggest ? "combobox" : undefined}
+                aria-expanded={suggest ? showSuggestions : undefined}
+                aria-autocomplete={suggest ? "list" : undefined}
+                value={text}
+                // Không khoá ô khi đang kiểm (busy): ô bị disabled mất focus và máy quét gõ tiếp vào hư không; serial xếp hàng đợi.
+                disabled={disabled}
+                placeholder={
+                  placeholder ??
+                  (suggest
+                    ? "Quét, hoặc gõ serial để tìm rồi chọn / Enter"
+                    : "Quét hoặc nhập serial rồi nhấn Enter")
+                }
+                onChange={(e) => {
+                  setText(e.target.value);
+                  setSuggestOpen(true);
+                }}
+                onFocus={() => setSuggestOpen(true)}
+                onBlur={() => setSuggestOpen(false)}
+                onKeyDown={(e) => {
+                  if (e.key === "ArrowDown" && visibleSuggestions.length > 0) {
+                    e.preventDefault();
+                    setSuggestOpen(true);
+                    setActive((i) => (i + 1) % visibleSuggestions.length);
+                  } else if (
+                    e.key === "ArrowUp" &&
+                    visibleSuggestions.length > 0
+                  ) {
+                    e.preventDefault();
+                    setActive((i) =>
+                      i <= 0 ? visibleSuggestions.length - 1 : i - 1,
+                    );
+                  } else if (e.key === "Escape") {
+                    setSuggestOpen(false);
+                  } else if (e.key === "Enter") {
+                    e.preventDefault();
+                    const picked =
+                      showSuggestions && active >= 0
+                        ? visibleSuggestions[active]
+                        : null;
+                    void addFromInput(picked ? picked.serial : text);
+                  }
+                }}
+                onPaste={(e) => {
+                  const pasted = e.clipboardData.getData("text");
+                  if (/[\s,;]/.test(pasted.trim())) {
+                    e.preventDefault();
+                    void addFromInput(`${text} ${pasted}`);
+                  }
+                }}
+              />
+              {(busy || (suggesting && suggestOpen)) && (
+                <Loader2 className="absolute right-2 top-2.5 size-4 animate-spin text-muted-foreground" />
+              )}
+            </div>
+          </PopoverAnchor>
+          <PopoverContent
+            align="start"
+            className="max-h-56 w-(--radix-popover-trigger-width) overflow-y-auto p-1 text-sm"
+            // Focus phải ở lại ô nhập: máy quét gõ tiếp vào đó.
+            onOpenAutoFocus={(e) => e.preventDefault()}
+            onCloseAutoFocus={(e) => e.preventDefault()}
+            onInteractOutside={(e) => {
+              if (anchorRef.current?.contains(e.target as Node))
+                e.preventDefault();
             }}
-            onFocus={() => setSuggestOpen(true)}
-            onBlur={() => setSuggestOpen(false)}
-            onKeyDown={(e) => {
-              if (e.key === "ArrowDown" && visibleSuggestions.length > 0) {
-                e.preventDefault();
-                setSuggestOpen(true);
-                setActive((i) => (i + 1) % visibleSuggestions.length);
-              } else if (e.key === "ArrowUp" && visibleSuggestions.length > 0) {
-                e.preventDefault();
-                setActive((i) => (i <= 0 ? visibleSuggestions.length - 1 : i - 1));
-              } else if (e.key === "Escape") {
-                setSuggestOpen(false);
-              } else if (e.key === "Enter") {
-                e.preventDefault();
-                const picked = showSuggestions && active >= 0 ? visibleSuggestions[active] : null;
-                void addFromInput(picked ? picked.serial : text);
-              }
-            }}
-            onPaste={(e) => {
-              const pasted = e.clipboardData.getData("text");
-              if (/[\s,;]/.test(pasted.trim())) {
-                e.preventDefault();
-                void addFromInput(`${text} ${pasted}`);
-              }
-            }}
-          />
-          {(busy || (suggesting && suggestOpen)) && (
-            <Loader2 className="absolute right-2 top-2.5 size-4 animate-spin text-muted-foreground" />
-          )}
-          {showSuggestions && (
-            <ul
-              role="listbox"
-              className="absolute inset-x-0 top-full z-50 mt-1 max-h-56 overflow-y-auto rounded-md border bg-popover p-1 text-sm shadow-md"
-              // Giữ focus ở ô nhập để onBlur không đóng danh sách trước khi bấm chọn.
-              onMouseDown={(e) => e.preventDefault()}
-            >
+            // Giữ focus ở ô nhập để onBlur không đóng danh sách trước khi bấm chọn.
+            onMouseDown={(e) => e.preventDefault()}
+          >
+            <ul role="listbox">
               {visibleSuggestions.map((s, i) => (
                 <li
                   key={s.serial}
                   role="option"
                   aria-selected={i === active}
                   className={`flex cursor-pointer items-center justify-between gap-2 rounded-sm px-2 py-1.5 ${
-                    i === active ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"
+                    i === active
+                      ? "bg-accent text-accent-foreground"
+                      : "hover:bg-accent/60"
                   }`}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => void addFromInput(s.serial)}
                 >
                   <span className="font-mono">{s.serial}</span>
-                  {s.hint && <span className="truncate text-xs text-muted-foreground">{s.hint}</span>}
+                  {s.hint && (
+                    <span className="truncate text-xs text-muted-foreground">
+                      {s.hint}
+                    </span>
+                  )}
                 </li>
               ))}
               {!suggesting && visibleSuggestions.length === 0 && (
-                <li className="px-2 py-1.5 text-xs text-muted-foreground">Không có serial nào khớp</li>
+                <li className="px-2 py-1.5 text-xs text-muted-foreground">
+                  Không có serial nào khớp
+                </li>
               )}
               {suggesting && visibleSuggestions.length === 0 && (
-                <li className="px-2 py-1.5 text-xs text-muted-foreground">Đang tìm...</li>
+                <li className="px-2 py-1.5 text-xs text-muted-foreground">
+                  Đang tìm...
+                </li>
               )}
             </ul>
-          )}
-        </div>
+          </PopoverContent>
+        </Popover>
         <Button
           type="button"
           variant="outline"
@@ -364,7 +512,11 @@ export function SerialScanField({ label, hideLabel, max, value, onChange, check,
           <Camera className="size-4" />
         </Button>
       </div>
-      {hint && !error && <p className="text-xs text-muted-foreground">{hint}</p>}
+      {/* Số đã quét đi chung dòng với gợi ý, không chiếm một dòng riêng phía trên ô. */}
+      <p className="text-xs text-muted-foreground">
+        Đã quét {value.length}/{max}
+        {hint && !error && ` · ${hint}`}
+      </p>
       {error && <p className="text-xs text-destructive">{error}</p>}
       {value.length > 0 && (
         <div className="flex flex-wrap gap-1.5">

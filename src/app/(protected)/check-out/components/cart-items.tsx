@@ -1,6 +1,7 @@
 "use client";
 
-import { Trash2, Plus, Minus, ShoppingCart } from "lucide-react";
+import { Trash2, Plus, Minus, ShoppingCart, ScanLine } from "lucide-react";
+import { hasSerialSlots, serialProgress, type CartSerialLine } from "./cart-serial-dialog";
 import { MoneyInput } from "@/app/(protected)/exchange/shared/form-fields";
 import {
   Table,
@@ -14,14 +15,17 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { Input } from "@/components/ui/input";
 
-interface CartItem {
+interface CartItem extends CartSerialLine {
   productItemId: string;
   productCode: string;
   sku: string;
   barcode: string;
   name: string;
   quantity: number;
+  /** Đơn giá bán, thu ngân sửa được (giá thoả thuận). */
   unitPrice: number;
+  /** Giá niêm yết lúc thêm vào giỏ. */
+  retailPrice: number;
   discountAmount: number;
   imageUrl?: string;
   stock: number;
@@ -30,12 +34,27 @@ interface CartItem {
   availableStock: number;
 }
 
+/**
+ * Đơn giá và giảm tay thực sự tính tiền của một dòng. Đang áp khuyến mãi thì dòng tính ở giá niêm yết, không giảm
+ * tay: BE từ chối giá thoả thuận đi kèm khuyến mãi và tự phân bổ khuyến mãi lên dòng (giống form tạo đơn).
+ */
+export function pricedLine<T extends Pick<CartItem, "unitPrice" | "retailPrice" | "discountAmount">>(
+  item: T,
+  promoted: boolean,
+): T {
+  return promoted ? { ...item, unitPrice: item.retailPrice, discountAmount: 0 } : item;
+}
+
 interface CartItemsProps {
   items: CartItem[];
+  /** Đang áp khuyến mãi: khoá đơn giá và giảm tay, dòng tính theo giá niêm yết. */
+  priceLocked?: boolean;
   onQuantityChange: (productItemId: string, quantity: number) => void;
   onUnitPriceChange: (productItemId: string, price: number) => void;
   onDiscountChange: (productItemId: string, discount: number) => void;
   onItemRemove: (productItemId: string) => void;
+  /** Mở dialog quét serial (không bắt buộc) của dòng. */
+  onSerialOpen: (productItemId: string) => void;
 }
 
 const formatVND = (value: number) =>
@@ -49,6 +68,8 @@ export function CartItems({
   onUnitPriceChange,
   onDiscountChange,
   onItemRemove,
+  onSerialOpen,
+  priceLocked = false,
 }: CartItemsProps) {
   if (items.length === 0) {
     return (
@@ -94,7 +115,9 @@ export function CartItems({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {items.map((item, index) => {
+          {items.map((raw, index) => {
+            const item = pricedLine(raw, priceLocked);
+            const negotiated = raw.unitPrice !== raw.retailPrice;
             // Giảm giá vượt đơn giá không bị cắt nữa: hiện 0 đ kèm cảnh báo, thanh toán sẽ bị chặn.
             const isOverDiscounted = item.discountAmount > item.unitPrice;
             const rowTotal = Math.max(
@@ -133,6 +156,25 @@ export function CartItems({
                         Chỉ còn {item.availableStock} tại nơi bán
                       </span>
                     )}
+                    {hasSerialSlots(item) && (() => {
+                      const { scanned, total } = serialProgress(item);
+                      return (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="mt-1 h-7 w-fit gap-1 px-2 text-xs"
+                          onClick={() => onSerialOpen(item.productItemId)}
+                          title="Quét serial (không bắt buộc) - chiếc chưa quét hệ thống tự gán"
+                        >
+                          <ScanLine className="size-3.5" />
+                          Serial {scanned}/{total}
+                          {scanned < total && (
+                            <span className="text-muted-foreground">· còn lại tự gán</span>
+                          )}
+                        </Button>
+                      );
+                    })()}
                   </div>
                 </TableCell>
 
@@ -182,9 +224,18 @@ export function CartItems({
                     <MoneyInput
                       value={item.unitPrice}
                       onChange={(val) => onUnitPriceChange(item.productItemId, val)}
+                      disabled={priceLocked}
+                      aria-label={`Đơn giá ${item.name}`}
                       className="w-28 h-9 text-right text-base font-bold tabular-nums px-1.5 focus-visible:ring-primary"
                     />
                   </div>
+                  {negotiated && (
+                    <div className="mt-0.5 text-right text-xs text-muted-foreground">
+                      {priceLocked
+                        ? "Đang áp khuyến mãi: tính giá niêm yết"
+                        : `Niêm yết ${formatVND(raw.retailPrice)}`}
+                    </div>
+                  )}
                 </TableCell>
 
                 <TableCell>
@@ -193,6 +244,8 @@ export function CartItems({
                     <MoneyInput
                       value={item.discountAmount}
                       onChange={(val) => onDiscountChange(item.productItemId, val)}
+                      disabled={priceLocked}
+                      aria-label={`Giảm giá ${item.name}`}
                       className={cn(
                         "w-24 h-9 text-right text-base font-bold text-red-500 tabular-nums px-1.5 focus-visible:ring-primary",
                         isOverDiscounted && "border-destructive",

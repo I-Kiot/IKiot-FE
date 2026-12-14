@@ -12,9 +12,9 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  /** Số chiếc đã quét / tối đa, hiện ở đầu dialog. */
+  /** Số chiếc đã quét / tối đa, hiện ở đầu dialog. Không có `max` (quầy: quét tới khi bấm Xong) thì không tự đóng. */
   scanned: number;
-  max: number;
+  max?: number;
   /** Gọi với nội dung QR vừa đọc; trả câu báo đã thêm hay bị từ chối. */
   onDetected: (code: string) => Promise<CameraScanFeedback>;
 };
@@ -30,7 +30,7 @@ const SAME_CODE_COOLDOWN_MS = 2500;
 export function SerialCameraDialog({ open, onOpenChange, title, scanned, max, onDetected }: Props) {
   // Đủ số chiếc thì tự đóng.
   useEffect(() => {
-    if (open && max > 0 && scanned >= max) onOpenChange(false);
+    if (open && max !== undefined && max > 0 && scanned >= max) onOpenChange(false);
   }, [open, scanned, max, onOpenChange]);
 
   return (
@@ -43,11 +43,11 @@ export function SerialCameraDialog({ open, onOpenChange, title, scanned, max, on
         <DialogHeader>
           <DialogTitle>Quét QR bằng camera</DialogTitle>
           <DialogDescription className="truncate">
-            {title} · Đã quét {scanned}/{max}
+            {title} · Đã quét {max === undefined ? scanned : `${scanned}/${max}`}
           </DialogDescription>
         </DialogHeader>
         {/* Nội dung dialog bị gỡ khi đóng: mỗi lần mở là một lần bật camera và state mới. */}
-        <CameraView onDetected={onDetected} />
+        <CameraView onDetected={onDetected} autoClose={max !== undefined} />
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
             Xong
@@ -67,7 +67,7 @@ function cameraUnavailableReason(): string | null {
   return null;
 }
 
-function CameraView({ onDetected }: { onDetected: Props["onDetected"] }) {
+function CameraView({ onDetected, autoClose }: { onDetected: Props["onDetected"]; autoClose: boolean }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [unavailable] = useState(cameraUnavailableReason);
   const [starting, setStarting] = useState(!unavailable);
@@ -160,7 +160,9 @@ function CameraView({ onDetected }: { onDetected: Props["onDetected"] }) {
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">
-          Đưa nhãn QR của từng chiếc vào khung. Quét liên tục, đủ số chiếc thì tự đóng.
+          {autoClose
+            ? "Đưa nhãn QR của từng chiếc vào khung. Quét liên tục, đủ số chiếc thì tự đóng."
+            : "Đưa nhãn QR của từng chiếc vào khung. Quét liên tục, xong thì bấm Xong."}
         </p>
       )}
     </>

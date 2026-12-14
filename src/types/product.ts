@@ -83,7 +83,7 @@ export interface ProductItemSupplier {
   phoneNumber?: string;
 }
 
-/** Món lá của combo làm riêng được (PRODUCT, sản phẩm bật "Có thể sản xuất"). */
+/** Món lá của combo: làm riêng được (`madeToOrderComponents`) hoặc theo dõi serial (`serialComponents`). */
 export interface MadeToOrderComponent {
   productItemId: string;
   sku: string | null;
@@ -114,6 +114,8 @@ export interface ProductItem {
   comboComponents?: ComboComponent[];
   /** Chỉ combo, chỉ trong `GET /products/search`: các món lá làm riêng được khi tạo đơn. Rỗng = không có nút làm riêng. */
   madeToOrderComponents?: MadeToOrderComponent[];
+  /** Chỉ combo, chỉ trong `GET /products/search`: các món lá theo dõi serial, quét được ở quầy (không bắt buộc). */
+  serialComponents?: MadeToOrderComponent[];
   // Tồn tại địa điểm đang xem (tổng stockDetails); không lọc địa điểm thì bằng stockAllLocations.
   stock?: number;
   // Tồn ở mọi chi nhánh / kho.

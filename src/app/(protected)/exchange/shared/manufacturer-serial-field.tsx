@@ -128,7 +128,7 @@ export function ManufacturerSerialField({ label, max, value, onChange, disabled 
             }}
           />
           <p className="text-xs text-muted-foreground">
-            {value.length}/{max} serial. Chiếc nào không có serial hãng thì hệ thống tự sinh mã.
+            Đã nhập {value.length}/{max} · Chiếc nào hãng không có serial thì bỏ qua, hệ thống tự sinh mã
           </p>
         </>
       )}
