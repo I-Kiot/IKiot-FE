@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select'
 import type { Customer } from '@/types/customer'
 import { COLUMN_LABELS } from '../../_constants/customer.constants'
+import { useCustomers } from '../../_context/customers-provider'
 
 type CustomersToolbarProps = {
   table: Table<Customer>
@@ -45,7 +46,8 @@ export function CustomersToolbar({
   onSpendingToChange,
 }: CustomersToolbarProps) {
   const genderFilter = table.getColumn('gender')?.getFilterValue() as string
-  const hasDebtFilter = table.getColumn('outstandingDebt')?.getFilterValue() === true
+  // "Còn nợ" lọc ở BE: bật/tắt thì tải lại danh sách, không lọc trên 100 khách đã tải.
+  const { hasDebtOnly, setHasDebtOnly } = useCustomers()
 
   return (
     <div className="flex items-center justify-between">
@@ -78,11 +80,11 @@ export function CustomersToolbar({
         </Select>
 
         <Button
-          variant={hasDebtFilter ? 'default' : 'outline'}
+          variant={hasDebtOnly ? 'default' : 'outline'}
           size="sm"
           className="h-9 cursor-pointer text-sm"
-          aria-pressed={hasDebtFilter}
-          onClick={() => table.getColumn('outstandingDebt')?.setFilterValue(hasDebtFilter ? undefined : true)}
+          aria-pressed={hasDebtOnly}
+          onClick={() => setHasDebtOnly(!hasDebtOnly)}
         >
           Còn nợ
         </Button>

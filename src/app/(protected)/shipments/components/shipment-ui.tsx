@@ -11,6 +11,7 @@ import {
   personName,
   SHIPMENT_STATUS_LABELS,
   type CarrierType,
+  type PaymentTerms,
   type Shipment,
   type ShipmentStatus,
   type ShipmentSummary,
@@ -47,10 +48,25 @@ export function formatVND(value: number): string {
   return VND.format(value);
 }
 
-/** "Còn phải thu" của một lần giao. */
-export function amountDueText(shipment: { status: string; order: { amountDue: number } }): string {
+/**
+ * "Còn phải thu" của một lần giao.
+ * Đơn công nợ có `amountDue` = 0 vì phần chưa trả thành nợ của khách, không phải vì đã thu,
+ * nên không được hiện "Đã thu" cho loại đơn này.
+ */
+export function amountDueText(shipment: {
+  status: string;
+  order: { amountDue: number; paymentTerms?: PaymentTerms };
+}): string {
   if (shipment.order.amountDue > 0) return formatVND(shipment.order.amountDue);
-  return shipment.status === "DELIVERED" ? "Đã thu" : "Không phải thu";
+
+  const delivered = shipment.status === "DELIVERED";
+  if (shipment.order.paymentTerms === "CREDIT") {
+    if (delivered) return "Ghi công nợ";
+    return "Không thu (đơn công nợ)";
+  }
+
+  if (delivered) return "Đã thu";
+  return "Không phải thu";
 }
 
 const STATUS_VARIANT: Record<ShipmentStatus, "info" | "warning" | "success" | "error" | "secondary" | "muted"> = {
