@@ -109,6 +109,7 @@ export const ERROR_MESSAGES = {
   OTP_INVALID: "Mã OTP không đúng",
   OTP_RESEND_TOO_SOON: "Bạn vừa yêu cầu mã, vui lòng đợi một lúc rồi gửi lại",
   OTP_TOO_MANY_ATTEMPTS: "Bạn đã nhập sai quá nhiều lần. Vui lòng yêu cầu mã mới",
+  TOO_MANY_REQUESTS: "Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút",
   OTP_SEND_FAILED: "Không gửi được mã OTP qua email. Vui lòng thử lại sau ít phút.",
   PASSWORD_CONFIRMATION_MISMATCH: "Mật khẩu nhập lại không khớp",
   PASSWORD_NOT_SET: "Tài khoản này chưa đặt mật khẩu",
