@@ -122,6 +122,13 @@ function HistoryTable({
                         {collection.status === "PAID" ? "Đã thu" : "Chờ thu"} ·{" "}
                         {METHOD_LABELS[collection.method] ?? collection.method}
                       </div>
+                      {/* Tiền mặt còn ở shipper hay chủ shop đã nhận; khoản không qua tay shipper thì không ghi. */}
+                      {collection.remittanceStatus === "PENDING" && (
+                        <div className="text-xs font-medium text-red-600 dark:text-red-400">Chưa nộp</div>
+                      )}
+                      {collection.remittanceStatus === "RECEIVED" && (
+                        <div className="text-xs text-emerald-600 dark:text-emerald-400">Đã nộp</div>
+                      )}
                     </>
                   ) : (
                     <span className="text-muted-foreground">–</span>

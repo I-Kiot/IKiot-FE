@@ -1101,6 +1101,8 @@ export interface ShipmentCollection {
   amount: number;
   /** PAID = đã thu; PENDING = QR đã tạo, chờ tiền về. */
   status: string;
+  /** PENDING = tiền mặt còn ở shipper (chưa nộp); RECEIVED = chủ shop đã nhận; NOT_APPLICABLE = không qua tay shipper. */
+  remittanceStatus: string;
 }
 
 /** Một dòng lịch sử giao của tôi. */
