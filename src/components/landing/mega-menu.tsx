@@ -6,11 +6,9 @@ import {
   Database,
   Building2,
   Rocket,
-  Zap,
   Package,
   Layout,
   Crown,
-  Palette,
 } from "lucide-react";
 
 const menuSections = [
@@ -81,25 +79,12 @@ const menuSections = [
     ],
   },
   {
-    title: "Dữ liệu & AI thông minh",
+    title: "Dữ liệu & Báo cáo",
     items: [
       {
         title: "Báo cáo thống kê",
         description: "Dashboard doanh thu, lãi lỗ tức thì & xuất báo cáo Excel",
         icon: Database,
-        href: "#features",
-      },
-      {
-        title: "Tổng hợp dữ liệu",
-        description: "Hợp nhất dữ liệu từ nhiều nguồn vận hành và API đối tác",
-        icon: Palette,
-        href: "#features",
-      },
-      {
-        title: "AI dự báo xu hướng",
-        description:
-          "Phân tích sản phẩm trend, xu hướng mua sắm, đưa ra lời khuyên nhập hàng",
-        icon: Zap,
         href: "#features",
       },
     ],

@@ -36,7 +36,7 @@ export function NavUser({
 }: {
   user: {
     name?: string | null;
-    email?: string | null;
+    roleLabel?: string | null;
     avatar?: string | null;
   };
   role?: string;
@@ -53,7 +53,7 @@ export function NavUser({
   };
 
   const name = user.name?.trim() || "";
-  const email = user.email || "";
+  const roleLabel = user.roleLabel || "-";
 
   const initials =
     name
@@ -82,7 +82,7 @@ export function NavUser({
               <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">{name}</span>
                 <span className="text-muted-foreground truncate text-xs">
-                  {email}
+                  {roleLabel}
                 </span>
               </div>
               <EllipsisVertical className="ml-auto size-4" />
@@ -101,7 +101,7 @@ export function NavUser({
                     <div className="grid flex-1 text-left text-sm leading-tight">
                       <span className="truncate font-medium">{name}</span>
                       <span className="text-muted-foreground truncate text-xs">
-                        {email}
+                        {roleLabel}
                       </span>
                     </div>
                   </div>

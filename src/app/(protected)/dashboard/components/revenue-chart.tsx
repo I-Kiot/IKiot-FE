@@ -18,12 +18,12 @@ import { formatCompactVND, formatNumber, formatVND } from "@/lib/stats-format";
 import { useAsyncData } from "../hooks/use-async-data";
 import { useOverview } from "./overview-provider";
 import { bucketLabel, bucketsOf, formatDayVi, type ResolvedRange } from "../shared/overview-range";
-import { CHART_ACCENT, TONE_TILE } from "../shared/tones";
+import { TONE_TILE } from "../shared/tones";
 
 const chartConfig = {
-  revenue: { label: "Doanh thu thuần", theme: CHART_ACCENT },
+  revenue: { label: "Doanh thu thuần", color: "var(--chart-1)" },
   previous: { label: "Kỳ trước", color: "var(--muted-foreground)" },
-  orders: { label: "Số đơn", theme: { light: "oklch(0.623 0.214 259.815)", dark: "oklch(0.707 0.165 254.624)" } },
+  orders: { label: "Số đơn", color: "var(--chart-2)" },
 } satisfies ChartConfig;
 
 const UNIT_LABELS: Record<RevenueGroupBy, string> = { hour: "giờ", day: "ngày", month: "tháng" };
@@ -248,11 +248,11 @@ export function RevenueChart({ showOrdersTab = false }: { showOrdersTab?: boolea
         {/* Chú thích bằng chữ + mẫu nét, không chỉ dựa vào màu. */}
         <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-4 rounded-sm bg-orange-500/70" aria-hidden />
+            <span className="h-2.5 w-4 rounded-sm bg-[var(--chart-1)] opacity-70" aria-hidden />
             Doanh thu thuần
           </span>
           <span className="flex items-center gap-1.5">
-            <span className="h-2.5 w-2.5 rounded-sm bg-blue-500/40" aria-hidden />
+            <span className="h-2.5 w-2.5 rounded-sm bg-[var(--chart-2)] opacity-40" aria-hidden />
             Số đơn (trục phải)
           </span>
           {showPrevious && (

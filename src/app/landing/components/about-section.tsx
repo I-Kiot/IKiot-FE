@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { CardDecorator } from "@/components/ui/card-decorator";
-import { Coins, Zap, ShieldCheck, Brain } from "lucide-react";
+import { Coins, Zap, ShieldCheck } from "lucide-react";
 
 const values = [
   {
@@ -25,12 +25,6 @@ const values = [
     description:
       "Dữ liệu tồn kho, giá bán và hóa đơn POS được đồng bộ chuẩn xác theo thời gian thực trên toàn chuỗi.",
   },
-  {
-    icon: Brain,
-    title: "Tư vấn thông minh AI",
-    description:
-      "Hệ thống tự động phân tích hành vi mua sắm, phát hiện lãi lỗ và cảnh báo nhập hàng cho chủ cửa hàng.",
-  },
 ];
 
 export function AboutSection() {
@@ -47,11 +41,11 @@ export function AboutSection() {
           <p className="text-lg text-muted-foreground mb-8">
             iKiot mang sứ mệnh đồng hành cùng các nhà bán lẻ tối ưu
             hóa quy trình quản trị, bán lẻ đa chi nhánh nhanh chóng và hiệu quả
-            hơn nhờ sức mạnh của dữ liệu lớn và trí tuệ nhân tạo.
+            hơn trên một nền tảng duy nhất.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-4 mb-12">
+        <div className="grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 xl:grid-cols-3 mb-12">
           {values.map((value, index) => (
             <Card key={index} className="group shadow-xs py-2">
               <CardContent className="p-8">
