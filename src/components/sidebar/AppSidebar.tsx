@@ -16,10 +16,11 @@ import {
 import { useAuthStore } from "@/store/auth-store";
 import { useShopProfileStore } from "@/store/shop-profile-store";
 import { getFilteredSidebar } from "./utils/get-sidebar";
+import { getUserRoleLabel } from "@/types/role";
 
 const defaultUserData = {
   name: "iKiot",
-  email: "store@example.com",
+  roleLabel: "-",
   avatar: "",
 };
 
@@ -30,7 +31,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     if (!user) {
       return defaultUserData;
     }
-    // Dòng 1 là họ tên, dòng 2 là số điện thoại đăng nhập (bắt buộc ở backend; email là tuỳ chọn).
+    // Dòng 1 là họ tên, dòng 2 là tên vai trò của tài khoản.
     const name =
       [user.profile?.lastName, user.profile?.firstName]
         .filter(Boolean)
@@ -40,7 +41,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       defaultUserData.name;
     return {
       name,
-      email: user.phoneNumber || user.email || "",
+      roleLabel: user.roleName?.trim() || getUserRoleLabel(user.role),
       avatar: user.profile?.avatarUrl || "",
     };
   }, [user]);

@@ -1,6 +1,76 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 
+/* Motion dùng chung cho các section của landing page. */
+.landing-reveal {
+  opacity: 0;
+  will-change: opacity, transform;
+  transition:
+    opacity 850ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 850ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.landing-reveal-up {
+  transform: translate3d(0, 72px, 0);
+}
+
+.landing-reveal-left {
+  transform: translate3d(-72px, 0, 0);
+}
+
+.landing-reveal-right {
+  transform: translate3d(72px, 0, 0);
+}
+
+.landing-reveal-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+
+@keyframes landing-child-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 28px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.landing-reveal-stagger > section > div > * {
+  opacity: 0;
+  transform: translate3d(0, 28px, 0);
+}
+
+.landing-reveal-stagger.landing-reveal-visible > section > div > * {
+  animation: landing-child-in 700ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.landing-reveal-stagger.landing-reveal-visible > section > div > *:nth-child(2) {
+  animation-delay: 90ms;
+}
+
+.landing-reveal-stagger.landing-reveal-visible > section > div > *:nth-child(3) {
+  animation-delay: 180ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-reveal,
+  .landing-reveal-visible {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .landing-reveal-stagger > section > div > *,
+  .landing-reveal-stagger.landing-reveal-visible > section > div > * {
+    opacity: 1;
+    transform: none;
+    animation: none;
+  }
+}
+
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

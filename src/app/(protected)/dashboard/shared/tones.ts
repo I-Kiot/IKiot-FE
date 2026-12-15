@@ -26,5 +26,3 @@ export const TONE_TEXT: Record<Tone, string> = {
   slate: "text-muted-foreground",
 };
 
-/** Màu nhấn của biểu đồ doanh thu (cam như ảnh thiết kế), có bản cho nền tối. */
-export const CHART_ACCENT = { light: "oklch(0.646 0.222 41.116)", dark: "oklch(0.75 0.183 55.934)" };

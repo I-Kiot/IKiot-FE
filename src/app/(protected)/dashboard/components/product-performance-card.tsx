@@ -79,7 +79,7 @@ export function ProductPerformanceCard() {
           <li key={row.id} className="flex items-center gap-3">
             <span
               className={`flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold tabular-nums ${
-                index === 0 && view !== "slow" ? "bg-orange-500 text-white" : "bg-muted text-muted-foreground"
+                index === 0 && view !== "slow" ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"
               }`}
             >
               {index + 1}
@@ -93,7 +93,7 @@ export function ProductPerformanceCard() {
               </div>
               {row.share !== null && (
                 <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-muted" aria-hidden>
-                  <div className="h-full rounded-full bg-orange-500/70" style={{ width: `${Math.max(row.share * 100, 4)}%` }} />
+                  <div className="h-full rounded-full bg-primary/70" style={{ width: `${Math.max(row.share * 100, 4)}%` }} />
                 </div>
               )}
               <p className="mt-0.5 text-xs tabular-nums text-muted-foreground">{row.secondary}</p>

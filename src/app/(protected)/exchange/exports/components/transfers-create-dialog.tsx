@@ -448,7 +448,7 @@ export function TransfersCreateDialog({ open, onOpenChange }: TransfersCreateDia
                   <Select
                     onValueChange={field.onChange}
                     value={field.value}
-                    disabled={isInboundRequest}
+                    disabled={isInboundRequest || !fromLocationId}
                   >
                     <FormControl>
                       <SelectTrigger className="cursor-pointer w-full">
@@ -461,7 +461,13 @@ export function TransfersCreateDialog({ open, onOpenChange }: TransfersCreateDia
                       ))}
                     </SelectContent>
                   </Select>
-                  {visibleToLocations.length === 0 && (
+                  {/* Chưa chọn nơi gửi thì danh sách nơi nhận rỗng là bình thường (ở "Tổng" nơi gửi không bị khoá),
+                      không phải "không có nơi nhận". */}
+                  {!fromLocationId && !isInboundRequest ? (
+                    <p className="text-xs text-muted-foreground">
+                      Chọn {dialogCopy.fromLabel.toLowerCase()} trước.
+                    </p>
+                  ) : visibleToLocations.length === 0 && (
                     <p className="text-xs text-amber-600">
                       {isWarehouseActor
                         ? 'Chưa có chi nhánh đích để chuyển từ kho hiện tại.'

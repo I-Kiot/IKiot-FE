@@ -98,7 +98,7 @@ export function DashboardHeader() {
             <ToggleGroupItem
               key={option.value}
               value={option.value}
-              className="cursor-pointer px-3 data-[state=on]:bg-orange-500/10 data-[state=on]:text-orange-700 dark:data-[state=on]:text-orange-300"
+              className="cursor-pointer px-3 data-[state=on]:bg-primary/10 data-[state=on]:text-primary"
             >
               {option.label}
             </ToggleGroupItem>
@@ -111,7 +111,7 @@ export function DashboardHeader() {
               variant="outline"
               className={
                 range.preset === "custom"
-                  ? "cursor-pointer border-orange-500/40 bg-orange-500/10 text-orange-700 dark:text-orange-300"
+                  ? "cursor-pointer border-primary/40 bg-primary/10 text-primary"
                   : "cursor-pointer"
               }
             >

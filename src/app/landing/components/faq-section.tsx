@@ -22,13 +22,7 @@ const faqItems: FaqItem[] = [
     value: 'item-2',
     question: 'iKiot có hỗ trợ kết nối với các thiết bị phần cứng POS có sẵn không?',
     answer:
-      'Có! POS của iKiot tương thích hoàn hảo với các thiết bị phổ biến hiện nay như máy in hóa đơn (K80, K57), máy quét mã vạch, ngăn kéo đựng tiền và máy POS cầm tay thông qua kết nối USB, Bluetooth hoặc Wifi.',
-  },
-  {
-    value: 'item-3',
-    question: 'Tính năng dự báo và lời khuyên nhập hàng bằng AI hoạt động ra sao?',
-    answer:
-      'Hệ thống AI của iKiot sẽ liên tục tổng hợp dữ liệu giao dịch bán hàng, lượng tồn kho thực tế, kết hợp với các dữ liệu thị trường bên ngoài. Từ đó, AI sử dụng các mô hình máy học dự đoán sản phẩm bán chạy (trend), tính toán thời gian hàng tồn còn lại và chủ động đưa ra khuyến nghị số lượng nhập hàng tối ưu cho bạn.',
+      'Có. Màn bán hàng tại quầy in hóa đơn qua máy in đã cài trên máy tính (K80, K57...) và nhận máy quét mã vạch dạng bàn phím để tìm sản phẩm hoặc quét serial.',
   },
   {
     value: 'item-4',
@@ -40,13 +34,13 @@ const faqItems: FaqItem[] = [
     value: 'item-5',
     question: 'Chi phí đăng ký dịch vụ của iKiot như thế nào?',
     answer:
-      'Chúng tôi cung cấp các gói dịch vụ cực kỳ dễ chịu chỉ từ 199.000đ/tháng. Không có chi phí ẩn, không mất phí cài đặt ban đầu và bạn có thể linh hoạt nâng cấp/hạ cấp gói dịch vụ bất kỳ lúc nào phù hợp với quy mô phát triển.',
+      'Chúng tôi cung cấp các gói dịch vụ với chi phí dễ chịu, xem chi tiết ở mục Bảng giá. Không có chi phí ẩn, không mất phí cài đặt ban đầu và bạn có thể linh hoạt nâng cấp/hạ cấp gói dịch vụ bất kỳ lúc nào phù hợp với quy mô phát triển.',
   },
   {
     value: 'item-6',
     question: 'Dữ liệu kinh doanh chuỗi cửa hàng của tôi có được bảo mật an toàn?',
     answer:
-      'iKiot đặt sự an toàn dữ liệu lên hàng đầu. Toàn bộ thông tin sản phẩm, khách hàng và giao dịch được mã hóa và lưu trữ trên hạ tầng đám mây an toàn, sao lưu tự động hàng ngày, đảm bảo hệ thống hoạt động liên tục 99.9%.',
+      'iKiot đặt sự an toàn dữ liệu lên hàng đầu. Toàn bộ thông tin sản phẩm, khách hàng và giao dịch được mã hóa và lưu trữ trên hạ tầng đám mây an toàn, sao lưu tự động hàng ngày.',
   },
 ]
 
@@ -60,7 +54,7 @@ const FaqSection = () => {
             Câu hỏi thường gặp
           </h2>
           <p className="text-lg text-muted-foreground">
-            Mọi điều bạn cần biết về hệ thống quản lý chuỗi iKiot, tính năng AI và cách thiết lập vận hành.
+            Mọi điều bạn cần biết về hệ thống quản lý chuỗi iKiot và cách thiết lập vận hành.
           </p>
         </div>
 

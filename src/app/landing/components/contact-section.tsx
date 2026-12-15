@@ -105,8 +105,8 @@ export function ContactSection() {
               </CardHeader>
               <CardContent>
                 <p className="text-muted-foreground mb-3">
-                  Xem chi tiết cách cài đặt POS, đồng bộ phần cứng in hóa đơn và
-                  quét mã vạch.
+                  Xem chi tiết cách bán hàng tại quầy, in hóa đơn và quét mã
+                  vạch.
                 </p>
                 <Button
                   variant="outline"
@@ -210,7 +210,7 @@ export function ContactSection() {
                           <FormLabel>Chủ đề cần tư vấn</FormLabel>
                           <FormControl>
                             <Input
-                              placeholder="Tư vấn gói chuỗi 3 cửa hàng, tích hợp AI, POS..."
+                              placeholder="Tư vấn gói chuỗi 3 cửa hàng, bán hàng tại quầy, giao hàng..."
                               {...field}
                             />
                           </FormControl>
