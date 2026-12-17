@@ -134,6 +134,7 @@ function OrderDraftForm({
   const [customerMode, setCustomerMode] = React.useState<"existing" | "new">("new");
   const [newName, setNewName] = React.useState("");
   const [newPhone, setNewPhone] = React.useState("");
+  const [newEmail, setNewEmail] = React.useState("");
   const [newGender, setNewGender] = React.useState<CustomerGender>("MALE");
   const [addedCustomer, setAddedCustomer] = React.useState<{
     orderId: string;
@@ -371,11 +372,17 @@ function OrderDraftForm({
     isNewCustomer && !/^[0-9+]{9,15}$/.test(newPhone.replace(/\s/g, ""))
       ? "Số điện thoại hợp lệ phải từ 9 đến 15 chữ số."
       : undefined;
+  // Email không bắt buộc: bỏ trống thì khách không nhận hoá đơn điện tử, nhưng đã gõ thì phải đúng dạng.
+  const newEmailError =
+    isNewCustomer && newEmail.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(newEmail.trim())
+      ? "Email không hợp lệ."
+      : undefined;
   const isHomeDelivery = fulfillment === "HOME_DELIVERY";
   const errors = {
     customer: customerError,
     newName: newNameError,
     newPhone: newPhoneError,
+    newEmail: newEmailError,
     branch: branchId ? undefined : "Chọn nơi bán.",
     assignee: assigneeId ? undefined : "Chọn người phụ trách đơn.",
     lines: lines.length > 0 ? undefined : "Đơn hàng cần ít nhất một mặt hàng.",
@@ -398,6 +405,7 @@ function OrderDraftForm({
     !errors.customer &&
     !errors.newName &&
     !errors.newPhone &&
+    !errors.newEmail &&
     !errors.branch &&
     !errors.assignee &&
     !errors.lines &&
@@ -538,6 +546,7 @@ function OrderDraftForm({
         newlyAdded = await customerApi.create({
           name: newName.trim(),
           phone: newPhone.replace(/\s/g, ""),
+          ...(newEmail.trim() ? { email: newEmail.trim() } : {}),
           gender: newGender,
           ...(fulfillment === "HOME_DELIVERY" && deliveryAddress.trim()
             ? { address: deliveryAddress.trim() }
@@ -782,6 +791,24 @@ function OrderDraftForm({
                     {show(errors.newPhone) && (
                       <p className="text-sm text-destructive">{errors.newPhone}</p>
                     )}
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label htmlFor="new-customer-email" className={sectionLabel}>
+                      Email
+                    </Label>
+                    <Input
+                      id="new-customer-email"
+                      type="email"
+                      inputMode="email"
+                      value={newEmail}
+                      onChange={(event) => setNewEmail(event.target.value)}
+                    />
+                    {show(errors.newEmail) && (
+                      <p className="text-sm text-destructive">{errors.newEmail}</p>
+                    )}
+                    <p className="text-xs text-muted-foreground">
+                      Có email thì hoá đơn điện tử được gửi cho khách khi giao hàng; bỏ trống thì không gửi.
+                    </p>
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label className={sectionLabel}>Giới tính</Label>
