@@ -50,6 +50,12 @@ export function ProductsImportDialog({ open, onOpenChange }: ProductsImportDialo
             ở cuối file. Bỏ trống nếu không có hàng ở đó. Mỗi địa điểm có số lượng tạo một phiếu điều chỉnh tồn kho
             đã hoàn tất (cần quyền duyệt điều chỉnh tại địa điểm đó).
           </li>
+          <li>
+            Serial: đặt <strong className="text-foreground">Theo dõi serial</strong> = Có cho hàng cần quản lý từng
+            chiếc; tồn đầu kỳ tự sinh mã. Hàng đã có serial của hãng thì điền ở trang{' '}
+            <strong className="text-foreground">Serial</strong> (mỗi dòng: SKU, Kho, Serial). Mã tự sinh không sửa
+            được về sau.
+          </li>
           <li>File không có ảnh - nhập xong, thêm ảnh cho hàng hóa và từng mặt hàng ngay trên màn hình này.</li>
           <li>
             Chỉ tạo hàng hóa mới, không nhập combo. Hướng dẫn chi tiết và ví dụ ở trang
