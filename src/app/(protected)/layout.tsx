@@ -125,7 +125,7 @@ export default function DashboardLayout({
               <SidebarInset className="h-svh min-w-0 overflow-hidden">
                   <SiteHeader />
                   {/* Chỉ vùng này cuộn: header đứng yên, thanh cuộn không lên tới header. */}
-                  <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                  <div ref={scrollRef} data-scroll-root className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="@container/main flex flex-1 flex-col gap-2">
                       <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
                         {children}
@@ -139,7 +139,7 @@ export default function DashboardLayout({
               <SidebarInset className="h-svh min-w-0 overflow-hidden">
                   <SiteHeader />
                   {/* Chỉ vùng này cuộn: header đứng yên, thanh cuộn không lên tới header. */}
-                  <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                  <div ref={scrollRef} data-scroll-root className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="@container/main flex flex-1 flex-col gap-2">
                       <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
                         {children}

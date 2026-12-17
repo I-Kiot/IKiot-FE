@@ -52,6 +52,8 @@ type ProductsContextType = {
   ensureSuppliersLoaded: () => void
   // Index SKU + mã hàng theo productId.
   skuSearchIndex: Map<string, string>
+  /** Tên các phiên bản theo productId (chữ thường, mỗi tên một dòng). */
+  variantNameIndex: Map<string, string>
   /** Số lần hàng hoá này được sửa thành công; panel mở rộng nạp lại chi tiết khi số này đổi. */
   detailVersionOf: (productId: string) => number
 }
@@ -77,6 +79,7 @@ export function ProductsProvider({
   const [categories, setCategories] = useState<Category[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [skuSearchIndex, setSkuSearchIndex] = useState<Map<string, string>>(new Map())
+  const [variantNameIndex, setVariantNameIndex] = useState<Map<string, string>>(new Map())
   // Theo từng productId, để sửa một hàng hoá chỉ nạp lại panel của đúng hàng đó.
   const [detailVersions, setDetailVersions] = useState<Record<string, number>>({})
   // Tăng mỗi lần tồn kho đổi ở tab khác: mọi panel đang mở nạp lại ngầm (không skeleton).
@@ -100,14 +103,23 @@ export function ProductsProvider({
       .listItems({ limit: 500, productType: screen.listTypes })
       .then((items) => {
         const index = new Map<string, string>()
+        const names = new Map<string, string>()
         for (const item of items) {
           const text = `${item.sku} ${item.productCode}`.toLowerCase()
           const existing = index.get(item.productId)
           index.set(item.productId, existing ? `${existing} ${text}` : text)
+          // Tách riêng khỏi index mã: tên có dấu cách, ghép vào sẽ làm hỏng khớp trọn mã.
+          const name = item.productName.toLowerCase()
+          const existingNames = names.get(item.productId)
+          names.set(item.productId, existingNames ? `${existingNames}\n${name}` : name)
         }
         setSkuSearchIndex(index)
+        setVariantNameIndex(names)
       })
-      .catch(() => setSkuSearchIndex(new Map()))
+      .catch(() => {
+        setSkuSearchIndex(new Map())
+        setVariantNameIndex(new Map())
+      })
   }, [screen.listTypes])
 
   // Tải địa điểm khi mở lần đầu.
@@ -195,6 +207,7 @@ export function ProductsProvider({
         suppliers,
         ensureSuppliersLoaded,
         skuSearchIndex,
+        variantNameIndex,
         detailVersionOf,
       }}
     >

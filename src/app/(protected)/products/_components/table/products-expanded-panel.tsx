@@ -31,6 +31,7 @@ import { ImageGalleryDialog } from "../image-gallery-dialog";
 import { ProductsItemDetailSheet } from "../dialogs/products-item-detail-sheet";
 import { CopyableText } from "../copyable-text";
 import { StockLocationsPopover } from "./stock-locations-popover";
+import { anchorElement } from "./list-snapshot";
 import { getCachedUser } from "@/lib/auth";
 import { useAuthStore } from "@/store/auth-store";
 import {
@@ -43,12 +44,24 @@ type ProductsExpandedPanelProps = {
   product: Product;
   isExpanded: boolean;
   isLastRow?: boolean;
+  /** Từ khoá tìm kiếm (chữ thường): phiên bản có SKU / mã hàng chứa nó được viền nổi bật. */
+  highlightTerm?: string;
+  /** Dòng đầu tiên tự mở khi tìm: cuộn tới phiên bản khớp đầu tiên. */
+  scrollToMatch?: boolean;
+  /** Quay lại từ trang chi tiết: đưa phiên bản này về đúng vị trí lúc bấm. */
+  restoreTo?: { itemId: string; offsetTop: number };
+  /** Bấm một link vào trang chi tiết phiên bản: bảng lưu vị trí để quay lại. */
+  onOpenDetail?: (itemId: string, element: HTMLElement) => void;
 };
 
 export function ProductsExpandedPanel({
   product,
   isExpanded,
   isLastRow,
+  highlightTerm = "",
+  scrollToMatch = false,
+  restoreTo,
+  onOpenDetail,
 }: ProductsExpandedPanelProps) {
   const { setOpen, setCurrentRow, screen, detailVersionOf, reloadProducts } =
     useProducts();
@@ -97,6 +110,7 @@ export function ProductsExpandedPanel({
     };
 
     let cancelled = false;
+    let finished = false;
     const fetchDetail = async () => {
       // Đổi nơi xem: số tồn trong khung trượt không còn đúng, đóng lại.
       if (isLocationChange) {
@@ -112,6 +126,7 @@ export function ProductsExpandedPanel({
       } catch {
         if (!cancelled) toast.error("Không tải được chi tiết hàng hoá");
       } finally {
+        finished = true;
         if (!cancelled && !isRefreshOnly) setLoading(false);
       }
     };
@@ -119,8 +134,66 @@ export function ProductsExpandedPanel({
     fetchDetail();
     return () => {
       cancelled = true;
+      // Bị huỷ giữa chừng (Strict Mode chạy effect hai lần lúc mount, hoặc deps đổi khi đang nạp):
+      // trả lại mốc cũ để lần chạy sau nạp lại thay vì tưởng đã nạp xong và kẹt ở skeleton.
+      if (!finished) {
+        fetchedRef.current = previous;
+        if (!isRefreshOnly) setLoading(false);
+      }
     };
   }, [isExpanded, product.id, locationKey, detailVersion]);
+
+  // Tên phiên bản chỉ tính khi tên hàng hoá không khớp (phiên bản thường mang tên hàng hoá).
+  const nameCounts = !product.name.toLowerCase().includes(highlightTerm);
+  const isMatch = (item: ProductItem) =>
+    highlightTerm !== "" &&
+    ([item.sku, item.productCode].some((code) =>
+      code?.toLowerCase().includes(highlightTerm),
+    ) ||
+      (nameCounts && item.productName.toLowerCase().includes(highlightTerm)));
+  const firstMatchId = detail?.items.find(isMatch)?.id;
+  const firstMatchRef = useRef<HTMLDivElement | null>(null);
+  // Mỗi từ khoá chỉ cuộn một lần: nạp lại chi tiết (sửa, tồn đổi ở tab khác) không kéo trang về đây nữa.
+  const scrolledTermRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!highlightTerm) {
+      scrolledTermRef.current = null;
+      return;
+    }
+    if (!scrollToMatch || !firstMatchId) return;
+    if (scrolledTermRef.current === highlightTerm) return;
+    // Chờ hiệu ứng mở dòng (300ms) xong, vị trí phiên bản mới đúng.
+    const timer = setTimeout(() => {
+      scrolledTermRef.current = highlightTerm;
+      firstMatchRef.current?.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+    }, 320);
+    return () => clearTimeout(timer);
+  }, [highlightTerm, scrollToMatch, firstMatchId]);
+
+  const restoreRef = useRef<HTMLDivElement | null>(null);
+  const restoredRef = useRef(false);
+  const restoreItemId = restoreTo?.itemId;
+  const restoreOffset = restoreTo?.offsetTop;
+  const restoreReady = detail?.items.some((i) => i.id === restoreItemId) ?? false;
+
+  useEffect(() => {
+    if (restoredRef.current || !restoreReady || restoreOffset === undefined) return;
+    let stop: (() => void) | undefined;
+    // Chờ hiệu ứng mở dòng (300ms) xong rồi mới đặt vị trí.
+    const timer = setTimeout(() => {
+      if (!restoreRef.current) return;
+      restoredRef.current = true;
+      stop = anchorElement(restoreRef.current, restoreOffset);
+    }, 320);
+    return () => {
+      clearTimeout(timer);
+      stop?.();
+    };
+  }, [restoreReady, restoreOffset]);
 
   const detailHref = (item: ProductItem) =>
     `${screen.path}/${product.id}/items/${item.id}`;
@@ -245,8 +318,27 @@ export function ProductsExpandedPanel({
         {detail?.items?.length ? (
           <div className="space-y-3">
             {detail.items.map((item) => (
-              <div key={item.id ?? item.sku}>
-                <div className="relative flex gap-6 rounded-lg px-4 pb-4">
+              <div
+                key={item.id ?? item.sku}
+                ref={(node) => {
+                  if (item.id === firstMatchId) firstMatchRef.current = node;
+                  if (item.id === restoreItemId) restoreRef.current = node;
+                }}
+                // Pha capture: các link bên trong tự chặn nổi bọt (stopPropagation) nên onClick ở đây không nhận được.
+                onClickCapture={(e) => {
+                  const link = (e.target as HTMLElement).closest("a");
+                  if (link?.getAttribute("href") === detailHref(item)) {
+                    onOpenDetail?.(item.id, e.currentTarget);
+                  }
+                }}
+              >
+                <div
+                  className={cn(
+                    "relative flex gap-6 rounded-lg px-4 pb-4",
+                    isMatch(item) &&
+                      "mb-1 bg-primary/5 pt-4 ring-2 ring-primary ring-offset-2 ring-offset-background",
+                  )}
+                >
                   <div className="absolute top-2 right-2 flex gap-1">
                     <Button
                       size="icon"
