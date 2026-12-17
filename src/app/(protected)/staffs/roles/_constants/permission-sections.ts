@@ -1,7 +1,7 @@
 // Nhóm quyền theo nghiệp vụ (2026-12-02): mỗi nghiệp vụ nằm trọn một nhóm, quyền dành cho quản lý
 // mang `level: 'manager'` thay vì bị tách sang một nhóm "Quản lý" riêng. Một ô có thể bật nhiều mã.
 import type { LucideIcon } from 'lucide-react'
-import { Factory, Package, ShoppingBag, Store, Truck, Users, Wallet } from 'lucide-react'
+import { BarChart3, Factory, Package, ShoppingBag, Store, Truck, Users, Wallet } from 'lucide-react'
 
 export type PermissionItem = {
   /** Các mã `resource:action` ô này bật/tắt cùng lúc. */
@@ -47,6 +47,39 @@ const PROMOTIONS_READ = ['promotions:read']
 const PRODUCTION_READ = ['production_requests:read']
 const STOCK_READ = ['stock_movement:read']
 const SUPPLIERS_READ = ['suppliers:read']
+
+/*
+ * Nhóm Báo cáo (2026-12-17): `reports:read` cũ mở mọi màn báo cáo một lượt, nay mỗi màn một quyền.
+ * Một route `/stats/*` nhận quyền của mọi màn gọi nó, nên bật một ô chỉ mở đúng màn đó.
+ */
+const REPORT_SECTION: PermissionSection = {
+  id: 'reports',
+  title: 'Báo cáo',
+  summary: 'Tổng quan, Thống kê và từng báo cáo trong menu Báo cáo.',
+  icon: BarChart3,
+  blocks: [
+    {
+      title: 'Tổng quan & Thống kê',
+      items: [
+        { keys: ['reports:dashboard'], label: 'Xem Tổng quan', level: 'manager' },
+        { keys: ['reports:statistics'], label: 'Xem Thống kê', level: 'manager' },
+      ],
+    },
+    {
+      title: 'Xem báo cáo',
+      items: [
+        { keys: ['reports:summary'], label: 'Tổng hợp', level: 'manager' },
+        { keys: ['reports:staff'], label: 'Nhân viên', level: 'manager' },
+        { keys: ['reports:sales_journal'], label: 'Sổ doanh thu', level: 'manager' },
+        // `cash_flows:read` mở `GET /cash-flows`, cùng dữ liệu với Sổ thu chi.
+        { keys: ['reports:cashflow', 'cash_flows:read'], label: 'Sổ thu chi', level: 'manager' },
+        { keys: ['reports:unreconciled'], label: 'Đối soát tiền', level: 'manager' },
+        { keys: ['reports:inventory_movement'], label: 'Nhập – xuất – tồn', level: 'manager' },
+        { keys: ['reports:debts'], label: 'Công nợ', level: 'manager' },
+      ],
+    },
+  ],
+}
 
 export const PERMISSION_SECTIONS: PermissionSection[] = [
   {
@@ -125,7 +158,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
   {
     id: 'cash',
     title: 'Thu ngân & tiền',
-    summary: 'Két tiền, ca thu ngân, tiền shipper nộp lại, sổ thu chi và công nợ.',
+    summary: 'Két tiền, ca thu ngân, tiền shipper nộp lại và trả công nợ.',
     icon: Wallet,
     blocks: [
       {
@@ -158,18 +191,13 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
         ],
       },
       {
-        title: 'Tiền & báo cáo',
+        title: 'Tiền',
         items: [
           {
             keys: ['orders:confirm_cash'],
             label: 'Xác nhận tiền shipper nộp lại',
             hint: 'Bước cuối của đơn thu tiền mặt khi giao',
             requires: ORDERS_READ,
-            level: 'manager',
-          },
-          {
-            keys: ['reports:read', 'cash_flows:read'],
-            label: 'Xem Tổng quan và Sổ thu chi',
             level: 'manager',
           },
           {
@@ -182,6 +210,7 @@ export const PERMISSION_SECTIONS: PermissionSection[] = [
       },
     ],
   },
+  REPORT_SECTION,
   {
     id: 'shipping',
     title: 'Vận chuyển & kho',

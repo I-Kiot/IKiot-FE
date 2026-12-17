@@ -217,9 +217,9 @@ export function NavMain({
     void fetchProductionNeed();
   }, [hasProductionNeedEntry, fetchProductionNeed]);
 
-  // `GET /stats/unreconciled` cần `reports:read`; theo chi nhánh đang chọn như màn Đối soát.
+  // `GET /stats/unreconciled` cần `reports:unreconciled`; theo chi nhánh đang chọn như màn Đối soát.
   const refreshReconcile = useCallback(() => {
-    if (!hasReconcileEntry || !allows(getSessionRole(), "reports", "read")) return;
+    if (!hasReconcileEntry || !allows(getSessionRole(), "reports", "unreconciled")) return;
     const scope = parseLocationKey(locationKey);
     void fetchReconcileCount(scope?.locationType === "BRANCH" ? scope.locationId : undefined);
   }, [hasReconcileEntry, locationKey, fetchReconcileCount]);

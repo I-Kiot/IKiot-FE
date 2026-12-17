@@ -28,7 +28,7 @@ export const sidebarItems = {
     url: "/dashboard",
     icon: LayoutDashboard,
   },
-  // Nhóm Báo cáo, mọi mục cần `reports:read`.
+  // Nhóm Báo cáo, mỗi mục một quyền `reports:*` riêng (nav-leaf-permissions.ts).
   baoCao: {
     title: "Báo cáo",
     url: "#",
@@ -37,7 +37,7 @@ export const sidebarItems = {
       { title: "Tổng hợp", url: "/reports" },
       { title: "Nhân viên", url: "/reports/staff" },
       { title: "Sổ doanh thu", url: "/reports/sales-journal" },
-      // URL `/cashflow`, cần `reports:read`.
+      // URL `/cashflow`, cần `reports:cashflow`.
       { title: "Sổ thu chi", url: "/cashflow" },
       { title: "Đối soát tiền", url: "/reports/unreconciled" },
       { title: "Nhập – xuất – tồn", url: "/reports/inventory-movement" },
