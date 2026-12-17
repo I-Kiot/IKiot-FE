@@ -1286,6 +1286,10 @@ export interface OrderReturnLine {
   condition: ReturnCondition | null;
   location: LocationRef | null;
   note: string | null;
+  /** Các chiếc đã bán của dòng (đơn hoàn chờ nhận hoặc đang kiểm), để chọn chiếc nhận lại; chỉ có ở chi tiết. */
+  soldSerials?: { serialCode: string; serialSource: "GENERATED" | "MANUFACTURER" }[];
+  /** Các chiếc đã nhận lại khi đơn hoàn COMPLETED; chỉ có ở chi tiết. */
+  returnedSerials?: { serialCode: string; serialSource: "GENERATED" | "MANUFACTURER" }[];
 }
 
 export interface OrderReturn {
@@ -1326,7 +1330,13 @@ export interface CreateOrderReturnPayload {
 }
 
 export interface InspectOrderReturnPayload {
-  items: { orderItemId: string; condition: ReturnCondition; locationId?: string }[];
+  items: {
+    orderItemId: string;
+    condition: ReturnCondition;
+    locationId?: string;
+    /** Serial các chiếc nhận lại (SKU theo dõi từng chiếc); bỏ trống thì BE tự chọn trong các chiếc đã bán. */
+    serials?: string[];
+  }[];
   /** Bắt buộc khi đơn đang giữ tiền (thiếu thì BE trả ORDER_RETURN_REFUND_REQUIRED). */
   refund?: RefundInput;
 }
