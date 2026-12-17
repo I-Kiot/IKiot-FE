@@ -338,9 +338,26 @@ export interface LineProduction {
 }
 
 /** Dòng như `GET /orders/:id` trả về: thêm nơi xuất hàng và thông số đặt riêng. */
+export type OrderLineSerialStatus = "PACKED" | "SOLD" | "RETURNED";
+
+export const ORDER_LINE_SERIAL_STATUS_LABELS: Record<OrderLineSerialStatus, string> = {
+  PACKED: "Đã đóng gói",
+  SOLD: "Đã bán",
+  RETURNED: "Đã trả về",
+};
+
+/** Một chiếc gắn với dòng đơn, dựng từ lịch sử chiếc hàng. */
+export interface OrderLineSerial {
+  serialCode: string;
+  serialSource: "GENERATED" | "MANUFACTURER";
+  status: OrderLineSerialStatus;
+}
+
 export interface OrderDetailLine extends OrderLine {
   sourceLocation: (LocationRef & { type: SourceLocation["type"] }) | null;
   customization: OrderItemCustomization | null;
+  /** Chỉ dòng có chiếc theo dõi serial; thiếu ở BE cũ. */
+  serials?: OrderLineSerial[];
 }
 
 export interface StockCheck {

@@ -21,6 +21,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { type Invoice, PAYMENT_METHOD_MAP } from "./invoices-columns";
+import { serialGroups } from "./invoice-serials";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 
 interface InvoicesExpandedPanelProps {
@@ -122,6 +123,15 @@ export function InvoicesExpandedPanel({
                       </TableCell>
                       <TableCell className="font-medium text-sm">
                         {item.productName}
+                        {serialGroups(item.serials).map((group) => (
+                          <div
+                            key={group.label ?? ""}
+                            className="mt-0.5 text-xs font-normal text-muted-foreground"
+                          >
+                            {group.label ? `${group.label} · ` : ""}Serial:{" "}
+                            <span className="font-mono">{group.codes.join(", ")}</span>
+                          </div>
+                        ))}
                       </TableCell>
                       <TableCell className="text-right font-medium tabular-nums text-sm">
                         {item.quantity}

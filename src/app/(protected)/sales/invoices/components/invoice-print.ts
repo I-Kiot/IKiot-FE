@@ -1,5 +1,6 @@
 import { PAYMENT_METHOD_MAP, INVOICE_TYPE_LABELS, type Invoice } from "./invoices-columns";
 import { getShopProfile } from "@/store/shop-profile-store";
+import { serialGroups } from "./invoice-serials";
 
 const formatVND = (value: number) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
@@ -19,7 +20,12 @@ export function printInvoice(invoice: Invoice) {
       const total = item.lineTotal;
       return `<tr>
         <td class="center">${index + 1}</td>
-        <td>${escapeHtml(item.productName)}</td>
+        <td>${escapeHtml(item.productName)}${serialGroups(item.serials)
+          .map(
+            (group) =>
+              `<div class="serial">${group.label ? `${escapeHtml(group.label)} · ` : ""}Serial: ${escapeHtml(group.codes.join(", "))}</div>`,
+          )
+          .join("")}</td>
         <td class="right">${item.quantity}</td>
         <td class="right">${formatVND(item.unitPrice)}</td>
         <td class="right">${item.discountAmount > 0 ? `-${formatVND(item.discountAmount)}` : "-"}</td>
@@ -63,6 +69,7 @@ export function printInvoice(invoice: Invoice) {
       table { width: 100%; border-collapse: collapse; }
       th, td { border-bottom: 1px solid #ddd; padding: 6px 8px; text-align: left; font-size: 12px; }
       th { background: #f2f2f2; }
+      .serial { color: #555; font-size: 11px; margin-top: 2px; }
       .right { text-align: right; } .center { text-align: center; }
       .totals { margin-top: 14px; margin-left: auto; width: 320px; }
       .row { display: flex; justify-content: space-between; padding: 3px 0; }

@@ -68,6 +68,7 @@ function mapInvoice(dto: InvoiceDto): Invoice {
       // Phần giảm của cả dòng = giá gốc × số lượng - thành tiền.
       discountAmount: Math.max(0, gross - lineTotal),
       lineTotal,
+      serials: line.serials ?? [],
     };
   });
 
