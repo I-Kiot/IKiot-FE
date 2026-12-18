@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react'
 import { AxiosError } from 'axios'
 import { toast } from 'sonner'
-import { branchIdOf } from '@/lib/location-key'
+import { parseLocationKey } from '@/lib/location-key'
 import type { Promotion } from '@/types/promotion'
 import type { PromotionFormValues } from '../_types/promotion.types'
 import { promotionApi } from '@/lib/api/promotion'
@@ -55,7 +55,7 @@ export function usePromotionsMutations() {
 
   useEffect(() => {
     promotionApi
-      .getList({ limit: 100, branchId: branchIdOf(locationKey) })
+      .getList({ limit: 100, branchId: parseLocationKey(locationKey)?.locationId })
       .then((res) => res.data)
       .catch(() => {
         toast.error('Tải danh sách khuyến mãi thất bại')
