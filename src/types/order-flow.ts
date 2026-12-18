@@ -338,9 +338,26 @@ export interface LineProduction {
 }
 
 /** Dòng như `GET /orders/:id` trả về: thêm nơi xuất hàng và thông số đặt riêng. */
+export type OrderLineSerialStatus = "PACKED" | "SOLD" | "RETURNED";
+
+export const ORDER_LINE_SERIAL_STATUS_LABELS: Record<OrderLineSerialStatus, string> = {
+  PACKED: "Đã đóng gói",
+  SOLD: "Đã bán",
+  RETURNED: "Đã trả về",
+};
+
+/** Một chiếc gắn với dòng đơn, dựng từ lịch sử chiếc hàng. */
+export interface OrderLineSerial {
+  serialCode: string;
+  serialSource: "GENERATED" | "MANUFACTURER";
+  status: OrderLineSerialStatus;
+}
+
 export interface OrderDetailLine extends OrderLine {
   sourceLocation: (LocationRef & { type: SourceLocation["type"] }) | null;
   customization: OrderItemCustomization | null;
+  /** Chỉ dòng có chiếc theo dõi serial; thiếu ở BE cũ. */
+  serials?: OrderLineSerial[];
 }
 
 export interface StockCheck {
@@ -1269,6 +1286,10 @@ export interface OrderReturnLine {
   condition: ReturnCondition | null;
   location: LocationRef | null;
   note: string | null;
+  /** Các chiếc đã bán của dòng (đơn hoàn chờ nhận hoặc đang kiểm), để chọn chiếc nhận lại; chỉ có ở chi tiết. */
+  soldSerials?: { serialCode: string; serialSource: "GENERATED" | "MANUFACTURER" }[];
+  /** Các chiếc đã nhận lại khi đơn hoàn COMPLETED; chỉ có ở chi tiết. */
+  returnedSerials?: { serialCode: string; serialSource: "GENERATED" | "MANUFACTURER" }[];
 }
 
 export interface OrderReturn {
@@ -1309,7 +1330,13 @@ export interface CreateOrderReturnPayload {
 }
 
 export interface InspectOrderReturnPayload {
-  items: { orderItemId: string; condition: ReturnCondition; locationId?: string }[];
+  items: {
+    orderItemId: string;
+    condition: ReturnCondition;
+    locationId?: string;
+    /** Serial các chiếc nhận lại (SKU theo dõi từng chiếc); bỏ trống thì BE tự chọn trong các chiếc đã bán. */
+    serials?: string[];
+  }[];
   /** Bắt buộc khi đơn đang giữ tiền (thiếu thì BE trả ORDER_RETURN_REFUND_REQUIRED). */
   refund?: RefundInput;
 }

@@ -38,6 +38,7 @@ import { formatVND } from "@/lib/stats-format";
 import {
   RETURN_CONDITION_LABELS,
   type OrderReturn,
+  type OrderReturnLine,
   type RefundSuggestion,
   type ReturnCondition,
 } from "@/types/order-flow";
@@ -50,6 +51,11 @@ import {
 } from "../shared/return-display";
 import { useLiveHold } from "@/hooks/use-live-refresh";
 import { LiveChangeBanner } from "@/components/live-change-banner";
+import {
+  SerialScanField,
+  type SerialCheckResult,
+  type SerialSuggestion,
+} from "../../exchange/shared/serial-scan-field";
 
 interface ReturnDetailDialogProps {
   orderReturn: OrderReturn | null;
@@ -58,6 +64,32 @@ interface ReturnDetailDialogProps {
   onChanged: (updated: OrderReturn) => void;
   canInspect: boolean;
   canCancel: boolean;
+}
+
+type SerialUnit = NonNullable<OrderReturnLine["soldSerials"]>[number];
+
+/** Chọn chiếc nhận lại trong các chiếc đã bán của dòng: kiểm tại chỗ, không cần gọi BE. */
+function soldSerialCheck(sold: SerialUnit[]) {
+  return async (serial: string): Promise<SerialCheckResult> => {
+    const match = sold.find((unit) => unit.serialCode.toLowerCase() === serial.toLowerCase());
+    return match
+      ? { ok: true, serial: match.serialCode }
+      : { ok: false, message: `Serial ${serial} không thuộc các chiếc đã bán của dòng này` };
+  };
+}
+
+function soldSerialSuggest(sold: SerialUnit[], picked: string[]) {
+  return async (query: string): Promise<SerialSuggestion[]> => {
+    const term = query.trim().toLowerCase();
+    return sold
+      .filter((unit) => !picked.includes(unit.serialCode))
+      .filter((unit) => !term || unit.serialCode.toLowerCase().includes(term))
+      .slice(0, 20)
+      .map((unit) => ({
+        serial: unit.serialCode,
+        hint: unit.serialSource === "MANUFACTURER" ? "Serial hãng" : undefined,
+      }));
+  };
 }
 
 /** Chi tiết đơn trả: nhận hàng rồi kiểm từng dòng. */
@@ -74,15 +106,33 @@ export function ReturnDetailDialog({
   // Gợi ý hoàn tiền chỉ có ở chi tiết.
   const [fetchedSuggestion, setFetchedSuggestion] = React.useState<RefundSuggestion | null | undefined>(undefined);
   const [refundEdit, setRefundEdit] = React.useState<RefundDraft | null>(null);
+  // Serial nhận lại theo dòng (orderItemId); bỏ trống thì BE tự chọn trong các chiếc đã bán.
+  const [pickedSerials, setPickedSerials] = React.useState<Record<string, string[]>>({});
+  const [serialsBusy, setSerialsBusy] = React.useState(false);
+  // Danh sách đơn không mang serial; chúng chỉ có ở chi tiết nên nạp cùng lúc với gợi ý hoàn tiền.
+  const [fetchedSold, setFetchedSold] = React.useState<Record<string, SerialUnit[]>>({});
+  const [fetchedReturned, setFetchedReturned] = React.useState<Record<string, SerialUnit[]>>({});
   const needsSuggestion =
-    orderReturn?.status === "INSPECTING" && orderReturn.refundSuggestion === undefined;
+    orderReturn !== null &&
+    orderReturn.status !== "CANCELLED" &&
+    ((orderReturn.status === "INSPECTING" && orderReturn.refundSuggestion === undefined) ||
+      orderReturn.items.some(
+        (item) => item.soldSerials === undefined && item.returnedSerials === undefined,
+      ));
   const returnId = orderReturn?.id;
   React.useEffect(() => {
     if (!needsSuggestion || !returnId) return;
     let stale = false;
     orderReturnApi.getById(returnId).then(
       (fresh) => {
-        if (!stale) setFetchedSuggestion(fresh.refundSuggestion ?? null);
+        if (stale) return;
+        setFetchedSuggestion(fresh.refundSuggestion ?? null);
+        setFetchedSold(
+          Object.fromEntries(fresh.items.map((item) => [item.orderItemId, item.soldSerials ?? []])),
+        );
+        setFetchedReturned(
+          Object.fromEntries(fresh.items.map((item) => [item.orderItemId, item.returnedSerials ?? []])),
+        );
       },
       (error) => {
         if (stale) return;
@@ -178,11 +228,26 @@ export function ReturnDetailDialog({
             </TableRow>
           </TableHeader>
           <TableBody>
-            {current.items.map((item) => (
-              <TableRow key={item.id}>
+            {current.items.map((item) => {
+              const sold = item.soldSerials ?? fetchedSold[item.orderItemId] ?? [];
+              const returned = item.returnedSerials ?? fetchedReturned[item.orderItemId] ?? [];
+              const picked = pickedSerials[item.orderItemId] ?? [];
+              const canPick = current.status === "INSPECTING" && canInspect;
+              const pickSerials = canPick && sold.length > 0;
+              // Kiểm xong thì ghi các chiếc đã nhận lại; còn lại ghi các chiếc đã bán (trừ khi ô chọn đang hiện).
+              const listed = current.status === "COMPLETED" ? returned : canPick ? [] : sold;
+              const listedLabel = current.status === "COMPLETED" ? "Serial nhận lại" : "Serial đã bán";
+              return (
+              <React.Fragment key={item.id}>
+              <TableRow>
                 <TableCell>
                   <div className="font-medium">{item.productName ?? "—"}</div>
                   {item.sku && <div className="text-xs text-muted-foreground">{item.sku}</div>}
+                  {listed.length > 0 && (
+                    <div className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
+                      {listedLabel}: {listed.map((unit) => unit.serialCode).join(", ")}
+                    </div>
+                  )}
                   {item.note && <div className="text-xs text-muted-foreground">{item.note}</div>}
                 </TableCell>
                 <TableCell className="text-right">{item.quantity}</TableCell>
@@ -226,7 +291,29 @@ export function ReturnDetailDialog({
                   )}
                 </TableCell>
               </TableRow>
-            ))}
+              {pickSerials && (
+                <TableRow>
+                  <TableCell colSpan={3} className="pt-0">
+                    <SerialScanField
+                      label={`${item.productName ?? item.sku ?? "Dòng hàng"}${item.sku ? ` (${item.sku})` : ""}`}
+                      hideLabel
+                      max={item.quantity}
+                      value={picked}
+                      onChange={(next) =>
+                        setPickedSerials((prev) => ({ ...prev, [item.orderItemId]: next }))
+                      }
+                      check={soldSerialCheck(sold)}
+                      suggest={soldSerialSuggest(sold, picked)}
+                      placeholder="Quét hoặc chọn serial các chiếc nhận lại"
+                      hint={`Chọn chiếc khách trả (tối đa ${item.quantity}). Bỏ trống thì hệ thống tự chọn trong các chiếc đã bán.`}
+                      onBusyChange={setSerialsBusy}
+                    />
+                  </TableCell>
+                </TableRow>
+              )}
+              </React.Fragment>
+              );
+            })}
           </TableBody>
         </Table>
 
@@ -316,7 +403,7 @@ export function ReturnDetailDialog({
             <PermissionButton
               allowed={canInspect}
               permission="returns:inspect"
-              disabled={busy || !allJudged || suggestionPending || refundInvalid}
+              disabled={busy || !allJudged || suggestionPending || refundInvalid || serialsBusy}
               onClick={() =>
                 run(
                   () =>
@@ -324,6 +411,9 @@ export function ReturnDetailDialog({
                       items: current.items.map((item) => ({
                         orderItemId: item.orderItemId,
                         condition: verdicts[item.orderItemId],
+                        ...(pickedSerials[item.orderItemId]?.length
+                          ? { serials: pickedSerials[item.orderItemId] }
+                          : {}),
                       })),
                       ...(refundMax > 0 ? { refund: refundInputOf(refundDraft) } : {}),
                     }),

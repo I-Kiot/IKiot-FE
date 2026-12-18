@@ -681,8 +681,8 @@ export function ProductItemDetailBody({
                   {timeSection}
                 </div>
               </div>
-              {/* Số bán ra là số liệu báo cáo: cần quyền xem báo cáo như trang Thống kê. */}
-              {allows(role, "reports", "read") && (
+              {/* Số bán ra là số liệu báo cáo: cần quyền xem Thống kê (`reports:statistics`). */}
+              {allows(role, "reports", "statistics") && (
                 <ProductItemSalesChart itemId={item.id} />
               )}
             </div>

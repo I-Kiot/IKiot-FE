@@ -5,7 +5,10 @@ import { ImageAttachments } from "@/components/image-attachments";
 import { CustomizationChips } from "../../shared/customization-chips";
 import {
   ORDER_ITEM_STATUS_LABELS,
+  ORDER_LINE_SERIAL_STATUS_LABELS,
   OrderLine,
+  type OrderLineSerial,
+  type OrderLineSerialStatus,
   type OrderDetail,
   type OrderDetailLine,
   type OrderItemCustomization,
@@ -40,6 +43,33 @@ function CustomizationDetails({
           disabled
         />
       )}
+    </div>
+  );
+}
+
+const SERIAL_STATUS_VARIANT: Record<OrderLineSerialStatus, "secondary" | "success" | "warning"> = {
+  PACKED: "secondary",
+  SOLD: "success",
+  RETURNED: "warning",
+};
+
+/** Serial gắn với dòng và trạng thái hiện tại của từng chiếc. */
+function LineSerials({ serials }: { serials: OrderLineSerial[] }) {
+  return (
+    <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+      <span className="text-muted-foreground">Serial:</span>
+      {serials.map((serial) => (
+        <Badge
+          key={serial.serialCode}
+          variant={SERIAL_STATUS_VARIANT[serial.status]}
+          title={ORDER_LINE_SERIAL_STATUS_LABELS[serial.status]}
+          className="font-mono"
+        >
+          {serial.serialCode}
+          {serial.status !== "SOLD" &&
+            ` · ${ORDER_LINE_SERIAL_STATUS_LABELS[serial.status]}`}
+        </Badge>
+      ))}
     </div>
   );
 }
@@ -113,6 +143,9 @@ export function OrderLinesCard({ order }: { order: OrderDetail }) {
                         {line.returnedQuantity > 0 &&
                           ` · đã hoàn ${line.returnedQuantity}`}
                       </div>
+                      {line.serials && line.serials.length > 0 && (
+                        <LineSerials serials={line.serials} />
+                      )}
                       {line.production.progress.length > 0 && (
                         <div className="mt-1">
                           <div className="text-xs text-muted-foreground">

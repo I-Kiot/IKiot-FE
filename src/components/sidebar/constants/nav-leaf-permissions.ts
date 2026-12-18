@@ -7,17 +7,16 @@ import { allows } from "./role-permissions";
 type PermissionPair = readonly [string, string];
 
 const LEAF_NAV_PERMISSION: Record<string, PermissionPair | readonly PermissionPair[]> = {
-  // Cần `reports:read`.
-  "/dashboard": ["reports", "read"],
-  "/reports": ["reports", "read"],
-  // Các mục báo cáo và thống kê cần `reports:read`.
-  "/reports/staff": ["reports", "read"],
-  "/reports/sales-journal": ["reports", "read"],
-  "/reports/unreconciled": ["reports", "read"],
-  "/reports/inventory-movement": ["reports", "read"],
-  "/reports/debts": ["reports", "read"],
-  "/statistics": ["reports", "read"],
-  "/cashflow": ["reports", "read"],
+  // Mỗi màn báo cáo một quyền riêng (tách khỏi `reports:read` 2026-12-17).
+  "/dashboard": ["reports", "dashboard"],
+  "/statistics": ["reports", "statistics"],
+  "/reports": ["reports", "summary"],
+  "/reports/staff": ["reports", "staff"],
+  "/reports/sales-journal": ["reports", "sales_journal"],
+  "/cashflow": ["reports", "cashflow"],
+  "/reports/unreconciled": ["reports", "unreconciled"],
+  "/reports/inventory-movement": ["reports", "inventory_movement"],
+  "/reports/debts": ["reports", "debts"],
   // `/workshop/*` cần `production:deliver`, BE tự cấp cho tài khoản gắn xưởng.
   "/workshop": ["production", "deliver"],
   // `/shipper` chỉ dành cho người giao: STAFF có vai trò tích "Là shipper" (`shipments:deliver`).
