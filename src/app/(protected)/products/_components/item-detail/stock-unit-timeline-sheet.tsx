@@ -220,7 +220,7 @@ export function StockUnitTimelineSheet({
               </div>
               {detail.order && (
                 <div className="flex items-center justify-between">
-                  <span className="text-muted-foreground">May cho đơn</span>
+                  <span className="text-muted-foreground">Đóng gói cho đơn</span>
                   {allows(role, "orders", "read") ? (
                     <Link
                       href={`/sales/orders/${detail.order.id}`}

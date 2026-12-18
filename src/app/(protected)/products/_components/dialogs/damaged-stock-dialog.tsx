@@ -158,7 +158,7 @@ export function DamagedStockDialog({
                   </SelectItem>
                   {customUnits.map((unit) => (
                     <SelectItem key={unit.orderItemId} value={unit.orderItemId}>
-                      Chiếc may riêng cho đơn {unit.orderCode || "?"} ({unit.quantity})
+                      Chiếc làm riêng cho đơn {unit.orderCode || "?"} ({unit.quantity})
                     </SelectItem>
                   ))}
                 </SelectContent>

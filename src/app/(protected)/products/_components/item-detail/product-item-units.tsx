@@ -387,7 +387,7 @@ export function ProductItemUnits({
                     {formatDateTime(unit.lot.receivedAt)}
                     {unit.order && (
                       <span className="ml-1 text-muted-foreground">
-                        · may cho đơn {unit.order.code}
+                        · đóng gói cho đơn {unit.order.code}
                       </span>
                     )}
                   </TableCell>
