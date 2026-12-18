@@ -1,6 +1,7 @@
 import { PAYMENT_METHOD_MAP, INVOICE_TYPE_LABELS, type Invoice } from "./invoices-columns";
 import { getShopProfile } from "@/store/shop-profile-store";
 import { serialGroups } from "./invoice-serials";
+import { componentTitle } from "./invoice-components";
 
 const formatVND = (value: number) =>
   new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND" }).format(value);
@@ -20,7 +21,16 @@ export function printInvoice(invoice: Invoice) {
       const total = item.lineTotal;
       return `<tr>
         <td class="center">${index + 1}</td>
-        <td>${escapeHtml(item.productName)}${serialGroups(item.serials)
+        <td>${escapeHtml(item.productName)}${item.components
+          .map(
+            (component) =>
+              `<div class="serial">- ${escapeHtml(componentTitle(component))} x${Math.abs(component.quantity)}${
+                component.serials.length > 0
+                  ? ` · Serial: ${escapeHtml(component.serials.map((serial) => serial.serialCode).join(", "))}`
+                  : ""
+              }</div>`,
+          )
+          .join("")}${(item.components.length > 0 ? [] : serialGroups(item.serials))
           .map(
             (group) =>
               `<div class="serial">${group.label ? `${escapeHtml(group.label)} · ` : ""}Serial: ${escapeHtml(group.codes.join(", "))}</div>`,

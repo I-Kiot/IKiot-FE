@@ -8,6 +8,7 @@ import {
   fetchPublicInvoice,
   type PublicInvoice,
 } from "@/lib/api/public-invoice";
+import { ComboComponentsAccordion } from "@/app/(protected)/sales/invoices/components/invoice-components";
 import { serialGroups } from "@/app/(protected)/sales/invoices/components/invoice-serials";
 
 const formatVND = (value: number) =>
@@ -142,7 +143,8 @@ export default function PublicInvoicePage() {
                 <td className="p-2 text-center">{index + 1}</td>
                 <td className="p-2">
                   {line.description}
-                  {serialGroups(line.serials).map((group) => (
+                  <ComboComponentsAccordion components={line.components ?? []} />
+                  {(line.components ?? []).length === 0 && serialGroups(line.serials).map((group) => (
                     <div
                       key={group.label ?? "single"}
                       className="mt-0.5 text-xs text-muted-foreground"

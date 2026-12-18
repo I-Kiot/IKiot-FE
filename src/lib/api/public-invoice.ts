@@ -1,5 +1,5 @@
 import axios from "axios";
-import type { InvoiceLineSerial, InvoiceType } from "@/types/invoice";
+import type { InvoiceLineComponent, InvoiceLineSerial, InvoiceType } from "@/types/invoice";
 
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3800";
 
@@ -31,6 +31,7 @@ export interface PublicInvoice {
       amount: number;
       discountAmount: number;
       serials: InvoiceLineSerial[];
+      components?: InvoiceLineComponent[];
     }[];
   };
 }
