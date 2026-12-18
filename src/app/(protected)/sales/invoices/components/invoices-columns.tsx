@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
-import type { InvoiceKind, InvoiceLineSerial, InvoiceStatus, InvoiceType } from "@/types/invoice";
+import type { InvoiceKind, InvoiceLineComponent, InvoiceLineSerial, InvoiceStatus, InvoiceType } from "@/types/invoice";
 import { printInvoice } from "./invoice-print";
 import { FULFILLMENT_TYPE_LABELS, type FulfillmentType } from "@/types/order-flow";
 
@@ -27,6 +27,8 @@ export interface InvoiceItem {
   /** Thành tiền dòng sau giảm, lấy thẳng từ hoá đơn - không tính lại để khỏi lệch số lẻ. */
   lineTotal: number;
   serials: InvoiceLineSerial[];
+  /** Món bên trong combo kèm serial; rỗng với dòng thường. */
+  components: InvoiceLineComponent[];
 }
 
 export interface Invoice {

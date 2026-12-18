@@ -69,6 +69,7 @@ function mapInvoice(dto: InvoiceDto): Invoice {
       discountAmount: Math.max(0, gross - lineTotal),
       lineTotal,
       serials: line.serials ?? [],
+      components: line.components ?? [],
     };
   });
 
