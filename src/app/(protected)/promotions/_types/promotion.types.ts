@@ -50,11 +50,12 @@ export const promotionFormSchema = z
         message: 'Chọn ít nhất một sản phẩm áp dụng',
       })
     }
-    if (data.startDate && data.endDate && new Date(data.endDate) <= new Date(data.startDate)) {
+    // Cho phép trùng ngày: khuyến mãi chạy từ 00:00 đến 23:59 của ngày đó.
+    if (data.startDate && data.endDate && new Date(data.endDate) < new Date(data.startDate)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ['endDate'],
-        message: 'Ngày kết thúc phải sau ngày bắt đầu',
+        message: 'Ngày kết thúc không được trước ngày bắt đầu',
       })
     }
   })
