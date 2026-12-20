@@ -513,6 +513,21 @@ export function ProductsExpandedPanel({
                         </div>
                       </div>
                     )}
+                    {/* Cài đặt chung của hàng hoá; combo và dịch vụ không bật được nên không hiện. */}
+                    {(product.productType ?? "PRODUCT") === "PRODUCT" && (
+                      <div className="flex flex-col gap-0.5">
+                        <span className="text-xs text-muted-foreground">
+                          Có thể sản xuất
+                        </span>
+                        <span>
+                          {product.isManufacturable ? (
+                            <Badge>Có</Badge>
+                          ) : (
+                            <Badge variant="outline">Không</Badge>
+                          )}
+                        </span>
+                      </div>
+                    )}
                     {item.itemType === "COMBO" &&
                     item.comboComponents?.length ? (
                       <div className="col-span-full flex flex-col gap-1.5">
