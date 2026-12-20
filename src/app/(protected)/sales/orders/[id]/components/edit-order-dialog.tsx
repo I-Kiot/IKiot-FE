@@ -23,13 +23,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { branchApi } from "@/lib/api/branch";
 import { depositChangeOf, getApiErrorBody, messageForCode, totalBelowPaidOf, type MoneyGap } from "@/lib/api/error-codes";
 import { orderJourneyApi } from "@/lib/api/order-journey";
 import { getCachedUser } from "@/lib/auth";
 import { allows } from "@/components/sidebar/constants/role-permissions";
 import { useLineStockAt } from "../../shared/use-line-stock-at";
-import type { LocationType } from "@/types/location";
 import {
   FULFILLMENT_TYPE_LABELS,
   type OrderDetail,
@@ -92,10 +90,6 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
   );
   const [shippingFee, setShippingFee] = React.useState(String(order.shippingFee));
   const [note, setNote] = React.useState(order.note ?? "");
-  const [branchSource, setBranchSource] = React.useState<{
-    id: string;
-    type: LocationType;
-  } | null>(null);
   const [paymentTerms, setPaymentTerms] = React.useState<PaymentTerms>(order.paymentTerms ?? "NORMAL");
   const [debtDueDate, setDebtDueDate] = React.useState(order.debtDueDate ?? "");
   const [depositGap, setDepositGap] = React.useState<MoneyGap | null>(null);
@@ -105,13 +99,15 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
 
   // Đơn chỉ đóng gói được khi xuất từ một nơi, nên dòng thêm mới theo nguồn hàng của các dòng đang có.
   const existingSource = order.items.find((line) => line.sourceLocation)?.sourceLocation ?? null;
-  const hasSource = existingSource !== null;
   // Đọc tồn của dòng thêm mới tại nguồn hàng của đơn.
   const [sourceOptions, setSourceOptions] = React.useState<SourceLocation[]>([]);
   const [pickedSourceId, setPickedSourceId] = React.useState<string | null>(null);
   const picked = sourceOptions.find((location) => location.id === pickedSourceId);
   const current = picked ?? existingSource;
-  const stockLocation = current ? { id: current.id, type: current.type } : branchSource;
+  // Đơn chưa có nguồn hàng thì lấy chính nơi bán.
+  const stockLocation = current
+    ? { id: current.id, type: current.type }
+    : { id: order.branch.id, type: "BRANCH" as const };
   // Đóng gói xong hàng đã khoá tại nơi cũ nên chỉ đổi được khi còn CONFIRMED.
   const sourceChanged = picked !== undefined && picked.id !== existingSource?.id;
 
@@ -132,27 +128,6 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
       stale = true;
     };
   }, [linesEditable]);
-
-  React.useEffect(() => {
-    if (!linesEditable || hasSource) return;
-    let stale = false;
-    branchApi
-      .getById(order.branch.id)
-      .then((branch) => {
-        if (stale) return;
-        setBranchSource(
-          branch.defaultFulfillmentLocationId
-            ? { id: branch.defaultFulfillmentLocationId, type: "WAREHOUSE" }
-            : { id: branch.id, type: "BRANCH" },
-        );
-      })
-      .catch(() => {
-        if (!stale) setBranchSource({ id: order.branch.id, type: "BRANCH" });
-      });
-    return () => {
-      stale = true;
-    };
-  }, [linesEditable, hasSource, order.branch.id]);
 
   const linesChanged = linesEditable && linesKey(lines) !== linesKey(initialLines);
   const pickup = fulfillmentType === "STORE_PICKUP";
@@ -216,7 +191,7 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
               quantity: line.quantity,
               unitPrice: line.unitPrice,
               discountAmount: line.discountAmount,
-              ...(!line.id && current ? { sourceLocationId: current.id } : {}),
+              ...(!line.id ? { sourceLocationId: stockLocation.id } : {}),
             })),
           }
         : {}),

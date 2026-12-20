@@ -13,7 +13,7 @@ import { formatVND, lineTotal, stockLevel } from "../shared/order-totals";
 import { cn } from "@/lib/utils";
 import type { OrderItemCustomization } from "@/types/order-flow";
 import type { MadeToOrderComponent } from "@/types/product";
-import type { OrderLineDraft } from "./order-lines-editor";
+import { UnreadStockBadge, type OrderLineDraft } from "./order-lines-editor";
 
 /** Đang sửa thông số của dòng nào; `component` có giá trị = một món trong combo của dòng đó. */
 type Customizing = { key: string; component?: MadeToOrderComponent };
@@ -94,7 +94,7 @@ export function OrderCartLines({
       {/* Mỗi dòng một thẻ, không dùng bảng: hàng làm riêng cần chỗ cho mọi thay đổi và ảnh. */}
       <ol className="flex flex-col gap-3">
         {lines.map((line, index) => {
-          const { level, missing } = stockLevel(line.stock, line.quantity);
+          const { level, missing } = stockLevel(line.stock ?? 0, line.quantity);
           // Chỉ combo có `madeToOrderComponents` (tìm kiếm chỉ trả trường này cho combo).
           const parts = line.madeToOrderComponents;
           const customizedParts = line.componentCustomizations ?? [];
@@ -127,6 +127,8 @@ export function OrderCartLines({
                       {/* Làm riêng = SKU mới, chưa có trên kệ nào: luôn phải đặt xưởng, tồn của SKU mẫu không liên quan. */}
                       {line.customization ? (
                         <Badge variant="warning">Cần đặt xưởng</Badge>
+                      ) : line.stock === null ? (
+                        <UnreadStockBadge failed={line.stockFailed} />
                       ) : level === "ENOUGH" ? (
                         <Badge variant="success">Đủ hàng</Badge>
                       ) : level === "SHORT" ? (

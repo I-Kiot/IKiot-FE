@@ -43,7 +43,6 @@ import type { MadeToOrderComponent } from "@/types/product";
 import { orderReturnApi } from "@/lib/api/order-return";
 import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
 import { orderJourneyApi } from "@/lib/api/order-journey";
-import { staffApi } from "@/lib/api/staff";
 import { orderApi, sellerLabel } from "@/lib/api/order";
 import type { SellerOption } from "@/types/order";
 import { getCachedUser } from "@/lib/auth";
@@ -72,13 +71,6 @@ import { useLineStockAt } from "../../shared/use-line-stock-at";
 
 type FulfillmentChoice = "HOME_DELIVERY" | "STORE_PICKUP";
 type DepositMethod = "CASH" | "BANK_TRANSFER";
-
-interface AssigneeOption {
-  id: string;
-  name: string;
-  /** Nơi làm việc; null là chủ shop, phụ trách được đơn ở mọi nơi. */
-  placeId: string | null;
-}
 
 const toNumber = (raw: string) => Math.max(0, Number(raw) || 0);
 
@@ -110,18 +102,18 @@ function OrderDraftForm({
     branchId: string;
     id: string;
   } | null>(null);
-  const [assignees, setAssignees] = React.useState<AssigneeOption[]>([]);
-  const [optionsReady, setOptionsReady] = React.useState(false);
 
   const [customer, setCustomer] = React.useState<PickedCustomer | null>(null);
   const [pickedAssigneeId, setAssigneeId] = React.useState("");
   // Nhân viên bán hàng: mặc định là người tạo đơn, chốt khi tạo.
   const [myId, setMyId] = React.useState("");
   const [pickedSellerId, setSellerId] = React.useState("");
-  // Người bán lấy từ `GET /orders/sellers` (chỉ cần `orders:create`), không từ `/users` như ô người phụ trách:
-  // nhân viên không có `users:read` vẫn chọn được người bán.
-  const [sellers, setSellers] = React.useState<SellerOption[]>([]);
-  const [sellersReady, setSellersReady] = React.useState(false);
+  // Người bán và người phụ trách dùng chung `GET /orders/sellers`: chủ shop + nhân viên của nơi bán,
+  // không cần `users:read`. Nhớ kèm nơi bán để không hiện danh sách của nơi cũ.
+  const [people, setPeople] = React.useState<{
+    branchId: string;
+    list: SellerOption[];
+  } | null>(null);
   const [fulfillment, setFulfillment] =
     React.useState<FulfillmentChoice>("HOME_DELIVERY");
   const [requestedDate, setRequestedDate] = React.useState("");
@@ -168,47 +160,6 @@ function OrderDraftForm({
 
   React.useEffect(() => {
     let stale = false;
-    const me = getCachedUser() as {
-      id?: string;
-      role?: string;
-      branchId?: string | null;
-      warehouseId?: string | null;
-      fullName?: string;
-      firstName?: string;
-      lastName?: string;
-    } | null;
-    staffApi
-      .getActiveForScheduleOptions()
-      .catch(() => [])
-      .then((staffList) => {
-        if (stale) return;
-        const staff = staffList.map((s) => ({
-          id: s.id,
-          name: s.fullName || s.phoneNumber,
-          placeId: s.warehouseId || s.branchId || "",
-        }));
-        // Tài khoản tạo đơn cũng có thể là người phụ trách (chủ shop không có trong danh sách nhân viên).
-        const mine: AssigneeOption[] =
-          me?.id && !staff.some((s) => s.id === me.id)
-            ? [
-                {
-                  id: me.id,
-                  name: `${me.fullName || [me.lastName, me.firstName].filter(Boolean).join(" ") || "Tôi"} (tôi)`,
-                  placeId: me.role === "TENANT_OWNER" ? null : me.warehouseId || me.branchId || "",
-                },
-              ]
-            : [];
-        setAssignees([...mine, ...staff]);
-        setMyId(me?.id ?? "");
-        setOptionsReady(true);
-      });
-    return () => {
-      stale = true;
-    };
-  }, []);
-
-  React.useEffect(() => {
-    let stale = false;
     orderJourneyApi
       .sourceLocations()
       .then((locations) => {
@@ -223,43 +174,37 @@ function OrderDraftForm({
   }, []);
 
   React.useEffect(() => {
+    if (!branchId) return;
     let stale = false;
     orderApi
-      .getSellers()
+      .getSellers(branchId)
       .catch(() => [] as SellerOption[])
       .then((list) => {
+        // Đổi nơi bán liên tục: bỏ danh sách về muộn của nơi cũ.
         if (stale) return;
-        setSellers(list);
-        setSellersReady(true);
+        setPeople({ branchId, list });
+        setMyId(getCachedUser()?.id ?? "");
       });
     return () => {
       stale = true;
     };
-  }, []);
+  }, [branchId]);
 
   const branch = branches.find((b) => b.id === branchId) ?? null;
-  // Chỉ người làm tại nơi bán mới phụ trách được đơn; đổi nơi bán thì người đã chọn ở nơi cũ bị bỏ chọn.
-  const assigneeOptions = assignees.filter(
-    (a) => a.placeId === null || a.placeId === branchId,
-  );
-  const assigneeId = assigneeOptions.some((a) => a.id === pickedAssigneeId)
-    ? pickedAssigneeId
-    : "";
-  // Nhân viên bán hàng chọn được ở mọi nơi làm việc.
-  const sellerId = pickedSellerId || myId;
-  const sellerOptions = sellers.map((seller) => ({
-    id: seller.id,
-    name: seller.id === myId ? `${sellerLabel(seller)} (tôi)` : sellerLabel(seller),
+  // Đổi nơi bán thì người đã chọn ở nơi cũ (không có trong danh sách mới) bị bỏ chọn.
+  const peopleReady = people !== null && people.branchId === branchId;
+  const personOptions = (peopleReady ? people.list : []).map((person) => ({
+    id: person.id,
+    name: person.id === myId ? `${sellerLabel(person)} (tôi)` : sellerLabel(person),
   }));
-  // Nơi xuất hàng mặc định: kho xuất mặc định của nơi bán, không có thì lấy chính nơi bán.
-  const defaultFulfillment = branch?.defaultFulfillmentLocationId;
+  const isListed = (id: string) => personOptions.some((person) => person.id === id);
+  const assigneeId = isListed(pickedAssigneeId) ? pickedAssigneeId : "";
+  // Người bán mặc định là người tạo đơn; người tạo không thuộc nơi bán thì để trống, bắt chọn.
+  const defaultSellerId = isListed(myId) ? myId : "";
+  const sellerId = isListed(pickedSellerId) ? pickedSellerId : defaultSellerId;
+  // Nguồn hàng mặc định là chính nơi bán; người bán vẫn đổi sang chi nhánh / kho khác được.
   const defaultSource = branch
-    ? defaultFulfillment
-      ? {
-          id: defaultFulfillment,
-          type: sourceOptions.find((location) => location.id === defaultFulfillment)?.type ?? ("WAREHOUSE" as const),
-        }
-      : { id: branch.id, type: branch.type ?? ("BRANCH" as const) }
+    ? { id: branch.id, type: branch.type ?? ("BRANCH" as const) }
     : null;
   const picked =
     pickedSource?.branchId === branchId
@@ -385,6 +330,7 @@ function OrderDraftForm({
     newEmail: newEmailError,
     branch: branchId ? undefined : "Chọn nơi bán.",
     assignee: assigneeId ? undefined : "Chọn người phụ trách đơn.",
+    seller: sellerId ? undefined : "Chọn nhân viên bán hàng.",
     lines: lines.length > 0 ? undefined : "Đơn hàng cần ít nhất một mặt hàng.",
     deposit: totals.depositError ?? undefined,
     requestedDate: isPastDate(requestedDate) ? PAST_DATE_MESSAGE : undefined,
@@ -408,6 +354,7 @@ function OrderDraftForm({
     !errors.newEmail &&
     !errors.branch &&
     !errors.assignee &&
+    !errors.seller &&
     !errors.lines &&
     !errors.deposit &&
     !errors.requestedDate &&
@@ -417,7 +364,7 @@ function OrderDraftForm({
 
   // Điền người nhận từ hồ sơ khách; sao chép đơn trả nếu có.
   React.useEffect(() => {
-    if (!replacementFor || !optionsReady) return;
+    if (!replacementFor) return;
     let stale = false;
     (async () => {
       try {
@@ -437,17 +384,8 @@ function OrderDraftForm({
           setCustomerMode("existing");
         }
         setBranchId(order.branch.id);
-        if (order.assignee) {
-          const person = {
-            id: order.assignee.id,
-            name: order.assignee.name,
-            placeId: order.branch.id,
-          };
-          setAssignees((prev) =>
-            prev.some((a) => a.id === person.id) ? prev : [person, ...prev],
-          );
-          setAssigneeId(person.id);
-        }
+        // Người cũ đã nghỉ hoặc chuyển nơi thì không có trong danh sách, ô tự để trống.
+        if (order.assignee) setAssigneeId(order.assignee.id);
         if (
           order.fulfillmentType === "HOME_DELIVERY" ||
           order.fulfillmentType === "STORE_PICKUP"
@@ -474,7 +412,7 @@ function OrderDraftForm({
                 name: line.productName ?? line.sku ?? "",
                 sku: line.sku ?? "",
                 retailPrice: line.listUnitPrice,
-                stock: 0,
+                stock: null,
                 isManufacturable: line.isManufacturable,
                 quantity: item.quantity,
                 unitPrice: line.unitPrice,
@@ -493,7 +431,7 @@ function OrderDraftForm({
     return () => {
       stale = true;
     };
-  }, [replacementFor, optionsReady, setBranchId]);
+  }, [replacementFor, setBranchId]);
 
   const handleCustomer = (next: PickedCustomer | null) => {
     setCustomer(next);
@@ -961,13 +899,13 @@ function OrderDraftForm({
               <Select
                 value={assigneeId}
                 onValueChange={setAssigneeId}
-                disabled={!optionsReady || !branch}
+                disabled={!peopleReady || !branch}
               >
                 <SelectTrigger className="w-full" aria-label="Người phụ trách">
                   <SelectValue placeholder={branch ? "Chọn người" : "Chọn nơi bán trước"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {assigneeOptions.map((a) => (
+                  {personOptions.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.name}
                     </SelectItem>
@@ -980,20 +918,23 @@ function OrderDraftForm({
             </div>
             <div className="space-y-1.5">
               <Label className={sectionLabel}>Nhân viên bán hàng</Label>
-              <Select value={sellerId} onValueChange={setSellerId} disabled={!sellersReady}>
+              <Select value={sellerId} onValueChange={setSellerId} disabled={!peopleReady || !branch}>
                 <SelectTrigger className="w-full" aria-label="Nhân viên bán hàng">
-                  <SelectValue placeholder="Chọn người" />
+                  <SelectValue placeholder={branch ? "Chọn người" : "Chọn nơi bán trước"} />
                 </SelectTrigger>
                 <SelectContent>
-                  {sellerOptions.map((a) => (
+                  {personOptions.map((a) => (
                     <SelectItem key={a.id} value={a.id}>
                       {a.name}
                     </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
+              {show(errors.seller) && (
+                <p className="text-sm text-destructive">{errors.seller}</p>
+              )}
               <p className="text-xs text-muted-foreground">
-                Mặc định là người tạo đơn; không sửa được sau khi tạo.
+                Mặc định là người tạo đơn nếu làm tại nơi bán; không sửa được sau khi tạo.
               </p>
             </div>
             <div className="grid gap-3 sm:grid-cols-2">

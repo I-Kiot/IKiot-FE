@@ -133,20 +133,25 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
   useEffect(() => {
     invoicesRef.current = invoices;
   }, [invoices]);
-  const [sellers, setSellers] = useState<SellerOption[]>([]);
+  // Nhớ kèm chi nhánh để không hiện người bán của chi nhánh cũ.
+  const [sellerList, setSellerList] = useState<{ branchId: string; list: SellerOption[] } | null>(null);
   // Tài khoản đang thu ngân đã là lựa chọn mặc định "Tôi", không lặp lại trong danh sách.
   const [myUserId] = useState(() => getCachedUser()?.id ?? "");
 
   useEffect(() => {
+    if (!salesBranchId) return;
     let stale = false;
     orderApi
-      .getSellers()
-      .then((list) => !stale && setSellers(list))
-      .catch(() => !stale && setSellers([]));
+      .getSellers(salesBranchId)
+      .then((list) => !stale && setSellerList({ branchId: salesBranchId, list }))
+      // Không tải được thì chỉ còn "Tôi"; BE vẫn kiểm người bán khi ghi đơn.
+      .catch(() => !stale && setSellerList(null));
     return () => {
       stale = true;
     };
-  }, []);
+  }, [salesBranchId]);
+  const sellersReady = sellerList !== null && sellerList.branchId === salesBranchId;
+  const sellers = sellersReady ? sellerList.list : [];
   const [sepayNotLinked, setSepayNotLinked] = useState(false);
 
   // Không đọc được thì để nguyên: BE vẫn từ chối phát QR khi chưa liên kết.
@@ -282,6 +287,11 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
   const activeInvoice = useMemo(() => {
     return invoices.find((inv) => inv.id === activeTabId) || invoices[0];
   }, [invoices, activeTabId]);
+
+  // Người bán đã chọn mà không thuộc chi nhánh đang bán (vừa đổi chi nhánh) thì quay về "Tôi".
+  const isSellerFromElsewhere =
+    sellersReady && !sellers.some((seller) => seller.id === activeInvoice.sellerId);
+  const chosenSellerId = isSellerFromElsewhere ? "" : activeInvoice.sellerId;
 
   const updateActiveInvoice = (updates: Partial<InvoiceState>) => {
     setInvoices((prev) =>
@@ -697,7 +707,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     const payload = {
       customerId: activeInvoice.selectedCustomer?.id,
       branchId: resolvedBranchId,
-      ...(activeInvoice.sellerId ? { sellerId: activeInvoice.sellerId } : {}),
+      ...(chosenSellerId ? { sellerId: chosenSellerId } : {}),
       paymentMethod: activeInvoice.paymentMethod,
       // Giảm giá theo cái nhân số lượng thành giảm cả dòng.
       items: pricedItems.map((item) => ({
@@ -723,7 +733,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
       createdAt: createdOrder.createdAt || new Date().toISOString(),
       branchName: branches.find((b) => b.id === resolvedBranchId)?.name || "Chi nhánh chính",
       sellerName: (() => {
-        const chosen = sellers.find((seller) => seller.id === activeInvoice.sellerId);
+        const chosen = sellers.find((seller) => seller.id === chosenSellerId);
         return chosen ? sellerLabel(chosen) : getCachedUser()?.full_name || "Quản trị viên (Admin)";
       })(),
       customer: activeInvoice.selectedCustomer,
@@ -930,7 +940,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
                 <div className="space-y-1.5">
                   <Label className="font-semibold text-base text-muted-foreground">Nhân viên bán hàng</Label>
                   <Select
-                    value={activeInvoice.sellerId || SELF_SELLER}
+                    value={chosenSellerId || SELF_SELLER}
                     onValueChange={(value) =>
                       updateActiveInvoice({ sellerId: value === SELF_SELLER ? "" : value })
                     }
