@@ -567,7 +567,7 @@ export default function CashDrawerDetailPage() {
                 )}
                 <div className="space-y-1.5 bg-muted/45 rounded-xl p-4 border">
                   <span className="text-xs text-muted-foreground font-semibold flex items-center gap-1">
-                    <User className="h-3.5 w-3.5 text-primary" /> Người đang giữ két
+                    <User className="h-3.5 w-3.5 text-primary" /> {isOpen ? "Người đang giữ két" : "Người giữ két cuối"}
                   </span>
                   <div className="text-lg font-bold text-foreground">
                     {currentStaffName}

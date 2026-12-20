@@ -15,6 +15,8 @@ import { PermissionButton } from "@/components/permission-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { TableBody, TableCell, TableHead, TableHeader, TableRow, Table } from "@/components/ui/table";
+import { DataTableEmpty } from "@/components/data-table/data-table-empty";
 import {
   Dialog,
   DialogContent,
@@ -58,6 +60,92 @@ const personName = (ref?: CashDrawerUserRef | null) =>
 
 const formatClock = (iso: string | null) =>
   iso ? new Date(iso).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : "";
+
+const BRANCH_COLUMN_COUNT = 5;
+
+/** Nhãn và màu trạng thái két hôm nay của một chi nhánh. */
+function drawerBadge(today: CashDrawerToday | null) {
+  if (today?.state === "CLOSED_TODAY") {
+    return { label: "ĐÃ CHỐT", className: "bg-sky-500/10 text-sky-700 border-sky-500/20" };
+  }
+  if (today?.state === "OPEN" && today.overdue) {
+    return { label: "QUÊN CHỐT", className: "bg-red-500/10 text-red-600 border-red-500/20" };
+  }
+  if (today?.state === "OPEN") {
+    return { label: "ĐANG MỞ", className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" };
+  }
+  return { label: "CHƯA MỞ", className: "bg-neutral-100 text-neutral-500 border-neutral-200" };
+}
+
+/** Một dòng chi nhánh trong bảng két hôm nay (chủ shop xem tất cả chi nhánh). */
+function BranchDrawerRow({
+  branch,
+  today,
+  isSessionLoading,
+  isOpening,
+  onView,
+  onOpen,
+}: {
+  branch: Branch;
+  today: CashDrawerToday | null;
+  isSessionLoading: boolean;
+  isOpening: boolean;
+  onView: (sessionId: string) => void;
+  onOpen: () => void;
+}) {
+  const badge = drawerBadge(today);
+
+  let person = "";
+  let closedTime = "";
+  if (today?.state === "OPEN") {
+    person = personName(today.holder);
+  }
+  if (today?.state === "CLOSED_TODAY") {
+    person = personName(today.closedBy);
+    closedTime = formatClock(today.closedAt);
+  }
+
+  // Đang mở hay đã chốt hôm nay đều vào phiên; chỉ "chưa mở" mới mở két.
+  let action = (
+    <Button size="sm" variant="outline" disabled={isSessionLoading || isOpening} onClick={onOpen}>
+      {isOpening ? <Loader2 className="h-3 w-3 animate-spin me-1" /> : null}
+      {isOpening ? "Đang tải..." : "Mở két"}
+    </Button>
+  );
+  if (today && today.state !== "NOT_OPENED") {
+    const { sessionId } = today;
+    action = (
+      <Button size="sm" variant="ghost" className="text-primary" onClick={() => onView(sessionId)}>
+        {today.state === "CLOSED_TODAY" ? "Xem phiên đã chốt" : "Xem chi tiết"}
+        <ArrowRight className="h-3 w-3 ms-1" />
+      </Button>
+    );
+  }
+
+  return (
+    <TableRow>
+      <TableCell className="whitespace-normal">
+        <div className="flex items-center gap-2 font-semibold">
+          <Store className="h-4 w-4 text-primary shrink-0" />
+          {branch.name}
+        </div>
+        {branch.address && <p className="text-xs text-muted-foreground mt-1">{branch.address}</p>}
+      </TableCell>
+      <TableCell>
+        {isSessionLoading ? (
+          <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
+        ) : (
+          <Badge variant="secondary" className={`${badge.className} text-[10px] py-0 px-1.5 font-semibold`}>
+            {badge.label}
+          </Badge>
+        )}
+      </TableCell>
+      <TableCell>{person || "—"}</TableCell>
+      <TableCell className="tabular-nums">{closedTime || "—"}</TableCell>
+      <TableCell className="text-right">{action}</TableCell>
+    </TableRow>
+  );
+}
 
 export default function CashDrawersTodayPage() {
   const router = useRouter();
@@ -380,93 +468,38 @@ export default function CashDrawersTodayPage() {
         />
         <OverdueDrawerBanner />
 
-        <div className="mx-auto max-w-4xl w-full flex flex-col items-center justify-center text-center">
-          <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 w-full">
-            {branches.length === 0 ? (
-              <div className="col-span-full py-8 text-center text-sm text-muted-foreground">
-                Không tìm thấy chi nhánh nào hoạt động.
-              </div>
-            ) : (
-              branches.map((branch) => {
-                const state = branchSessions[branch.id];
-                const today = state?.today ?? null;
-                const isSessionLoading = state?.isLoading;
-                // Đang mở hay đã chốt hôm nay đều vào phiên; chỉ "chưa mở" mới mở két.
-                const sessionId = today && today.state !== "NOT_OPENED" ? today.sessionId : null;
-                const badge =
-                  today?.state === "OPEN"
-                    ? today.overdue
-                      ? { label: "QUÊN CHỐT", className: "bg-red-500/10 text-red-600 border-red-500/20" }
-                      : { label: "ĐANG MỞ", className: "bg-emerald-500/10 text-emerald-600 border-emerald-500/20" }
-                    : today?.state === "CLOSED_TODAY"
-                      ? { label: "ĐÃ CHỐT", className: "bg-sky-500/10 text-sky-700 border-sky-500/20" }
-                      : { label: "CHƯA MỞ", className: "bg-neutral-100 text-neutral-500 border-neutral-200" };
-
-                return (
-                  <Button
-                    key={branch.id}
-                    variant="outline"
-                    className="h-auto flex flex-col items-start gap-2 p-4 justify-between hover:border-primary hover:bg-primary/5 transition cursor-pointer"
-                    disabled={isSessionLoading || (openBranchId === branch.id && isStaffLoading)}
-                    onClick={() => {
-                      if (sessionId) {
-                        router.push(`/cash-drawers/${sessionId}`);
-                      } else {
-                        handleGridBranchClick(branch.id, branch.name);
-                      }
-                    }}
-                  >
-                    <div className="w-full flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <Store className="h-4 w-4 text-primary shrink-0" />
-                        <span className="font-semibold text-sm text-left line-clamp-1">
-                          {branch.name}
-                        </span>
-                      </div>
-                      {isSessionLoading ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" />
-                      ) : (
-                        <Badge
-                          variant="secondary"
-                          className={`${badge.className} text-[10px] py-0 px-1.5 font-semibold shrink-0`}
-                        >
-                          {badge.label}
-                        </Badge>
-                      )}
-                    </div>
-                    {branch.address && (
-                      <span className="text-xs text-muted-foreground text-left line-clamp-2 mt-1">
-                        {branch.address}
-                      </span>
-                    )}
-                    {today?.state === "CLOSED_TODAY" && (
-                      <span className="text-xs text-muted-foreground text-left">
-                        Chốt lúc {formatClock(today.closedAt)}
-                        {today.closedBy ? ` bởi ${personName(today.closedBy)}` : ""}
-                      </span>
-                    )}
-                    <div className="w-full flex justify-end items-center text-xs text-primary font-medium mt-3 gap-1">
-                      {sessionId ? (
-                        <>
-                          {today?.state === "CLOSED_TODAY" ? "Xem phiên đã chốt" : "Xem chi tiết"}{" "}
-                          <ArrowRight className="h-3 w-3" />
-                        </>
-                      ) : openBranchId === branch.id && isStaffLoading ? (
-                        <>
-                          <Loader2 className="h-3 w-3 animate-spin me-1 text-primary shrink-0" />{" "}
-                          Đang tải...
-                        </>
-                      ) : (
-                        <>
-                          Mở két <ArrowRight className="h-3 w-3" />
-                        </>
-                      )}
-                    </div>
-                  </Button>
-                );
-              })
-            )}
-          </div>
+        <div className="overflow-x-auto rounded-md border">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Chi nhánh</TableHead>
+                <TableHead>Trạng thái</TableHead>
+                <TableHead>Người giữ / người chốt</TableHead>
+                <TableHead>Giờ chốt</TableHead>
+                <TableHead className="text-right">Thao tác</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {branches.length === 0 && (
+                <DataTableEmpty
+                  columnCount={BRANCH_COLUMN_COUNT}
+                  title="Không tìm thấy chi nhánh nào hoạt động"
+                  description={null}
+                />
+              )}
+              {branches.map((branch) => (
+                <BranchDrawerRow
+                  key={branch.id}
+                  branch={branch}
+                  today={branchSessions[branch.id]?.today ?? null}
+                  isSessionLoading={branchSessions[branch.id]?.isLoading ?? false}
+                  isOpening={openBranchId === branch.id && isStaffLoading}
+                  onView={(sessionId) => router.push(`/cash-drawers/${sessionId}`)}
+                  onOpen={() => handleGridBranchClick(branch.id, branch.name)}
+                />
+              ))}
+            </TableBody>
+          </Table>
         </div>
 
         {/* Dialog Mở két đầu ngày - phải render trong khối này */}

@@ -228,17 +228,19 @@ export function MovementExpandedPanel({
   const canShipClosed = mode === "transfer" && isClosed && isSender;
 
   // Thao tác của phiếu nhập theo trạng thái.
+  // Phiếu nhập không có nơi gửi nên chỉ chủ shop bấm "Giao hàng" được, dù đang chọn địa điểm nào.
   const canShipImportPending =
     mode === "import" &&
     detail.movementType === "IMPORT" &&
     isPending &&
-    canActAsFromLocation;
+    isTenantOwner;
 
   const canReceiveTransit =
     mode === "import"
       ? detail.movementType === "IMPORT" &&
         canActAsToLocation &&
-        (isInTransit || (isPending && !canShipImportPending))
+        // Đơn chưa vận chuyển chỉ chủ shop nhận được (khớp BE).
+        (isInTransit || (isPending && isTenantOwner))
       : isInTransit && isReceiver;
 
   // Người nhận (toLocation) trả hàng: IN_TRANSIT (nhận rồi trả) hoặc đã RECEIVED.
@@ -269,6 +271,11 @@ export function MovementExpandedPanel({
       when: mode === "import" && isPending && !!detail.fromLocationId && !canActAsFromLocation,
       label: "Giao hàng",
       who: WHO_FROM,
+    },
+    {
+      when: mode === "import" && isPending && !isTenantOwner && canActAsToLocation,
+      label: "Nhận hàng",
+      who: 'Chỉ nhận được khi đơn đã chuyển sang "Đang vận chuyển". Chủ shop là người bấm "Giao hàng".',
     },
     {
       when: mode === "import" && isInTransit && !canActAsToLocation,
