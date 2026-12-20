@@ -26,7 +26,9 @@ export const ERROR_MESSAGES = {
   CASH_DRAWER_CLOSED_TODAY: "Chi nhánh đã chốt két hôm nay. Mỗi chi nhánh chỉ mở một két mỗi ngày",
   CASH_DRAWER_CONFLICT: "Ca quầy vừa thay đổi, vui lòng tải lại và thử lại",
   CASH_DRAWER_END_LOG_REQUIRED: "Nhân viên đang giữ quầy phải ghi phiếu kết ca cuối cùng trước khi chốt",
-  CASH_DRAWER_NONE_OPEN: "Không có ca quầy nào đang mở",
+  CASH_DRAWER_INSUFFICIENT: "Két không đủ tiền mặt cho khoản chi này. Nạp thêm tiền vào két rồi thử lại",
+  CASH_DRAWER_LOCATION_INVALID: "Chỉ chi nhánh mới có két tiền. Chọn két của chi nhánh hoặc quỹ chủ shop",
+  CASH_DRAWER_NONE_OPEN: "Chi nhánh chưa mở két. Mở két trước khi chi tiền mặt",
   CASH_DRAWER_NOT_FOUND: "Không tìm thấy ca quầy",
   CASH_DRAWER_NOT_HOLDER: "Chỉ nhân viên đang giữ quầy mới ghi được phiếu ca",
   CASH_DRAWER_NOT_CLOSED: "Két chưa chốt nên không mở lại được",
@@ -478,6 +480,11 @@ interface ApiErrorBody {
   attemptsLeft?: number;
   /** `OTP_RESEND_TOO_SOON`: số giây phải đợi để gửi lại. */
   retryAfterSeconds?: number;
+  /** `CASH_DRAWER_INSUFFICIENT`: két còn, cần, thiếu bao nhiêu. Đọc qua `drawerShortageOf`. */
+  sessionId?: string;
+  balance?: number;
+  required?: number;
+  shortfall?: number;
   /** `STORAGE_NODE_*` (sơ đồ kho): mã vị trí bị chặn và vị trí nó đè lên. */
   nodeCode?: string;
   conflictCode?: string;

@@ -98,6 +98,20 @@ export interface FinalizeSessionPayload {
   note?: string;
 }
 
+export interface TopUpSessionPayload {
+  amount: number;
+  reason: string;
+}
+
+/** Một lần nạp thêm tiền vào két đang mở. */
+export interface CashDrawerTopUp {
+  id: string;
+  at: string;
+  amount: number;
+  description: string | null;
+  createdBy: CashDrawerUserRef | null;
+}
+
 /** Tiền lẻ phiên trước để lại, `GET /cash-drawer-sessions/opening-hint`. */
 export interface OpeningHint {
   branchId: string;
@@ -111,7 +125,12 @@ export interface CashDrawerReconciliation {
   cashIn: number;
   cashOut: number;
   netCash: number;
-  /** Số sổ: tiền đầu ca + thu − chi tiền mặt qua két trong phiên. */
+  /** Chủ nạp thêm giữa ca (chuyển quỹ Chủ → Két), không nằm trong `cashIn`. */
+  topUp: number;
+  topUps: CashDrawerTopUp[];
+  /** Tiền đang có trong két (tính từ lần đếm gần nhất); null khi đã chốt. */
+  currentBalance: number | null;
+  /** Số sổ: tiền đầu ca + nạp thêm + thu − chi tiền mặt qua két trong phiên. */
   expectedClosing: number;
   countedClosing: number | null;
   variance: number | null;
@@ -135,6 +154,7 @@ export interface CashSegment {
   closingCount: number | null;
   cashIn: number;
   cashOut: number;
+  topUp: number;
   expected: number;
   variance: number | null;
   movementCount: number;
@@ -150,6 +170,7 @@ export interface CashDrawerHistoryRow {
   overdue: boolean;
   movementCount: number;
   openingAmount: number;
+  topUp: number;
   cashIn: number;
   cashOut: number;
   expectedClosing: number;
@@ -172,6 +193,7 @@ export interface CashDrawerHistoryTotals {
   shortfallSessions: number;
   overage: number;
   withdrawn: number;
+  topUp: number;
 }
 
 export interface CashDrawerHistoryQuery {

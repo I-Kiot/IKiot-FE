@@ -60,7 +60,7 @@ import type {
 
 type StatusFilter = "ALL" | "OPEN" | "CLOSED";
 
-const COLUMN_COUNT = 12;
+const COLUMN_COUNT = 13;
 
 /** Mép trái / phải bảng thụt 24px cho thẳng với nội dung card, như các bảng báo cáo khác. */
 const TABLE_CLASS =
@@ -312,9 +312,12 @@ function CashDrawersHistory() {
                     <TableHead>Ngày</TableHead>
                     <TableHead>Chi nhánh</TableHead>
                     <TableHead className="text-right">Đầu ca</TableHead>
+                    <TableHead className="text-right" title="Chủ nạp thêm tiền vào két giữa ca, không tính vào doanh thu">
+                      Nạp thêm
+                    </TableHead>
                     <TableHead className="text-right">Thu TM</TableHead>
                     <TableHead className="text-right">Chi TM</TableHead>
-                    <TableHead className="text-right" title="Đầu ca + thu − chi tiền mặt qua két">
+                    <TableHead className="text-right" title="Đầu ca + nạp thêm + thu − chi tiền mặt qua két">
                       Theo sổ
                     </TableHead>
                     <TableHead className="text-right">Đếm được</TableHead>
@@ -340,7 +343,9 @@ function CashDrawersHistory() {
                 {totals && rows.length > 0 && (
                   <TableFooter className="border-t-0 bg-transparent">
                     <TableRow className="font-semibold hover:bg-transparent [&>td]:sticky [&>td]:bottom-0 [&>td]:z-20 [&>td]:h-10 [&>td]:border-t [&>td]:bg-muted [&>td]:py-0">
-                      <TableCell colSpan={7}>Tổng (toàn bộ lọc): {totals.sessions} phiên</TableCell>
+                      <TableCell colSpan={3}>Tổng (toàn bộ lọc): {totals.sessions} phiên</TableCell>
+                      <TableCell className="text-right tabular-nums">{formatVND(totals.topUp)}</TableCell>
+                      <TableCell colSpan={4} />
                       <TableCell className="text-right">
                         <VarianceCell value={totals.sessionsWithVariance ? totals.totalVariance : 0} />
                       </TableCell>
@@ -407,6 +412,7 @@ function HistoryRow({ row }: { row: CashDrawerHistoryRow }) {
         <TableCell className="whitespace-nowrap">{formatDay(row.businessDate)}</TableCell>
         <TableCell>{row.branch?.name ?? "-"}</TableCell>
         <TableCell className="text-right tabular-nums">{money(row.openingAmount)}</TableCell>
+        <TableCell className="text-right tabular-nums">{row.topUp ? money(row.topUp) : "-"}</TableCell>
         <TableCell className="text-right tabular-nums">{money(row.cashIn)}</TableCell>
         <TableCell className="text-right tabular-nums">{money(row.cashOut)}</TableCell>
         <TableCell className="text-right tabular-nums">{money(row.expectedClosing)}</TableCell>
@@ -460,6 +466,7 @@ function SessionDetail({
             <TableHead>Người giữ két</TableHead>
             <TableHead>Thời gian</TableHead>
             <TableHead className="text-right">Nhận</TableHead>
+            <TableHead className="text-right">Nạp thêm</TableHead>
             <TableHead className="text-right">Thu TM</TableHead>
             <TableHead className="text-right">Chi TM</TableHead>
             <TableHead className="text-right">Theo sổ</TableHead>
@@ -476,6 +483,9 @@ function SessionDetail({
                 {formatTime(segment.from)} – {formatTime(segment.to)}
               </TableCell>
               <TableCell className="text-right tabular-nums">{formatVND(segment.openingCount)}</TableCell>
+              <TableCell className="text-right tabular-nums">
+                {segment.topUp ? formatVND(segment.topUp) : "-"}
+              </TableCell>
               <TableCell className="text-right tabular-nums">{formatVND(segment.cashIn)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatVND(segment.cashOut)}</TableCell>
               <TableCell className="text-right tabular-nums">{formatVND(segment.expected)}</TableCell>

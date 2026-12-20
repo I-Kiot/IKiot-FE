@@ -33,7 +33,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { branchApi } from "@/lib/api/branch";
-import { warehouseApi } from "@/lib/api/warehouse";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { getCachedUser, getSessionRole } from "@/lib/auth";
 import type { Supplier } from "@/types/supplier";
 import { useSuppliers } from "../../_context/suppliers-provider";
@@ -57,7 +57,7 @@ const OWNER_FUND = "OWNER";
 
 type DrawerOption = { id: string; label: string };
 
-/** Két có thể chọn: chủ shop chọn được mọi địa điểm, nhân viên chỉ nơi mình được phân công. */
+/** Két có thể chọn (chỉ chi nhánh có két): chủ shop chọn được mọi chi nhánh, nhân viên chỉ nơi mình được phân công. */
 function useDrawerOptions(open: boolean): DrawerOption[] {
   const [options, setOptions] = useState<DrawerOption[]>([]);
   useEffect(() => {
@@ -65,17 +65,21 @@ function useDrawerOptions(open: boolean): DrawerOption[] {
     let cancelled = false;
     const role = getSessionRole();
     const isOwner = role === "TENANT_OWNER" || role === "ADMIN";
-    const ownLocationId = getCachedUser()?.locationId ?? null;
-    if (!isOwner && !ownLocationId) return;
-    Promise.all([
-      branchApi.getList({ limit: 100 }).then((r) => r.data.map((b) => ({ id: b.id, label: "Chi nhánh " + b.name }))).catch(() => []),
-      warehouseApi.getList({ limit: 100 }).then((r) => r.data.map((w) => ({ id: w.id, label: "Kho " + w.name }))).catch(() => []),
-    ]).then(([branches, warehouses]) => {
-      if (cancelled) return;
-      const all = [...branches, ...warehouses];
-      if (isOwner) setOptions(all);
-      else setOptions(all.filter((o) => o.id === ownLocationId).concat(all.some((o) => o.id === ownLocationId) ? [] : [{ id: ownLocationId as string, label: "Nơi làm việc của tôi" }]));
-    });
+    const ownBranchId = getCachedUser()?.branchId ?? null;
+    if (!isOwner && !ownBranchId) return;
+    branchApi
+      .getList({ limit: 100 })
+      .then((r) => r.data.map((b) => ({ id: b.id, label: "Chi nhánh " + b.name })))
+      .catch((): DrawerOption[] => [])
+      .then((branches) => {
+        if (cancelled) return;
+        if (isOwner) {
+          setOptions(branches);
+          return;
+        }
+        const own = branches.find((o) => o.id === ownBranchId);
+        setOptions([own ?? { id: ownBranchId as string, label: "Nơi làm việc của tôi" }]);
+      });
     return () => {
       cancelled = true;
     };
@@ -95,6 +99,7 @@ export function SuppliersPayDebtDialog({
   supplier,
 }: SuppliersPayDebtDialogProps) {
   const { handlePayDebt } = useSuppliers();
+  const { handleShortage, shortageDialog } = useDrawerShortage();
   const drawerOptions = useDrawerOptions(open);
   const [fund, setFund] = useState<string>(OWNER_FUND);
 
@@ -129,12 +134,23 @@ export function SuppliersPayDebtDialog({
   async function onSubmit(data: PayDebtFormValues) {
     if (!supplier) return;
 
-    const success = await handlePayDebt(supplier.id, {
-      amount: data.amount,
-      paymentMethod: "CASH",
-      note: data.note || undefined,
-      locationId: fund === OWNER_FUND ? undefined : fund,
-    });
+    let success = false;
+    try {
+      success = await handlePayDebt(supplier.id, {
+        amount: data.amount,
+        paymentMethod: "CASH",
+        note: data.note || undefined,
+        locationId: fund === OWNER_FUND ? undefined : fund,
+      });
+    } catch (error) {
+      handleShortage(error, {
+        retry: () => void onSubmit(data),
+        action: "thanh toán",
+        reason: `Trả nợ ${supplier.supplierName}`,
+        hint: "Hoặc trả từ quỹ chủ shop.",
+      });
+      return;
+    }
 
     if (success) {
       onOpenChange(false);
@@ -335,6 +351,7 @@ export function SuppliersPayDebtDialog({
           </Form>
         )}
       </DialogContent>
+      {shortageDialog}
     </Dialog>
   );
 }

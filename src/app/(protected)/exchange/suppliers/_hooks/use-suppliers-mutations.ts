@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import type { Supplier } from '@/types/supplier'
 import type { SupplierFormValues } from '../_types/supplier.types'
 import { supplierApi } from '@/lib/api/supplier'
+import { drawerShortageOf } from '@/components/cash-drawer/use-drawer-shortage'
 import type { SupplierPayDebtPayload } from '@/types/supplier'
 
 function extractErrorMessage(error: unknown, fallback: string): string {
@@ -109,6 +110,8 @@ export function useSuppliersMutations() {
       toast.success(`Thanh toán ${payload.amount.toLocaleString('vi-VN')} ₫ thành công`)
       return true
     } catch (error) {
+      // Két thiếu tiền: để dialog hỏi nạp thêm thay vì chỉ báo lỗi.
+      if (drawerShortageOf(error)) throw error
       const code = (error as { response?: { data?: { code?: string } } })?.response?.data?.code
       toast.error(
         code === 'LOCATION_NOT_FOUND'
