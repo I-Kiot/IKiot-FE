@@ -1,4 +1,5 @@
 import * as React from "react";
+import { locationBlockersMessage } from "@/lib/api/error-codes";
 import { useSidebar } from "@/components/ui/sidebar";
 import { toast } from "sonner";
 import { confirmLeave } from "@/lib/leave-guard";
@@ -303,9 +304,11 @@ export function useBranchSwitcher() {
       await fetchBranches();
       window.dispatchEvent(new Event("branches-updated"));
     } catch (error: any) {
+      const noun = type === "branch" ? "chi nhánh" : "kho hàng";
       const msg =
+        locationBlockersMessage(error, noun) ||
         error?.response?.data?.message ||
-        `Lỗi khi xóa ${type === "branch" ? "chi nhánh" : "kho hàng"}`;
+        `Lỗi khi xóa ${noun}`;
       toast.error(msg);
     } finally {
       setDeleteConfirmOpen(false);

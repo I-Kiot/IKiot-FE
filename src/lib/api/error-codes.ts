@@ -85,6 +85,7 @@ export const ERROR_MESSAGES = {
   LOCATION_REQUIRED: "Điều chỉnh tồn kho phải chỉ rõ chi nhánh hoặc kho",
   LOCATION_STAFF_NOT_ELIGIBLE: "Nhân viên không đủ điều kiện làm quản lý địa điểm này",
   LOCATION_STAFF_POSTED_ELSEWHERE: "Nhân viên đang làm việc tại địa điểm khác",
+  LOCATION_HAS_DEPENDENTS: "Không thể xoá địa điểm vì vẫn còn dữ liệu liên quan",
   LOCATION_STAFF_STILL_ATTACHED: "Không thể xoá địa điểm khi vẫn còn nhân viên trực thuộc",
   LOGIN_MOBILE_STAFF_ONLY: "Ứng dụng chỉ dành cho nhân viên và quản lý",
   LOGIN_WEB_CUSTOMER_DENIED: "Tài khoản khách hàng không đăng nhập được vào trang quản trị",
@@ -599,4 +600,26 @@ export function importErrorsOf(error: unknown): { errors: ImportRowError[]; tota
   }
   const errors = body.errors.filter(isImportRowError);
   return { errors, total: body.errorCount ?? errors.length };
+}
+
+/** Một loại dữ liệu còn gắn với chi nhánh/kho nên chưa xoá được. */
+export interface LocationBlocker {
+  key: string;
+  label: string;
+  count: number;
+}
+
+function isLocationBlocker(value: unknown): value is LocationBlocker {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.label === "string" && typeof v.count === "number";
+}
+
+/** Câu "chưa xoá được vì còn: ..." từ lỗi `LOCATION_HAS_DEPENDENTS`; `undefined` với lỗi khác. */
+export function locationBlockersMessage(error: unknown, noun: string): string | undefined {
+  const body = getApiErrorBody(error);
+  if (body?.code !== "LOCATION_HAS_DEPENDENTS" || !Array.isArray(body.errors)) return undefined;
+  const list = body.errors.filter(isLocationBlocker).map((b) => `${b.count} ${b.label}`);
+  if (list.length === 0) return undefined;
+  return `Chưa thể xoá ${noun} vì vẫn còn: ${list.join("; ")}. Hãy xử lý xong các mục này rồi thử lại.`;
 }
