@@ -1,6 +1,6 @@
 'use client'
 
-import { Download, Plus, Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useCustomers } from '../_context/customers-provider'
 import { getCachedUser } from '@/lib/auth'
@@ -22,10 +22,6 @@ export function CustomersButtonGroup() {
           Xóa {selectedIds.length} mục
         </Button>
       )}
-      <Button variant="outline" size="sm" className="cursor-pointer">
-        <Download className="mr-2 size-4" />
-        Xuất file
-      </Button>
       <Button size="sm" className="cursor-pointer" onClick={() => setOpen('add')}>
         <Plus className="mr-2 size-4" />
         Thêm khách hàng

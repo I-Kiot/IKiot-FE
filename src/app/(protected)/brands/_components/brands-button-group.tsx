@@ -1,7 +1,6 @@
 'use client'
 
-import { Download, Plus, Trash2 } from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { Plus, Trash2 } from 'lucide-react'
 import { PermissionButton } from "@/components/permission-button";
 import { useBrands } from '../_context/brands-provider'
 import { getCachedUser } from '@/lib/auth'
@@ -28,10 +27,6 @@ export function BrandsButtonGroup() {
           Xóa {selectedIds.length} mục
         </PermissionButton>
       )}
-      <Button variant="outline" size="sm" className="cursor-pointer">
-        <Download className="mr-2 size-4" />
-        Xuất file
-      </Button>
       <PermissionButton
         allowed={canWrite}
         permission="brands:create"
