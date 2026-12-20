@@ -239,8 +239,8 @@ export function MovementExpandedPanel({
     mode === "import"
       ? detail.movementType === "IMPORT" &&
         canActAsToLocation &&
-        // Đơn chưa vận chuyển chỉ chủ shop nhận được (khớp BE).
-        (isInTransit || (isPending && isTenantOwner))
+        // Phải "Giao hàng" rồi mới nhận được, kể cả chủ shop (khớp BE).
+        isInTransit
       : isInTransit && isReceiver;
 
   // Người nhận (toLocation) trả hàng: IN_TRANSIT (nhận rồi trả) hoặc đã RECEIVED.
@@ -286,10 +286,7 @@ export function MovementExpandedPanel({
   ].filter((action) => action.when);
 
   const showReceivedColumn =
-    isReceived ||
-    (showReceiveForm &&
-      canReceiveTransit &&
-      (isInTransit || isPending));
+    isReceived || (showReceiveForm && canReceiveTransit);
 
   const withRefresh = async (fn: () => Promise<void>) => {
     await runAction(async () => {

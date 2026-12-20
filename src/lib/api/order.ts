@@ -54,9 +54,11 @@ export const orderApi = {
     const res = await client.post<OrderCreateResponse>('/orders/pos', payload);
     return res.data;
   },
-  /** Người chọn được làm nhân viên bán hàng; chỉ cần `orders:create`, không cần `users:read`. */
-  getSellers: async (): Promise<SellerOption[]> => {
-    const res = await client.get<{ success: boolean; data: SellerOption[] }>('/orders/sellers');
+  /** Chủ shop và nhân viên của nơi bán (người bán, người phụ trách); chỉ cần `orders:create`. */
+  getSellers: async (branchId: string): Promise<SellerOption[]> => {
+    const res = await client.get<{ success: boolean; data: SellerOption[] }>('/orders/sellers', {
+      params: { branchId },
+    });
     return res.data.data;
   },
   /** Tra serial vừa quét ở quầy: mặt hàng nào, bán được ở chi nhánh này không. */

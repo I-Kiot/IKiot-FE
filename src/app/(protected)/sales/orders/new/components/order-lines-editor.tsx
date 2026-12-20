@@ -31,8 +31,10 @@ export interface OrderLineDraft {
   name: string;
   sku: string;
   retailPrice: number;
-  /** Tồn trên kệ tại kho xuất lúc thêm dòng. */
-  stock: number;
+  /** Tồn trên kệ tại kho xuất; `null` khi chưa đọc được (dòng điền sẵn từ đơn hoàn). */
+  stock: number | null;
+  /** Đã thử đọc tồn nhưng không được: thôi đọc lại cho tới khi đổi nguồn hàng. */
+  stockFailed?: boolean;
   quantity: number;
   unitPrice: number;
   discountAmount: number;
@@ -65,6 +67,11 @@ interface OrderLinesEditorProps {
   allowCustomization?: boolean;
 }
 
+
+/** Badge thay cho Đủ / Thiếu / Hết khi chưa có số tồn. */
+export function UnreadStockBadge({ failed }: { failed?: boolean }) {
+  return <Badge variant="outline">{failed ? "Chưa rõ tồn" : "Đang kiểm tồn"}</Badge>;
+}
 
 /** Tìm sản phẩm và các dòng đơn; tồn không chặn đơn. */
 export function OrderLinesEditor({
@@ -220,7 +227,7 @@ export function OrderLinesEditor({
             </TableHeader>
             <TableBody>
               {lines.map((line) => {
-                const { level, missing } = stockLevel(line.stock, line.quantity);
+                const { level, missing } = stockLevel(line.stock ?? 0, line.quantity);
                 return (
                   <TableRow key={line.key}>
                     <TableCell>
@@ -253,6 +260,8 @@ export function OrderLinesEditor({
                       {/* Làm riêng = SKU mới, chưa có trên kệ nào: luôn phải đặt xưởng, tồn của SKU mẫu không liên quan. */}
                       {line.customization ? (
                         <Badge variant="warning">Cần đặt xưởng</Badge>
+                      ) : line.stock === null ? (
+                        <UnreadStockBadge failed={line.stockFailed} />
                       ) : level === "ENOUGH" ? (
                         <Badge variant="success">Đủ hàng</Badge>
                       ) : level === "SHORT" ? (
