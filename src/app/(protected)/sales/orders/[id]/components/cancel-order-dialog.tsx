@@ -16,6 +16,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import { getApiErrorBody } from "@/lib/api/error-codes";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { orderJourneyApi } from "@/lib/api/order-journey";
 import type { OrderDetail, RefundMethod } from "@/types/order-flow";
 import { formatVND } from "../../shared/order-display";
@@ -31,6 +32,7 @@ type Props = {
 
 /** Huỷ đơn trước khi hàng rời kho, người huỷ nhập số hoàn. */
 export function CancelOrderDialog({ order, open, onOpenChange, onCancelled }: Props) {
+  const { handleShortage, shortageDialog } = useDrawerShortage();
   const { pending: livePending } = useLiveHold(open, [order.id]);
   const held = order.paymentSummary.net;
   const [refund, setRefund] = React.useState(0);
@@ -55,6 +57,7 @@ export function CancelOrderDialog({ order, open, onOpenChange, onCancelled }: Pr
       }
       onCancelled(await orderJourneyApi.getById(order.id));
     } catch (error) {
+      if (handleShortage(error, { retry: () => void submit(), action: "huỷ đơn", reason: `Hoàn tiền đơn ${order.code}`, hint: "Hoặc đổi sang hoàn bằng chuyển khoản." })) return;
       toast.error(getApiErrorBody(error)?.message ?? "Không huỷ được đơn, vui lòng thử lại");
     } finally {
       setSaving(false);
@@ -128,6 +131,7 @@ export function CancelOrderDialog({ order, open, onOpenChange, onCancelled }: Pr
           </Button>
         </DialogFooter>
       </DialogContent>
+      {shortageDialog}
     </Dialog>
   );
 }

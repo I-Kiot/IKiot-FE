@@ -34,6 +34,7 @@ import { allows } from "@/components/sidebar/constants/role-permissions";
 import { getSessionRole } from "@/lib/auth";
 import { orderReturnApi } from "@/lib/api/order-return";
 import { getApiErrorBody } from "@/lib/api/error-codes";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { formatVND } from "@/lib/stats-format";
 import {
   RETURN_CONDITION_LABELS,
@@ -100,6 +101,7 @@ export function ReturnDetailDialog({
   canInspect,
   canCancel,
 }: ReturnDetailDialogProps) {
+  const { handleShortage, shortageDialog } = useDrawerShortage();
   const { pending: livePending } = useLiveHold(orderReturn !== null, [orderReturn?.id]);
   const [verdicts, setVerdicts] = React.useState<Record<string, ReturnCondition>>({});
   const [busy, setBusy] = React.useState(false);
@@ -162,6 +164,7 @@ export function ReturnDetailDialog({
       toast.success(success);
       onChanged(updated);
     } catch (error) {
+      if (handleShortage(error, { retry: () => void run(action, success), action: "hoàn tiền", reason: "Hoàn tiền hàng trả", hint: "Hoặc đổi sang hoàn bằng chuyển khoản." })) return;
       const body = getApiErrorBody(error) as
         | { code?: string; max?: number; held?: number; message?: string }
         | undefined;
@@ -426,6 +429,7 @@ export function ReturnDetailDialog({
           )}
         </DialogFooter>
       </DialogContent>
+      {shortageDialog}
     </Dialog>
   );
 }

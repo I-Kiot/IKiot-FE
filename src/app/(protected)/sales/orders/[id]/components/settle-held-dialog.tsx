@@ -20,6 +20,7 @@ import {
   type RefundDraft,
 } from "@/components/order-refund-fields";
 import { getApiErrorBody } from "@/lib/api/error-codes";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { orderJourneyApi } from "@/lib/api/order-journey";
 import type { OrderDetail } from "@/types/order-flow";
 import { formatVND } from "../../shared/order-display";
@@ -37,6 +38,7 @@ type Mode = "choose" | "refund" | "keep";
 
 /** Quyết định tiền treo: hoàn cho khách hoặc giữ làm thu nhập khác. */
 export function SettleHeldDialog({ order, open, onOpenChange, onSettled }: Props) {
+  const { handleShortage, shortageDialog } = useDrawerShortage();
   const { pending: livePending } = useLiveHold(open, [order.id]);
   const held = order.paymentSummary.heldUndecided;
   const [mode, setMode] = React.useState<Mode>("choose");
@@ -52,6 +54,7 @@ export function SettleHeldDialog({ order, open, onOpenChange, onSettled }: Props
       toast.success(success);
       onSettled(updated);
     } catch (error) {
+      if (handleShortage(error, { retry: () => void run(call, success), action: "hoàn tiền", reason: `Hoàn tiền đơn ${order.code}`, hint: "Hoặc đổi sang hoàn bằng chuyển khoản." })) return;
       toast.error(getApiErrorBody(error)?.message ?? "Không xử lý được, vui lòng thử lại");
     } finally {
       setSaving(false);
@@ -154,6 +157,7 @@ export function SettleHeldDialog({ order, open, onOpenChange, onSettled }: Props
           </>
         )}
       </DialogContent>
+      {shortageDialog}
     </Dialog>
   );
 }

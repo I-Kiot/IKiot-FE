@@ -6,6 +6,7 @@ import type {
   OverdueCashDrawer,
   OpenSessionPayload,
   ShiftLogPayload,
+  TopUpSessionPayload,
   FinalizeSessionPayload,
   OpeningHint,
   CashDrawerReconciliation,
@@ -135,6 +136,15 @@ export const cashDrawerApi = {
     const res = await client.post<{ success: boolean; data: CashDrawerSession }>(
       `/cash-drawer-sessions/${id}/shift-logs`,
       payload
+    );
+    return res.data.data;
+  },
+
+  /** Chủ nạp thêm tiền vào két đang mở; trả số tiền trong két sau khi nạp. */
+  topUpSession: async (id: string, payload: TopUpSessionPayload): Promise<{ balance: number }> => {
+    const res = await client.post<{ success: boolean; data: { balance: number } }>(
+      `/cash-drawer-sessions/${id}/top-up`,
+      payload,
     );
     return res.data.data;
   },

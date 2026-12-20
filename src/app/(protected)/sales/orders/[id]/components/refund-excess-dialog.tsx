@@ -18,6 +18,7 @@ import {
   type RefundDraft,
 } from "@/components/order-refund-fields";
 import { getApiErrorBody } from "@/lib/api/error-codes";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { orderJourneyApi } from "@/lib/api/order-journey";
 import type { OrderDetail } from "@/types/order-flow";
 import { formatVND } from "../../shared/order-display";
@@ -33,6 +34,7 @@ type Props = {
 
 /** Hoàn phần khách trả dư. */
 export function RefundExcessDialog({ order, open, onOpenChange, onRefunded }: Props) {
+  const { handleShortage, shortageDialog } = useDrawerShortage();
   const { pending: livePending } = useLiveHold(open, [order.id]);
   const excess = order.paymentSummary.overpaidBy;
   const [draft, setDraft] = React.useState<RefundDraft>(() => emptyRefundDraft(excess));
@@ -51,6 +53,7 @@ export function RefundExcessDialog({ order, open, onOpenChange, onRefunded }: Pr
       toast.success(`Đã hoàn ${formatVND(Math.round(draft.amount))} cho khách`);
       onRefunded(updated);
     } catch (error) {
+      if (handleShortage(error, { retry: () => void submit(), action: "hoàn tiền", reason: `Hoàn tiền đơn ${order.code}`, hint: "Hoặc đổi sang hoàn bằng chuyển khoản." })) return;
       toast.error(getApiErrorBody(error)?.message ?? "Không hoàn được tiền, vui lòng thử lại");
     } finally {
       setSaving(false);
@@ -86,6 +89,7 @@ export function RefundExcessDialog({ order, open, onOpenChange, onRefunded }: Pr
           </Button>
         </DialogFooter>
       </DialogContent>
+      {shortageDialog}
     </Dialog>
   );
 }

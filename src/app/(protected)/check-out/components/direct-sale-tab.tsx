@@ -17,6 +17,7 @@ import {
   type CartSerialLine,
 } from "./cart-serial-dialog";
 import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { CheckoutSidebar } from "./checkout-sidebar";
 import { CustomerDialog } from "./customer-dialog";
 import { ReceiptDialog } from "./receipt-dialog";
@@ -122,6 +123,7 @@ const toCartItem = (product: SearchProduct): CartItem => ({
 
 export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
   const { branches, branchId: salesBranchId } = sales;
+  const { handleShortage, shortageDialog, isShortageOpen } = useDrawerShortage();
   const [invoices, setInvoices] = useState<InvoiceState[]>([
     createNewInvoice("1", "Hóa đơn 1"),
   ]);
@@ -780,6 +782,19 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
       },
       error: (err: any) => {
         console.error("Lỗi thanh toán:", err);
+        // Két chưa mở / không đủ tiền thối: mở hộp nạp tiền nhanh, nạp xong bán lại đúng đơn này.
+        if (
+          handleShortage(err, {
+            retry: handleCheckoutSubmit,
+            action: "thanh toán",
+            reason: "Thêm tiền lẻ để thối khách",
+            hint: "Hoặc thu vừa đủ tiền, hoặc cho khách quét mã QR.",
+          })
+        ) {
+          return getApiErrorBody(err)?.code === "CASH_DRAWER_NONE_OPEN"
+            ? "Chưa thanh toán: chi nhánh chưa mở két"
+            : "Chưa thanh toán: két không có đủ tiền để thối";
+        }
         // Lỗi có mã (serial không còn, quét trùng...) thì hiện câu tiếng Việt của mã; message của BE là tiếng Anh.
         return (
           messageForCode(getApiErrorBody(err)?.code) ||
@@ -812,6 +827,8 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
 
   useEffect(() => {
     const handleShortcuts = (e: KeyboardEvent) => {
+      // Đang hỏi nạp tiền cho đơn này: phím tắt không được bán thêm lần nữa phía sau hộp thoại.
+      if (isShortageOpen) return;
       if (e.ctrlKey && e.key.toLowerCase() === "i") {
         e.preventDefault();
         handleTabAdd();
@@ -828,7 +845,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     window.addEventListener("keydown", handleShortcuts);
     return () => window.removeEventListener("keydown", handleShortcuts);
     // `salesBranchId` phải có ở đây: thiếu thì F9 ngay sau khi đổi nơi bán vẫn gửi đơn theo nơi bán cũ.
-  }, [activeInvoice, grandTotal, salesBranchId]);
+  }, [activeInvoice, grandTotal, salesBranchId, isShortageOpen]);
 
   // Staff quay lại danh sách sản phẩm, các role khác quay lại trang chủ
 
@@ -836,6 +853,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     <div className="h-full w-full flex flex-col gap-4 p-4 overflow-hidden bg-background">
       {/* Két chi nhánh còn mở từ ngày trước: cảnh báo, không chặn bán. */}
       <OverdueDrawerBanner branchId={salesBranchId} className="shrink-0" />
+      {shortageDialog}
       <ResizablePanelGroup direction={direction} className="flex-1 min-h-0 gap-4">
         <ResizablePanel defaultSize={65} minSize={30}>
           <div className="h-full flex flex-col gap-4 min-h-0">
