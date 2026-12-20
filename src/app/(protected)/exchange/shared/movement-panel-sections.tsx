@@ -486,7 +486,7 @@ export function MovementActionBar({
         </div>
       )}
 
-      {/* PENDING: chủ shop có Giao hàng (+ Huỷ); người khác phải chờ IN_TRANSIT mới nhận được. */}
+      {/* PENDING: chủ shop có Giao hàng (+ Huỷ). Nhận hàng chỉ hiện sau IN_TRANSIT. */}
       {mode === "import" && isPending && canShipImportPending && (
         <div className="mb-3 flex gap-3">
           <Button
