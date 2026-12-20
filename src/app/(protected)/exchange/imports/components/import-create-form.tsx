@@ -6,7 +6,6 @@ import { z } from "zod";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus } from "lucide-react";
 import { toast } from "sonner";
-import { getSessionBranchId } from "@/lib/auth";
 import { Button } from "@/components/ui/button";
 import { DialogFooter } from "@/components/ui/dialog";
 import {
@@ -92,7 +91,7 @@ const EMPTY_DETAIL: DetailValues = {
 const importFormSchema = z
   .object({
     fromSupplierId: z.string().min(1, "Vui lòng chọn nhà cung cấp"),
-    toLocationId: z.string().min(1, "Vui lòng chọn kho nhận"),
+    toLocationId: z.string().min(1, "Vui lòng chọn nơi nhận"),
     note: z.string().optional(),
     details: z.array(detailSchema).min(1, "Cần ít nhất 1 mặt hàng"),
   })
@@ -408,11 +407,6 @@ export function ImportCreateForm({
   }, []);
 
   async function onSubmit(data: ImportFormValues) {
-    // Chỉ nhập về nơi được thao tác.
-    if (getSessionBranchId()) {
-      toast.error("Chi nhánh không được tạo đơn nhập hàng");
-      return;
-    }
     for (const d of data.details) {
       const retail = productById.get(d.productItemId)?.retailPrice;
       if (isPriceOverRetail(d.importPrice, retail) && retail != null) {
@@ -515,7 +509,7 @@ export function ImportCreateForm({
               render={({ field }) => (
                 <FormItem>
                   <FormLabel>
-                    Kho nhận <span className="text-destructive">*</span>
+                    Nơi nhận <span className="text-destructive">*</span>
                   </FormLabel>
                   {!isOptionsLoading && visibleLocations.length === 0 ? (
                     // Phân biệt chưa có địa điểm và chưa được phân công.
@@ -542,7 +536,7 @@ export function ImportCreateForm({
                         <SelectTrigger className="w-full cursor-pointer">
                           <SelectValue
                             placeholder={
-                              isOptionsLoading ? "Đang tải..." : "Chọn kho nhận"
+                              isOptionsLoading ? "Đang tải..." : "Chọn nơi nhận"
                             }
                           />
                         </SelectTrigger>

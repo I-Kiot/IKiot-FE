@@ -486,7 +486,7 @@ export function MovementActionBar({
         </div>
       )}
 
-      {/* PENDING: chỉ Giao hàng (+ Huỷ). Nhận hàng chỉ sau IN_TRANSIT. */}
+      {/* PENDING: chủ shop có Giao hàng (+ Huỷ); người khác phải chờ IN_TRANSIT mới nhận được. */}
       {mode === "import" && isPending && canShipImportPending && (
         <div className="mb-3 flex gap-3">
           <Button
@@ -594,7 +594,9 @@ export function MovementActionBar({
       )}
 
       {/* IN_TRANSIT: người gửi (fromLocation) được hủy - hoàn tồn do BE. */}
-      {isInTransit && canCancel && !canReceiveTransit && (
+      {(isInTransit || (mode === "import" && isPending && !canShipImportPending)) &&
+        canCancel &&
+        !canReceiveTransit && (
         <div className="flex gap-3">
           <Button
             variant="outline"
@@ -632,7 +634,8 @@ export function MovementActionBar({
               Trả hàng
             </Button>
           )}
-          {canCancel && (
+          {/* Khối "Giao hàng" phía trên đã có nút huỷ. */}
+          {canCancel && !canShipImportPending && (
             <Button
               variant="outline"
               className="flex-1 cursor-pointer"
