@@ -63,7 +63,7 @@ import { useThemeManager } from "@/hooks/use-theme-manager";
 import { useSidebarConfig } from "@/hooks/use-sidebar-config";
 import { getMe } from "@/lib/api/auth";
 import { getMyTenant } from "@/lib/api/tenant";
-import { messageForCode } from "@/lib/api/error-codes";
+import { locationBlockersMessage, messageForCode } from "@/lib/api/error-codes";
 import { branchApi } from "@/lib/api/branch";
 import { warehouseApi } from "@/lib/api/warehouse";
 import { staffApi } from "@/lib/api/staff";
@@ -1139,7 +1139,7 @@ export default function SettingsPage() {
       window.dispatchEvent(new Event("branches-updated"));
     } catch (err: any) {
       console.error(err);
-      toast.error(err.response?.data?.message || "Lỗi khi xóa chi nhánh!");
+      toast.error(locationBlockersMessage(err, "chi nhánh") || err.response?.data?.message || "Lỗi khi xóa chi nhánh!");
     }
   };
 
@@ -1198,7 +1198,7 @@ export default function SettingsPage() {
       window.dispatchEvent(new Event("branches-updated"));
     } catch (err: any) {
       console.error(err);
-      toast.error(err.response?.data?.message || "Lỗi khi xóa kho tổng!");
+      toast.error(locationBlockersMessage(err, "kho") || err.response?.data?.message || "Lỗi khi xóa kho tổng!");
     }
   };
 
