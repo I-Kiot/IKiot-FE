@@ -23,8 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
-import { Upload, Loader2, Key, Shield, Info } from "lucide-react"
+import { Upload, Loader2, Key } from "lucide-react"
 
 import { useAccountSettings } from "./hooks/use-account-settings"
 import { ImageCropDialog } from "@/components/image-crop/image-crop-dialog"
@@ -42,8 +41,6 @@ export default function AccountSettings() {
     isSaving,
     isPasswordDialogOpen,
     setIsPasswordDialogOpen,
-    twoFactorEnabled,
-    setTwoFactorEnabled,
     isTenantOwner,
     fileInputRef,
     handleFileUploadClick,
@@ -345,31 +342,6 @@ export default function AccountSettings() {
                   >
                     Đổi mật khẩu
                   </Button>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-4 last:pb-0">
-                  <div className="flex gap-4 items-start">
-                    <Shield className="h-5 w-5 text-muted-foreground shrink-0 mt-0.5" />
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-1.5">
-                        <h4 className="font-semibold text-sm">
-                          Xác thực 2 lớp cho tài khoản của bạn
-                        </h4>
-                        <Info className="h-4 w-4 text-muted-foreground cursor-pointer" />
-                      </div>
-                      <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
-                        Yêu cầu mã xác thực khi bạn đăng nhập trên thiết bị lạ.
-                      </p>
-                    </div>
-                  </div>
-                  <div className="flex items-center self-start sm:self-center">
-                    <Switch
-                      id="two-factor"
-                      disabled={!isTenantOwner}
-                      checked={twoFactorEnabled}
-                      onCheckedChange={setTwoFactorEnabled}
-                    />
-                  </div>
                 </div>
               </CardContent>
             </Card>
