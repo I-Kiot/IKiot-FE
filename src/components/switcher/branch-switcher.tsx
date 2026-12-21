@@ -10,6 +10,7 @@ import {
   Trash2,
   UserCog,
   Building2,
+  Factory,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -68,6 +69,7 @@ export function BranchSwitcher() {
     loading,
     activeItem,
     role,
+    workshopName,
     isDialogOpen,
     setIsDialogOpen,
     isWarehouseDialogOpen,
@@ -98,6 +100,28 @@ export function BranchSwitcher() {
     openAssignManagerDialog,
     handleAssignManagerSuccess,
   } = useBranchSwitcher();
+
+  // Tài khoản gắn xưởng: chỉ hiện tên xưởng, không có chi nhánh/kho để chọn.
+  if (!loading && workshopName) {
+    return (
+      <SidebarMenu>
+        <SidebarMenuItem>
+          <SidebarMenuButton
+            size="lg"
+            className="cursor-default hover:bg-transparent active:bg-transparent"
+          >
+            <LocationMark>
+              <Factory className="size-4" />
+            </LocationMark>
+            <div className="grid flex-1 text-start text-sm leading-tight">
+              <span className="truncate font-semibold">{workshopName}</span>
+              <span className="truncate text-xs">Xưởng sản xuất</span>
+            </div>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      </SidebarMenu>
+    );
+  }
 
   if (loading || !activeItem) {
     return (

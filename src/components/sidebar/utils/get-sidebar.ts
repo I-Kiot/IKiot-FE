@@ -2,10 +2,14 @@ import { sidebarRoleConfig } from "../constants/sidebar-role";
 import { CircleUser, CreditCard, Settings, ShoppingCart } from "lucide-react";
 import { type UserRole, type NavGroup, type NavItem } from "../constants/types";
 import { allows, canViewBilling, isPureShipper } from "../constants/role-permissions";
+import { getCachedUser } from "@/lib/auth";
 import { filterLeafNavItems } from "../constants/nav-leaf-permissions";
 import { filterOrderFlowNavItems } from "../constants/nav-order-flow-permissions";
 import { filterHrNavItems } from "@/app/(protected)/staffs/shared/nav-hr-permissions";
 import { filterExchangeNavItems } from "@/app/(protected)/exchange/shared/nav-exchange-permissions";
+
+/** Màn tài khoản gắn xưởng không dùng: đơn nhập là của shop, xưởng làm việc ở "Xưởng của tôi"; lịch làm tính theo kho/chi nhánh. */
+const WORKSHOP_HIDDEN_URLS = new Set(["/exchange/imports", "/staffs/schedule"]);
 
 /** Mục cha "Hàng hóa" (Danh sách, Combo, Danh mục, Thương hiệu). */
 const CATALOGUE_URL = "/products";
@@ -19,11 +23,14 @@ export function getSidebar(role?: string): NavGroup[] {
 export function getFilteredSidebar(role?: string | null): NavGroup[] {
   // Shipper thuần không làm gì với hàng hoá; BE vẫn cấp `products:read` vì ô tìm hàng ở form đơn cần nó.
   const hideCatalogue = isPureShipper(role);
+  const isWorkshopAccount = role === "STAFF" && Boolean(getCachedUser()?.workshopId);
+  const hiddenForWorkshop = (url: string) => isWorkshopAccount && WORKSHOP_HIDDEN_URLS.has(url);
   return getSidebar(role ?? undefined)
     .map((group) => ({
       ...group,
       items: filterLeafNavItems(group.items, role)
         .filter((item) => !(hideCatalogue && item.url === CATALOGUE_URL))
+        .filter((item) => !hiddenForWorkshop(item.url))
         .map((item) =>
           item.items
             ? {
@@ -37,6 +44,9 @@ export function getFilteredSidebar(role?: string | null): NavGroup[] {
                 ),
               }
             : item,
+        )
+        .map((item) =>
+          item.items ? { ...item, items: item.items.filter((sub) => !hiddenForWorkshop(sub.url)) } : item,
         )
         .filter((item) => !item.items || item.items.length > 0),
     }))

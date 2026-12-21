@@ -36,6 +36,8 @@ export function useBranchSwitcher() {
   const [loading, setLoading] = React.useState(true);
   const [activeItem, setActiveItem] = React.useState<SwitcherItem | null>(null);
   const [role, setRole] = React.useState<string | null>(null);
+  // Tên xưởng của tài khoản gắn xưởng; null với mọi tài khoản khác.
+  const [workshopName, setWorkshopName] = React.useState<string | null>(null);
   const [isDialogOpen, setIsDialogOpen] = React.useState(false);
   const [isWarehouseDialogOpen, setIsWarehouseDialogOpen] =
     React.useState(false);
@@ -102,6 +104,9 @@ export function useBranchSwitcher() {
 
         setDbBranches(fetchedBranches);
         setDbWarehouses(fetchedWarehouses);
+      } else if (user?.workshopId) {
+        // Tài khoản xưởng không thuộc kho hay chi nhánh nào: chỉ hiện tên xưởng.
+        setWorkshopName(user.workshop?.supplierName ?? "Xưởng");
       } else {
         // Không phải TENANT_OWNER: lấy chi nhánh/kho được gán để hiện tên và địa chỉ
         if (user?.branchId) {
@@ -338,6 +343,7 @@ export function useBranchSwitcher() {
     loading,
     activeItem,
     role,
+    workshopName,
     isDialogOpen,
     setIsDialogOpen,
     isWarehouseDialogOpen,
