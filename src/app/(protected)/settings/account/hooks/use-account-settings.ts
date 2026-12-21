@@ -22,7 +22,6 @@ export function useAccountSettings() {
   const [pendingAvatarFile, setPendingAvatarFile] = useState<File | null>(null)
 
   const [isPasswordDialogOpen, setIsPasswordDialogOpen] = useState(false)
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false)
 
   const isTenantOwner = canEditAccountProfile(user?.role)
 
@@ -169,8 +168,6 @@ export function useAccountSettings() {
     isSaving,
     isPasswordDialogOpen,
     setIsPasswordDialogOpen,
-    twoFactorEnabled,
-    setTwoFactorEnabled,
     isTenantOwner,
     fileInputRef,
     handleFileUploadClick,
