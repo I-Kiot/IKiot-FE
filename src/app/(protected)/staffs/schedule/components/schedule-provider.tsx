@@ -20,6 +20,8 @@ import {
 } from "@/lib/api/schedule-mapper";
 import { staffApi } from "@/lib/api/staff";
 import { getSessionRole } from "@/lib/auth";
+import { locationFilter } from "@/lib/location-key";
+import { useAuthStore } from "@/store/auth-store";
 import {
   getApiErrorMessage,
 } from "@/lib/api/staff-mapper";
@@ -27,6 +29,7 @@ import {
   canCreateSchedule,
   canManageShiftTemplates,
   canViewSchedule,
+  getScheduleListScope,
 } from "@/app/(protected)/staffs/shared/schedule-permissions";
 import { buildHolidayNamesByDate } from "@/app/(protected)/staffs/shared/schedule-day-meta";
 import { overlapDatesOf } from "@/app/(protected)/staffs/shared/schedule-series";
@@ -172,6 +175,14 @@ export function ScheduleProvider({
   const userRole = getSessionRole();
   const canFetch = enabled && canViewSchedule(userRole);
   const canLoadStaffOptions = canCreateSchedule(userRole);
+  // Chỉ người xem được mọi nơi (chủ shop, `read_all` không gán nơi) mới lọc theo ô chọn nơi ở thanh bên;
+  // người được gán nơi đã bị BE ghim vào nơi của mình.
+  const locationKey = useAuthStore((state) => state.locationKey);
+  const listScope = getScheduleListScope(userRole);
+  const locationParams = useMemo(
+    () => (listScope === "all" ? locationFilter(locationKey) : {}),
+    [listScope, locationKey],
+  );
 
   const [schedules, setSchedules] = useState<WorkingSchedule[]>([]);
   const [isInitialLoading, setIsInitialLoading] = useState(canFetch);
@@ -276,6 +287,7 @@ export function ScheduleProvider({
         status: filters.status === "all" ? undefined : filters.status,
         startDate: filters.startDate || undefined,
         endDate: filters.endDate || undefined,
+        ...locationParams,
       };
 
       let page = 1;
@@ -306,6 +318,7 @@ export function ScheduleProvider({
     filters.startDate,
     filters.status,
     filters.userId,
+    locationParams,
     userRole,
   ]);
 

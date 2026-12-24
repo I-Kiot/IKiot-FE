@@ -79,6 +79,8 @@ export function CustomizationDialog({ label, productItemId, sku, value, open, on
   const [productId, setProductId] = React.useState<string | null>(null);
   const [attrs, setAttrs] = React.useState<AttributeDraft[] | null>(null);
   const [note, setNote] = React.useState(value?.note ?? "");
+  const [variantName, setVariantName] = React.useState("");
+  const [variantSku, setVariantSku] = React.useState("");
   const [attachments, setAttachments] = React.useState<string[]>(value?.attachmentUrls ?? []);
   const [specs, setSpecs] = React.useState<SpecDraft[]>(() => [
     ...legacySpecs(value),
@@ -127,6 +129,8 @@ export function CustomizationDialog({ label, productItemId, sku, value, open, on
 
   const changed = (attrs ?? []).filter((a) => trimmed(a.value) && trimmed(a.value) !== trimmed(a.base));
   const built: OrderItemCustomization = {
+    variantName: variantName.trim() || undefined,
+    variantSku: variantSku.trim() || undefined,
     note: note.trim() || undefined,
     attachmentUrls: attachments,
     specs: [
@@ -142,7 +146,7 @@ export function CustomizationDialog({ label, productItemId, sku, value, open, on
         .map((s) => ({ name: s.name.trim(), value: s.value.trim(), unit: s.unit.trim() || undefined })),
     ],
   };
-  const empty = built.specs.length === 0 && !built.note && attachments.length === 0;
+  const empty = built.specs.length === 0 && !built.note && !built.variantName && !built.variantSku && attachments.length === 0;
   const halfSpec = specs.some((s) => !!s.name.trim() !== !!s.value.trim());
 
   const patchSpec = (index: number, change: Partial<SpecDraft>) =>
@@ -249,6 +253,32 @@ export function CustomizationDialog({ label, productItemId, sku, value, open, on
               </div>
             ))}
             {halfSpec && <p className="text-xs text-destructive">Mỗi thông số cần cả tên và giá trị.</p>}
+          </div>
+
+          <div className="grid gap-1">
+            <Label htmlFor="custom-variant-name">Tên bản làm riêng</Label>
+            <Input
+              id="custom-variant-name"
+              maxLength={200}
+              value={variantName}
+              placeholder={label}
+              onChange={(e) => setVariantName(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">
+              Tên của mặt hàng làm riêng này. Bỏ trống thì dùng tên mặt hàng gốc.
+            </p>
+          </div>
+
+          <div className="grid gap-1">
+            <Label htmlFor="custom-variant-sku">Mã SKU</Label>
+            <Input
+              id="custom-variant-sku"
+              maxLength={100}
+              value={variantSku}
+              placeholder="Bỏ trống thì hệ thống tự tạo mã"
+              onChange={(e) => setVariantSku(e.target.value)}
+            />
+            <p className="text-xs text-muted-foreground">Mã của mặt hàng làm riêng này, không được trùng mã khác trong cửa hàng. Bỏ trống thì hệ thống tự tạo.</p>
           </div>
 
           <div className="grid gap-2">

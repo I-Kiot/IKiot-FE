@@ -18,7 +18,7 @@ function localizeStockMovementMessage(message: string): string {
       ? new Intl.NumberFormat("vi-VN").format(retail)
       : importOverRetail[1];
     return sku
-      ? `Giá nhập không được cao hơn giá bán (${retailLabel} đ) - SKU ${sku}`
+      ? `Giá nhập không được cao hơn giá bán (${retailLabel} đ) - mặt hàng ${sku}`
       : `Giá nhập không được cao hơn giá bán (${retailLabel} đ)`;
   }
 

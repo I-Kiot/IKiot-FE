@@ -172,6 +172,7 @@ export function ReportTable<T>({
         {note ? <p className="text-xs text-muted-foreground">{note}</p> : null}
       </CardContent>
       {pagination ? (
+        <div className="px-6 pb-3">
         <DataTablePagination
           page={pagination.page}
           pageCount={Math.ceil(pagination.total / pagination.pageSize)}
@@ -183,6 +184,7 @@ export function ReportTable<T>({
           onPageSizeChange={pagination.onPageSizeChange}
           pageSizeOptions={REPORT_PAGE_SIZES}
         />
+        </div>
       ) : null}
     </Card>
   )

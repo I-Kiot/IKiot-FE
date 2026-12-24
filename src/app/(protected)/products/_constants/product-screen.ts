@@ -11,6 +11,8 @@ export type ProductScreen = {
   title: string
   description: string
   breadcrumb: string
+  /** Đường dẫn màn danh sách; màn chi tiết phiên bản là `{path}/[productId]/items/[itemId]`. */
+  path: string
   /** Cột tồn kho và bộ lọc tồn. */
   showStock: boolean
   /** Dòng phụ "Toàn chuỗi" dưới số tồn. */
@@ -28,6 +30,7 @@ export const PRODUCTS_SCREEN: ProductScreen = {
   title: 'Hàng hóa',
   description: 'Quản lý danh sách hàng hóa, giá bán và tồn kho',
   breadcrumb: 'Danh sách',
+  path: '/products',
   showStock: true,
   showChainStock: true,
   crossBranchSearch: true,
@@ -41,6 +44,7 @@ export const COMBOS_SCREEN: ProductScreen = {
   title: 'Combo',
   description: 'Quản lý các bộ sản phẩm bán theo giá trọn bộ',
   breadcrumb: 'Combo',
+  path: '/combos',
   showStock: true,
   showChainStock: false,
   crossBranchSearch: false,

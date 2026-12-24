@@ -47,6 +47,7 @@ import { useAuthStore } from "@/store/auth-store";
 import { useAdjustments } from "./adjustments-provider";
 import { adjustmentsColumns as columns } from "./adjustments-columns";
 import { AdjustmentsExpandedPanel } from "./adjustments-expanded-panel";
+import { useFocusMovementRow } from "@/app/(protected)/exchange/shared/use-focus-movement-row";
 
 const COLUMN_LABELS: Record<string, string> = {
   id: "Mã phiếu",
@@ -129,6 +130,8 @@ export function AdjustmentsTable() {
     initialState: { pagination: { pageSize: 10 } },
     state: { sorting, columnFilters, columnVisibility, rowSelection, globalFilter, expanded },
   });
+
+  useFocusMovementRow(table, setExpanded, adjustments, isLoading);
 
   const columnCount = table.getVisibleLeafColumns().length;
 
@@ -229,6 +232,7 @@ export function AdjustmentsTable() {
                 return (
                   <Fragment key={row.id}>
                     <TableRow
+                      data-row-id={row.id}
                       data-state={row.getIsSelected() ? "selected" : undefined}
                       onClick={() => row.toggleExpanded()}
                       className={cn(

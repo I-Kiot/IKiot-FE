@@ -18,6 +18,37 @@ export function allows(
   return getCachedUser()?.permissions?.includes(`${resource}:${action}`) ?? false;
 }
 
+/**
+ * Bản sao `AUTO_GRANTED_PERMISSIONS` của BE (`src/common/constants/system-role.ts`): quyền BE tự cấp theo loại
+ * tài khoản, không do role. Sửa bên đó thì sửa cả đây.
+ */
+const AUTO_GRANTED_STAFF_PERMISSIONS: ReadonlySet<string> = new Set([
+  "profile:read",
+  "products:read",
+  "categories:read",
+  "brands:read",
+  "schedules:read_own",
+  "cash_drawers:read_own",
+  "branches:read_own",
+  "warehouses:read_own",
+  "customers:read",
+  "customers:create",
+  "production:deliver",
+]);
+
+/**
+ * Nhân viên chỉ đi giao: role chỉ cấp quyền nhóm giao hàng (`shipments:*`) và có `shipments:deliver`.
+ * Shipper kiêm bán hàng, kho... thì không tính.
+ */
+export function isPureShipper(role?: string | null): boolean {
+  if (role !== "STAFF") return false;
+  const permissions = getCachedUser()?.permissions ?? [];
+  if (!permissions.includes("shipments:deliver")) return false;
+  return permissions.every(
+    (permission) => AUTO_GRANTED_STAFF_PERMISSIONS.has(permission) || permission.startsWith("shipments:"),
+  );
+}
+
 export function canViewProducts(role?: string | null): boolean {
   return allows(role, 'products', 'read');
 }
@@ -29,6 +60,13 @@ export function canUpdateProduct(role?: string | null): boolean {
 }
 export function canDeleteProduct(role?: string | null): boolean {
   return allows(role, 'products', 'delete');
+}
+
+export function canUpdateCustomer(role?: string | null): boolean {
+  return allows(role, 'customers', 'update');
+}
+export function canDeleteCustomer(role?: string | null): boolean {
+  return allows(role, 'customers', 'delete');
 }
 
 export function canViewBrands(role?: string | null): boolean {
@@ -185,3 +223,24 @@ export function canReportShift(role?: string | null): boolean {
   return allows(role, 'cash_drawers', 'report');
 }
 
+
+/** Xem từng chiếc (serial) - `stock_units:read`. */
+export function canReadStockUnits(role?: string | null): boolean {
+  return allows(role, 'stock_units', 'read');
+}
+/** Bật / tắt theo dõi từng chiếc của SKU - `stock_units:manage`. */
+export function canManageStockUnits(role?: string | null): boolean {
+  return allows(role, 'stock_units', 'manage');
+}
+/** Cất hàng, chuyển chiếc sang ô khác - `stock_units:move`. */
+export function canMoveStockUnits(role?: string | null): boolean {
+  return allows(role, 'stock_units', 'move');
+}
+/** Xem sơ đồ kho - `warehouse_layout:read`. */
+export function canReadWarehouseLayout(role?: string | null): boolean {
+  return allows(role, 'warehouse_layout', 'read');
+}
+/** Sửa sơ đồ kho, mẫu kệ, vị trí hàng đặt - `warehouse_layout:update`. */
+export function canUpdateWarehouseLayout(role?: string | null): boolean {
+  return allows(role, 'warehouse_layout', 'update');
+}

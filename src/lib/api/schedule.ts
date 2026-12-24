@@ -118,10 +118,11 @@ export const shiftTemplateApi = {
   },
 
   getById: async (id: string): Promise<ShiftTemplate> => {
-    const response = await client.get<ShiftTemplate>(
+    // `client` không bóc vỏ `{ success, data }`.
+    const response = await client.get<{ data: ShiftTemplate }>(
       `/shift-templates/${id}`,
     );
-    return response.data;
+    return response.data.data;
   },
 
   create: async (
@@ -163,13 +164,16 @@ export const workingScheduleApi = {
   },
 
   getById: async (id: string): Promise<WorkingSchedule> => {
-    const response = await client.get<ApiWorkingSchedule>(
+    // `client` không bóc vỏ `{ success, data }`: đọc nhầm `response.data` thì assignees rỗng
+    // và bộ lọc nơi làm việc báo "không có quyền" dù API trả 200.
+    const response = await client.get<{ data: ApiWorkingSchedule }>(
       `/working-schedules/${id}`,
     );
-    if (isDeletedScheduleStatus(response.data.status)) {
+    const raw = response.data.data;
+    if (isDeletedScheduleStatus(raw.status)) {
       throw new Error("Không tìm thấy lịch làm việc");
     }
-    const scoped = applyWorkplaceScope(mapScheduleFromApi(response.data));
+    const scoped = applyWorkplaceScope(mapScheduleFromApi(raw));
     if (!scoped) {
       throw new Error("Bạn không có quyền xem lịch làm việc này");
     }
@@ -181,11 +185,11 @@ export const workingScheduleApi = {
     userId: string,
   ): Promise<WorkingSchedule> => {
     // Ca của một người.
-    const response = await client.get<ApiWorkingSchedule>(
+    const response = await client.get<{ data: ApiWorkingSchedule }>(
       `/working-schedules/${scheduleId}/users/${userId}`,
     );
 
-    const scoped = applyWorkplaceScope(mapScheduleFromApi(response.data));
+    const scoped = applyWorkplaceScope(mapScheduleFromApi(response.data.data));
     if (!scoped) {
       throw new Error("Bạn không có quyền xem lịch làm việc này");
     }

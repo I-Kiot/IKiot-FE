@@ -6,6 +6,7 @@ import { Suspense, useCallback, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { PageHeader } from "@/components/page-header";
 import { Button } from "@/components/ui/button";
+import { PackageCheck, Truck } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SHIPMENT_STATUS_LABELS, type HandOverReadyOrder, type ShipmentStatus, type ShipmentSummary } from "@/types/order-flow";
 import { HandOverDialog } from "./components/hand-over-dialog";
@@ -13,6 +14,7 @@ import { ReadyOrdersTab } from "./components/ready-orders-tab";
 import { ShipmentDetailSheet } from "./components/shipment-detail-sheet";
 import { ShipmentsTab } from "./components/shipments-tab";
 import { shipmentActions } from "./components/shipment-ui";
+import { useLocationLabel } from "@/hooks/use-location-label";
 
 /** Trạng thái lấy từ URL; giá trị lạ coi như không lọc. */
 function shipmentStatusFromUrl(value: string | null): ShipmentStatus | undefined {
@@ -29,6 +31,8 @@ export default function ShipmentsPage() {
 }
 
 function ShipmentsScreen() {
+  const locationLabel = useLocationLabel();
+
   // Mở tab và chi tiết theo URL.
   const searchParams = useSearchParams();
   const initialTab = searchParams.get("tab") === "shipments" ? "shipments" : "ready";
@@ -48,7 +52,7 @@ function ShipmentsScreen() {
     <div className="flex flex-col gap-6 px-4 lg:px-6">
       <PageHeader
         breadcrumbs={[{ label: "Trang chủ", href: "/dashboard" }, { label: "Vận hành" }, { label: "Giao hàng" }]}
-        title="Giao hàng"
+        title={`Giao hàng - ${locationLabel}`}
         description="Giao đơn đã đóng gói cho shipper và theo dõi từng lần giao."
         actions={
           <Button variant="outline" onClick={reload}>
@@ -58,12 +62,18 @@ function ShipmentsScreen() {
       />
 
       <Tabs defaultValue={initialTab}>
-        <TabsList>
-          <TabsTrigger value="ready">Chờ vận chuyển</TabsTrigger>
-          <TabsTrigger value="shipments">Theo dõi đơn hàng</TabsTrigger>
+        <TabsList className="w-fit">
+          <TabsTrigger value="ready" className="cursor-pointer">
+            <PackageCheck />
+            Chờ vận chuyển
+          </TabsTrigger>
+          <TabsTrigger value="shipments" className="cursor-pointer">
+            <Truck />
+            Theo dõi đơn hàng
+          </TabsTrigger>
         </TabsList>
         <TabsContent value="ready" className="mt-4">
-          <ReadyOrdersTab reloadKey={reloadKey} canHandOver={canHandOver} onHandOver={openHandOver} />
+          <ReadyOrdersTab reloadKey={reloadKey} canHandOver={canHandOver} onHandOver={openHandOver} onChanged={reload} />
         </TabsContent>
         <TabsContent value="shipments" className="mt-4">
           <ShipmentsTab reloadKey={reloadKey} onOpen={openShipment} initialStatus={initialStatus} />

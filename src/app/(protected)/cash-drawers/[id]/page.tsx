@@ -8,6 +8,8 @@ import { parseLocationKey } from "@/lib/location-key";
 import { cashDrawerApi } from "@/lib/api/cash-drawer";
 import { canFinalizeCashDrawer, canManageCashDrawer } from "@/components/sidebar/constants/role-permissions";
 import { PageHeader } from "@/components/page-header";
+import { PermissionButton } from "@/components/permission-button";
+import { TopUpDrawerDialog } from "@/components/cash-drawer/top-up-drawer-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -29,6 +31,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  Banknote,
   Store,
   User,
   History,
@@ -47,6 +50,8 @@ import { ReopenDrawerDialog, vietnamToday } from "../_components/reopen-drawer-d
 import type {
   CashDrawerReconciliation,
   CashDrawerSession,
+  CashDrawerShiftLog,
+  CashDrawerTopUp,
   CashDrawerUserRef,
   CashierOption,
 } from "@/types/cash-drawer";
@@ -114,6 +119,9 @@ export default function CashDrawerDetailPage() {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isReopenOpen, setIsReopenOpen] = useState(false);
+  const [isTopUpOpen, setIsTopUpOpen] = useState(false);
+  /** Tăng mỗi lần mở hộp nạp tiền để các ô nhập bắt đầu lại từ trống. */
+  const [topUpKey, setTopUpKey] = useState(0);
 
   const prevLocationKeyRef = useRef<string | null>(null);
 
@@ -258,7 +266,7 @@ export default function CashDrawerDetailPage() {
       if (!hasStartedShift) {
         await cashDrawerApi.submitShiftLog(id, {
           type: "START",
-          amount: staffHandoverAmount,
+          amount: startAmount,
         });
       }
       await cashDrawerApi.submitShiftLog(id, {
@@ -408,13 +416,27 @@ export default function CashDrawerDetailPage() {
     session.businessDate.slice(0, 10) === vietnamToday() &&
     canFinalizeCashDrawer(user?.role);
 
-  // "Nhận ca": gửi log START với số tiền đã bàn giao.
+  // Số nhận ca: tiền đang có trong két. Giữa lúc bàn giao và lúc nhận có thể đã nạp thêm, bán hàng hoặc chi ra;
+  // gửi số lúc bàn giao thì khoản đó thành thừa / thiếu két.
+  const startAmount =
+    reconciliation?.currentBalance != null ? Math.max(0, reconciliation.currentBalance) : staffHandoverAmount;
+  const waitingToStart = isOpen && isCurrentKeeper && !hasStartedShift && !awaitingFinalize;
+
+  // "Nhận ca": gửi log START với số tiền đang hiện trên màn.
   const handleStartShift = async () => {
     setIsSubmitting(true);
     try {
+      const fresh = await cashDrawerApi.getReconciliation(id).catch(() => null);
+      if (fresh?.currentBalance != null && Math.max(0, fresh.currentBalance) !== startAmount) {
+        setReconciliation(fresh);
+        toast.warning(
+          `Tiền trong két vừa đổi thành ${formatCurrency(Math.max(0, fresh.currentBalance))}. Đếm lại rồi bấm nhận ca.`,
+        );
+        return;
+      }
       await cashDrawerApi.submitShiftLog(id, {
         type: "START",
-        amount: staffHandoverAmount,
+        amount: startAmount,
       });
       toast.success("Đã nhận két, bắt đầu ca làm việc");
       fetchSession();
@@ -524,7 +546,7 @@ export default function CashDrawerDetailPage() {
             {session.overdue && <OverdueNotice businessDate={session.businessDate} />}
 
             <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pb-6 border-b">
+              <div className={`grid grid-cols-1 gap-4 pb-6 border-b ${isOpen ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
                 <div className="space-y-1.5 bg-muted/45 rounded-xl p-4 border">
                   <span className="text-xs text-muted-foreground font-semibold flex items-center gap-1">
                     <DollarSign className="h-3.5 w-3.5 text-primary" /> Tiền đầu ngày
@@ -533,9 +555,19 @@ export default function CashDrawerDetailPage() {
                     {formatCurrency(session.openingAmount)}
                   </div>
                 </div>
+                {isOpen && (
+                  <div className="space-y-1.5 bg-muted/45 rounded-xl p-4 border">
+                    <span className="text-xs text-muted-foreground font-semibold flex items-center gap-1">
+                      <Banknote className="h-3.5 w-3.5 text-primary" /> Tiền hiện có trong két
+                    </span>
+                    <div className="text-xl font-extrabold text-foreground">
+                      {reconciliation?.currentBalance != null ? formatCurrency(reconciliation.currentBalance) : "-"}
+                    </div>
+                  </div>
+                )}
                 <div className="space-y-1.5 bg-muted/45 rounded-xl p-4 border">
                   <span className="text-xs text-muted-foreground font-semibold flex items-center gap-1">
-                    <User className="h-3.5 w-3.5 text-primary" /> Người đang giữ két
+                    <User className="h-3.5 w-3.5 text-primary" /> {isOpen ? "Người đang giữ két" : "Người giữ két cuối"}
                   </span>
                   <div className="text-lg font-bold text-foreground">
                     {currentStaffName}
@@ -558,6 +590,18 @@ export default function CashDrawerDetailPage() {
 
               {isOpen && (
                 <div className="pt-6 border-t mt-6 flex flex-wrap items-center gap-3">
+                  <PermissionButton
+                    allowed={canManageCashDrawer(user?.role)}
+                    permission="cash_drawers:open"
+                    variant="outline"
+                    className="font-semibold cursor-pointer"
+                    onClick={() => {
+                      setTopUpKey((key) => key + 1);
+                      setIsTopUpOpen(true);
+                    }}
+                  >
+                    <Banknote className="h-4 w-4 me-2" /> Nạp thêm tiền
+                  </PermissionButton>
                   {/* Chỉ hiện khi chốt được. */}
                   {awaitingFinalize && canFinalize && (
                     <Button
@@ -631,7 +675,7 @@ export default function CashDrawerDetailPage() {
                     Tiền được bàn giao nhận ca
                   </span>
                   <div className="text-4xl font-black text-primary tracking-tight">
-                    {formatCurrency(staffHandoverAmount)}
+                    {formatCurrency(waitingToStart ? startAmount : staffHandoverAmount)}
                   </div>
                 </div>
 
@@ -904,6 +948,15 @@ export default function CashDrawerDetailPage() {
         </DialogContent>
       </Dialog>
 
+      <TopUpDrawerDialog
+        key={topUpKey}
+        open={isTopUpOpen}
+        onOpenChange={setIsTopUpOpen}
+        sessionId={session.id}
+        balance={reconciliation?.currentBalance ?? null}
+        onToppedUp={fetchSession}
+      />
+
       {session && (
         <ReopenDrawerDialog
           open={isReopenOpen}
@@ -918,7 +971,9 @@ export default function CashDrawerDetailPage() {
   );
 }
 
-/** Chi tiết phiên két: mở, nhận ca, báo cáo cuối ca, chốt. */
+type TimelineEntry = { at: number; log: CashDrawerShiftLog } | { at: number; topUp: CashDrawerTopUp };
+
+/** Chi tiết phiên két: mở, nhận ca, nạp thêm tiền, báo cáo cuối ca, chốt. */
 function HandoverTimeline({
   session,
   isOpen,
@@ -932,12 +987,22 @@ function HandoverTimeline({
 }) {
   // Lần mở lại (nếu có) chen giữa các lần giao ca theo thời gian.
   const reopenAt = session.lastReopenedAt ? new Date(session.lastReopenedAt).getTime() : null;
-  const logsBefore = session.shiftLogs.filter((log) => reopenAt === null || new Date(log.loggedAt).getTime() <= reopenAt);
-  const logsAfter = session.shiftLogs.filter((log) => reopenAt !== null && new Date(log.loggedAt).getTime() > reopenAt);
+  const entries: TimelineEntry[] = [
+    ...session.shiftLogs.map((log): TimelineEntry => ({ at: new Date(log.loggedAt).getTime(), log })),
+    ...(reconciliation?.topUps ?? []).map((topUp): TimelineEntry => ({ at: new Date(topUp.at).getTime(), topUp })),
+  ].sort((a, b) => a.at - b.at);
+  const before = entries.filter((entry) => reopenAt === null || entry.at <= reopenAt);
+  const after = entries.filter((entry) => reopenAt !== null && entry.at > reopenAt);
+  const renderEntry = (entry: TimelineEntry) =>
+    "log" in entry ? (
+      <ShiftLogRow key={entry.log.id ?? entry.at} log={entry.log} />
+    ) : (
+      <TopUpRow key={entry.topUp.id} topUp={entry.topUp} />
+    );
   return (
     <div className="space-y-4">
       <h3 className="text-sm font-extrabold text-foreground flex items-center gap-1.5 uppercase tracking-wider">
-        <History className="h-4 w-4 text-muted-foreground" /> Lịch sử bàn giao ca
+        <History className="h-4 w-4 text-muted-foreground" /> Lịch sử két
       </h3>
       <div className="relative pl-6 space-y-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-[2px] before:bg-muted">
         <div className="relative">
@@ -960,36 +1025,7 @@ function HandoverTimeline({
           </div>
         </div>
 
-        {logsBefore.map((log, idx) => (
-          <div key={log.id || idx} className="relative">
-            <div className="absolute -left-6 top-1.5 w-3 h-3 rounded-full border-2 border-amber-500 bg-background ring-4 ring-amber-500/10" />
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-amber-500">
-                  {formatTime(log.loggedAt)}
-                </span>
-                <span className="text-xs text-muted-foreground font-medium">
-                  {getUserFullName(log.staff)}{" "}
-                  {log.type === "START" ? "nhận két" : "báo cáo cuối ca"}
-                </span>
-              </div>
-              <div className="text-sm font-semibold text-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
-                <span>{formatCurrency(log.amount)}</span>
-                {log.nextStaffId && (
-                  <>
-                    <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                    <span>{getUserFullName(log.nextStaff)}</span>
-                  </>
-                )}
-              </div>
-              {log.note && (
-                <div className="text-xs text-muted-foreground bg-amber-500/5 border border-amber-500/10 rounded px-2.5 py-1 mt-1">
-                  Ghi chú: {log.note}
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
+        {before.map(renderEntry)}
 
         {session.lastReopenedAt && (
           <div className="relative">
@@ -1012,36 +1048,7 @@ function HandoverTimeline({
           </div>
         )}
 
-        {logsAfter.map((log, idx) => (
-          <div key={log.id || idx} className="relative">
-            <div className="absolute -left-6 top-1.5 w-3 h-3 rounded-full border-2 border-amber-500 bg-background ring-4 ring-amber-500/10" />
-            <div className="flex flex-col gap-1">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-bold text-amber-500">
-                  {formatTime(log.loggedAt)}
-                </span>
-                <span className="text-xs text-muted-foreground font-medium">
-                  {getUserFullName(log.staff)}{" "}
-                  {log.type === "START" ? "nhận két" : "báo cáo cuối ca"}
-                </span>
-              </div>
-              <div className="text-sm font-semibold text-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
-                <span>{formatCurrency(log.amount)}</span>
-                {log.nextStaffId && (
-                  <>
-                    <ArrowRight className="h-3 w-3 text-muted-foreground" />
-                    <span>{getUserFullName(log.nextStaff)}</span>
-                  </>
-                )}
-              </div>
-              {log.note && (
-                <div className="text-xs text-muted-foreground bg-amber-500/5 border border-amber-500/10 rounded px-2.5 py-1 mt-1">
-                  Ghi chú: {log.note}
-                </div>
-              )}
-            </div>
-          </div>
-        ))}
+        {after.map(renderEntry)}
 
         {!isOpen && session.finalLog && (
           <div className="relative">
@@ -1083,6 +1090,57 @@ function HandoverTimeline({
             </div>
           </div>
         )}
+      </div>
+    </div>
+  );
+}
+
+function ShiftLogRow({ log }: { log: CashDrawerShiftLog }) {
+  return (
+    <div className="relative">
+      <div className="absolute -left-6 top-1.5 w-3 h-3 rounded-full border-2 border-amber-500 bg-background ring-4 ring-amber-500/10" />
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-amber-500">
+            {formatTime(log.loggedAt)}
+          </span>
+          <span className="text-xs text-muted-foreground font-medium">
+            {getUserFullName(log.staff)}{" "}
+            {log.type === "START" ? "nhận két" : "báo cáo cuối ca"}
+          </span>
+        </div>
+        <div className="text-sm font-semibold text-foreground mt-0.5 flex flex-wrap items-center gap-1.5">
+          <span>{formatCurrency(log.amount)}</span>
+          {log.nextStaffId && (
+            <>
+              <ArrowRight className="h-3 w-3 text-muted-foreground" />
+              <span>{getUserFullName(log.nextStaff)}</span>
+            </>
+          )}
+        </div>
+        {log.note && (
+          <div className="text-xs text-muted-foreground bg-amber-500/5 border border-amber-500/10 rounded px-2.5 py-1 mt-1">
+            Ghi chú: {log.note}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function TopUpRow({ topUp }: { topUp: CashDrawerTopUp }) {
+  return (
+    <div className="relative">
+      <div className="absolute -left-6 top-1.5 w-3 h-3 rounded-full border-2 border-emerald-500 bg-background ring-4 ring-emerald-500/10" />
+      <div className="flex flex-col gap-1">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-bold text-emerald-600">{formatTime(topUp.at)}</span>
+          <span className="text-xs text-muted-foreground font-medium">
+            {getUserFullName(topUp.createdBy, "Quản lý")} nạp thêm tiền vào két
+          </span>
+        </div>
+        <div className="text-sm font-semibold text-foreground mt-0.5">+{formatCurrency(topUp.amount)}</div>
+        {topUp.description && <div className="text-xs text-muted-foreground">{topUp.description}</div>}
       </div>
     </div>
   );

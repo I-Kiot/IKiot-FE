@@ -47,6 +47,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { MovementExpandedPanel } from "@/app/(protected)/exchange/shared/movement-expanded-panel";
 import { useImports } from "./imports-provider";
 import { importsColumns as columns } from "./imports-columns";
+import { useFocusMovementRow } from "@/app/(protected)/exchange/shared/use-focus-movement-row";
+import { confirmLeave, isLeaveGuarded } from "@/lib/leave-guard";
 
 const COLUMN_LABELS: Record<string, string> = {
   id: "Mã đơn",
@@ -141,6 +143,8 @@ export function ImportsTable() {
   const table = useReactTable({
     data: filteredImports,
     columns,
+    // Khoá dòng theo id để giữ trạng thái mở rộng.
+    getRowId: (row) => row.id,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),
@@ -177,6 +181,8 @@ export function ImportsTable() {
       expanded,
     },
   });
+
+  useFocusMovementRow(table, setExpanded, imports, isLoading);
 
   const columnCount = table.getVisibleLeafColumns().length;
 
@@ -298,8 +304,13 @@ export function ImportsTable() {
                 return (
                   <Fragment key={row.id}>
                     <TableRow
+                      data-row-id={row.id}
                       data-state={row.getIsSelected() ? "selected" : undefined}
-                      onClick={() => row.toggleExpanded()}
+                      onClick={() => {
+                        // Thu gọn phiếu này hoặc mở phiếu khác (phiếu này đóng lại) làm mất serial đang quét dở.
+                        if (!isLeaveGuarded()) return row.toggleExpanded();
+                        void confirmLeave().then((leave) => leave && row.toggleExpanded());
+                      }}
                       className={cn(
                         "cursor-pointer transition-colors",
                         isExpanded
@@ -326,7 +337,7 @@ export function ImportsTable() {
                       ))}
                     </TableRow>
                     {isExpanded ? (
-                      <TableRow className="border-transparent bg-muted/40 hover:bg-muted/40">
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
                         <TableCell
                           colSpan={row.getVisibleCells().length}
                           className="p-0"

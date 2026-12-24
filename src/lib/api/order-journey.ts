@@ -7,7 +7,7 @@ import type {
   SourceLocation,
   ConfirmOrderPayload,
   CreateOrderJourneyPayload,
-  HandOverReadyOrder,
+  HandOverReadyListItem,
   OrderAlerts,
   OrderDetail,
   OrderItemCustomization,
@@ -15,6 +15,7 @@ import type {
   OrderListItem,
   PackableOrder,
   PackResult,
+  PackUnitsInput,
   Paginated,
   PickupCollectPayload,
   PickupCollectResult,
@@ -183,25 +184,34 @@ export const orderJourneyApi = {
   },
 
   /** Một trang đơn CONFIRMED (chờ đóng gói) trong phạm vi chi nhánh của người gọi. */
-  listPackable: async (page: number, limit = PACK_PAGE_SIZE): Promise<Paginated<PackableOrder>> => {
+  /** `sourceLocationId`: chỉ đơn xuất từ nơi này (nơi đóng gói), theo ô chọn nơi ở thanh bên. */
+  listPackable: async (
+    page: number,
+    limit = PACK_PAGE_SIZE,
+    sourceLocationId?: string,
+  ): Promise<Paginated<PackableOrder>> => {
     const res = await client.get<Paginated<PackableOrder>>('/orders', {
-      params: { status: 'CONFIRMED', page, limit },
+      params: { status: 'CONFIRMED', page, limit, ...(sourceLocationId ? { sourceLocationId } : {}) },
     });
     return { data: res.data.data, pagination: res.data.pagination };
   },
 
-  /** CONFIRMED → PACKED (C-1): khoá hàng trên kệ và tự sinh kiện. */
-  pack: async (id: string, note?: string): Promise<PackResult> => {
-    const res = await client.post<Envelope<PackResult>>(
-      `/orders/${id}/pack`,
-      note ? { note } : {},
-    );
+  /**
+   * CONFIRMED → PACKED (C-1): khoá hàng trên kệ và tự sinh kiện. `units` là serial quét được (không bắt buộc);
+   * chiếc nào chưa quét thì BE tự gán.
+   */
+  pack: async (id: string, options: { note?: string; units?: PackUnitsInput[] } = {}): Promise<PackResult> => {
+    const units = options.units?.filter((u) => u.serials.length > 0) ?? [];
+    const res = await client.post<Envelope<PackResult>>(`/orders/${id}/pack`, {
+      ...(options.note ? { note: options.note } : {}),
+      ...(units.length > 0 ? { units } : {}),
+    });
     return res.data.data;
   },
 
   /** Đơn giao tận nơi đã đóng gói, chờ giao cho vận chuyển. */
-  listHandOverReady: async (page: number, limit: number): Promise<Paginated<HandOverReadyOrder>> => {
-    const res = await client.get<Paginated<HandOverReadyOrder>>('/orders', {
+  listHandOverReady: async (page: number, limit: number): Promise<Paginated<HandOverReadyListItem>> => {
+    const res = await client.get<Paginated<HandOverReadyListItem>>('/orders', {
       params: { status: 'PACKED', fulfillmentType: 'HOME_DELIVERY', page, limit },
     });
     return { data: res.data.data, pagination: res.data.pagination };

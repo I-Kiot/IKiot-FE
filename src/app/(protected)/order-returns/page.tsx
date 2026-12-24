@@ -5,9 +5,12 @@ import { PageHeader } from "@/components/page-header";
 import { allows } from "@/components/sidebar/constants/role-permissions";
 import { getSessionRole } from "@/lib/auth";
 import { ReturnsTable } from "./components/returns-table";
+import { useLocationLabel } from "@/hooks/use-location-label";
 
 /** Đơn trả hàng (`/order-returns`, contract §5); cùng quyền với mục sidebar. */
 export default function OrderReturnsPage() {
+  const locationLabel = useLocationLabel({ branchOnly: true });
+
   const canView = allows(getSessionRole(), "returns", "read");
 
   return (
@@ -18,7 +21,7 @@ export default function OrderReturnsPage() {
           { label: "Đơn hàng" },
           { label: "Hoàn hàng" },
         ]}
-        title="Hoàn hàng"
+        title={`Hoàn hàng - ${locationLabel}`}
         description="Tạo đơn hoàn và kiểm từng dòng hàng trả về"
       />
       {canView ? (

@@ -16,7 +16,7 @@ import {
 } from "@/components/sidebar/utils/get-sidebar";
 import { canViewBilling } from "@/components/sidebar/constants/role-permissions";
 import { UnauthorizedPage } from "@/components/unauthorized";
-import { PageFooterProvider, PageFooterSlot } from "@/components/layouts/page-footer";
+import { LeaveGuardHost } from "@/components/leave-guard-host";
 
 function RoutePermissionGuard({ children }: { children: React.ReactNode }) {
   const { user } = useAuthStore();
@@ -27,11 +27,6 @@ function RoutePermissionGuard({ children }: { children: React.ReactNode }) {
   // Các đường dẫn luôn được phép với mọi người đã đăng nhập
   const publicProtectedRoutes = [
     "/settings",
-    "/calendar",
-    "/tasks",
-    "/mail",
-    "/faqs",
-    "/pricing",
   ];
 
   const isPublicProtected = publicProtectedRoutes.some(
@@ -56,6 +51,12 @@ function RoutePermissionGuard({ children }: { children: React.ReactNode }) {
 
   // `/shipments/<id>` chuyển hướng theo người xem.
   if (/^\/shipments\/[^/]+$/.test(pathname)) {
+    return <>{children}</>;
+  }
+
+  // `/stock-movements/<id>` (link thông báo / lịch sử từng chiếc) chỉ chuyển sang màn danh sách của loại phiếu,
+  // mà màn đó lại qua chính guard này; BE cũng tự kiểm quyền đọc phiếu.
+  if (/^\/stock-movements\/[^/]+$/.test(pathname)) {
     return <>{children}</>;
   }
 
@@ -91,6 +92,7 @@ export default function DashboardLayout({
   if (pathname === "/check-out") {
     return (
       <AuthGuard>
+        <LeaveGuardHost />
         <RoutePermissionGuard>
           <div className="min-h-screen w-full bg-background">{children}</div>
         </RoutePermissionGuard>
@@ -100,6 +102,7 @@ export default function DashboardLayout({
 
   return (
     <AuthGuard>
+      <LeaveGuardHost />
       <RoutePermissionGuard>
         <SidebarProvider
           style={
@@ -120,35 +123,29 @@ export default function DashboardLayout({
               />
               {/* min-w-0 để bảng rộng cuộn trong khung. */}
               <SidebarInset className="h-svh min-w-0 overflow-hidden">
-                <PageFooterProvider>
                   <SiteHeader />
-                  {/* Chỉ vùng này cuộn: header và chân trang (phân trang) đứng yên, thanh cuộn không lên tới header. */}
-                  <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                  {/* Chỉ vùng này cuộn: header đứng yên, thanh cuộn không lên tới header. */}
+                  <div ref={scrollRef} data-scroll-root className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="@container/main flex flex-1 flex-col gap-2">
                       <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
                         {children}
                       </div>
                     </div>
                   </div>
-                  <PageFooterSlot />
-                </PageFooterProvider>
               </SidebarInset>
             </>
           ) : (
             <>
               <SidebarInset className="h-svh min-w-0 overflow-hidden">
-                <PageFooterProvider>
                   <SiteHeader />
-                  {/* Chỉ vùng này cuộn: header và chân trang (phân trang) đứng yên, thanh cuộn không lên tới header. */}
-                  <div ref={scrollRef} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+                  {/* Chỉ vùng này cuộn: header đứng yên, thanh cuộn không lên tới header. */}
+                  <div ref={scrollRef} data-scroll-root className="flex min-h-0 flex-1 flex-col overflow-y-auto">
                     <div className="@container/main flex flex-1 flex-col gap-2">
                       <div className="flex flex-col gap-4 py-4 md:gap-6 md:py-6">
                         {children}
                       </div>
                     </div>
                   </div>
-                  <PageFooterSlot />
-                </PageFooterProvider>
               </SidebarInset>
               <AppSidebar
                 variant={config.variant}

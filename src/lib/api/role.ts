@@ -33,7 +33,7 @@ function mapRole(doc: RoleDoc): Role {
 /** Gom danh mục quyền phẳng thành nhóm tài nguyên. */
 /** Nhãn nhóm quyền theo tên trên thanh điều hướng. */
 const RESOURCE_NAV_LABELS: Record<string, { label: string; hint: string }> = {
-  reports: { label: 'Tổng quan & Sổ thu chi', hint: 'Quản lý › Tổng quan, Sổ thu chi' },
+  reports: { label: 'Báo cáo', hint: 'Tổng quan, Thống kê, Báo cáo' },
   ai_chat: { label: 'Trợ lý AI', hint: 'Quản lý › Trợ lý AI' },
   users: { label: 'Nhân viên - Danh sách', hint: 'Quản lý › Nhân viên › Danh sách' },
   schedules: { label: 'Nhân viên - Lịch làm', hint: 'Quản lý › Nhân viên › Lịch làm' },

@@ -31,7 +31,13 @@ export function useHistoryPage<T>(
         if (!cancelled) setResult({ forKey: requestKey, rows: res.data, pagination: res.pagination, error: false });
       })
       .catch(() => {
-        if (!cancelled) setResult({ forKey: requestKey, rows: [], pagination: null, error: true });
+        if (cancelled) return;
+        // Tải lại cùng trang / bộ lọc (`reload`, vd realtime) mà lỗi: giữ trang đang hiện, không thay bằng dòng lỗi.
+        setResult((prev) =>
+          prev && prev.forKey === requestKey && !prev.error
+            ? prev
+            : { forKey: requestKey, rows: [], pagination: null, error: true },
+        );
       });
     return () => {
       cancelled = true;

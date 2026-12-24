@@ -26,7 +26,9 @@ export const ERROR_MESSAGES = {
   CASH_DRAWER_CLOSED_TODAY: "Chi nhánh đã chốt két hôm nay. Mỗi chi nhánh chỉ mở một két mỗi ngày",
   CASH_DRAWER_CONFLICT: "Ca quầy vừa thay đổi, vui lòng tải lại và thử lại",
   CASH_DRAWER_END_LOG_REQUIRED: "Nhân viên đang giữ quầy phải ghi phiếu kết ca cuối cùng trước khi chốt",
-  CASH_DRAWER_NONE_OPEN: "Không có ca quầy nào đang mở",
+  CASH_DRAWER_INSUFFICIENT: "Két không đủ tiền mặt cho khoản chi này. Nạp thêm tiền vào két rồi thử lại",
+  CASH_DRAWER_LOCATION_INVALID: "Chỉ chi nhánh mới có két tiền. Chọn két của chi nhánh hoặc quỹ chủ shop",
+  CASH_DRAWER_NONE_OPEN: "Chi nhánh chưa mở két. Mở két trước khi chi tiền mặt",
   CASH_DRAWER_NOT_FOUND: "Không tìm thấy ca quầy",
   CASH_DRAWER_NOT_HOLDER: "Chỉ nhân viên đang giữ quầy mới ghi được phiếu ca",
   CASH_DRAWER_NOT_CLOSED: "Két chưa chốt nên không mở lại được",
@@ -42,6 +44,10 @@ export const ERROR_MESSAGES = {
   CATEGORY_PARENT_SELF: "Danh mục không thể là cha của chính nó",
   CURRENT_PASSWORD_INCORRECT: "Mật khẩu hiện tại không đúng",
   CUSTOMER_CODE_TAKEN: "Mã khách hàng đã tồn tại",
+  CUSTOMER_CREDIT_LIMIT_EXCEEDED: "Khách đã vượt hạn mức công nợ",
+  CUSTOMER_DEBT_ORDER_NOT_OWED: "Đơn này không còn nợ hoặc không phải đơn công nợ",
+  CUSTOMER_DEBT_PAYMENT_EXCEEDS_DEBT: "Số tiền thu vượt quá số khách đang nợ",
+  CUSTOMER_HAS_DEBT: "Khách còn công nợ nên chưa xoá được",
   CUSTOMER_NOT_FOUND: "Không tìm thấy khách hàng",
   CUSTOMER_PHONE_TAKEN: "Số điện thoại này đã thuộc về một khách hàng khác",
   DATE_RANGE_INVALID: "fromDate phải trước hoặc bằng toDate",
@@ -81,12 +87,16 @@ export const ERROR_MESSAGES = {
   LOCATION_REQUIRED: "Điều chỉnh tồn kho phải chỉ rõ chi nhánh hoặc kho",
   LOCATION_STAFF_NOT_ELIGIBLE: "Nhân viên không đủ điều kiện làm quản lý địa điểm này",
   LOCATION_STAFF_POSTED_ELSEWHERE: "Nhân viên đang làm việc tại địa điểm khác",
+  LOCATION_HAS_DEPENDENTS: "Không thể xoá địa điểm vì vẫn còn dữ liệu liên quan",
   LOCATION_STAFF_STILL_ATTACHED: "Không thể xoá địa điểm khi vẫn còn nhân viên trực thuộc",
   LOGIN_MOBILE_STAFF_ONLY: "Ứng dụng chỉ dành cho nhân viên và quản lý",
   LOGIN_WEB_CUSTOMER_DENIED: "Tài khoản khách hàng không đăng nhập được vào trang quản trị",
   NOTIFICATION_NOT_FOUND: "Không tìm thấy thông báo",
   ORDER_BRANCH_DENIED: "Bạn chỉ tạo được đơn hàng cho chi nhánh của mình",
   ORDER_CUSTOMER_PAY_TOO_LOW: "Số tiền khách đưa nhỏ hơn số phải trả",
+  ORDER_CREDIT_CUSTOMER_REQUIRED: "Đơn tính công nợ cần chọn khách có tên, không dùng khách vãng lai",
+  ORDER_CREDIT_DENIED: "Bạn không có quyền bán chịu (tính công nợ)",
+  ORDER_PAYMENT_TERMS_LOCKED: "Đơn đã giao nên không đổi được hình thức thanh toán",
   ORDER_DISCOUNT_CONFLICT: "Không thể vừa giảm giá cả đơn vừa áp dụng khuyến mãi trên cùng một đơn hàng",
   ORDER_DISCOUNT_VALUE_REQUIRED: "Giảm giá cả đơn cần discountValue lớn hơn 0",
   ORDER_LINE_DISCOUNT_EXCEEDS_TOTAL: "Giảm giá vượt quá giá trị dòng hàng",
@@ -102,6 +112,7 @@ export const ERROR_MESSAGES = {
   OTP_INVALID: "Mã OTP không đúng",
   OTP_RESEND_TOO_SOON: "Bạn vừa yêu cầu mã, vui lòng đợi một lúc rồi gửi lại",
   OTP_TOO_MANY_ATTEMPTS: "Bạn đã nhập sai quá nhiều lần. Vui lòng yêu cầu mã mới",
+  TOO_MANY_REQUESTS: "Bạn thao tác quá nhanh. Vui lòng thử lại sau một phút",
   OTP_SEND_FAILED: "Không gửi được mã OTP qua email. Vui lòng thử lại sau ít phút.",
   PASSWORD_CONFIRMATION_MISMATCH: "Mật khẩu nhập lại không khớp",
   PASSWORD_NOT_SET: "Tài khoản này chưa đặt mật khẩu",
@@ -174,8 +185,8 @@ export const ERROR_MESSAGES = {
   SHIFT_LOG_START_REQUIRED: "Cần ghi phiếu bắt đầu ca (START) trước",
   SHIFT_TEMPLATE_INVALID: "Một hoặc nhiều ca mẫu không hợp lệ",
   SHIFT_TEMPLATE_NOT_FOUND: "Không tìm thấy ca mẫu",
-  SKU_DUPLICATE_IN_REQUEST: "SKU bị trùng trong cùng một yêu cầu",
-  SKU_TAKEN: "SKU đã tồn tại trong cửa hàng",
+  SKU_DUPLICATE_IN_REQUEST: "Mặt hàng này đã có trong yêu cầu, không thêm hai lần được",
+  SKU_TAKEN: "Mã SKU này đã được dùng cho mặt hàng khác trong cửa hàng",
   SMS_NOT_CONFIGURED: "Dịch vụ SMS chưa được cấu hình",
   STAFF_ACCOUNT_ALREADY_DEACTIVATED: "Tài khoản nhân viên đã bị vô hiệu hóa",
   STAFF_ACCOUNT_EXISTS: "Nhân viên đã có tài khoản đăng nhập",
@@ -190,6 +201,8 @@ export const ERROR_MESSAGES = {
   STATS_LOCATION_DENIED: "Bạn chỉ xem được báo cáo của địa điểm mình",
   STOCK_MOVEMENT_ADJUST_HAS_DESTINATION: "Phiếu kiểm kê không có địa điểm nhận",
   STOCK_MOVEMENT_ADJUST_NEGATIVE: "Điều chỉnh làm tồn kho xuống dưới 0",
+  STOCK_MOVEMENT_ADJUST_STALE: "Tồn kho đã thay đổi kể từ lúc lập phiếu. Hãy sửa phiếu để cập nhật số hệ thống rồi đếm lại.",
+  STOCK_MOVEMENT_ADJUST_LOCKED: "Không giảm được: một phần hàng đã đóng gói cho đơn nên không còn trên kệ. Hãy giảm ít hơn hoặc huỷ đơn đã đóng gói.",
   STOCK_MOVEMENT_CANCEL_DENIED: "Bạn không có quyền hủy phiếu này",
   STOCK_MOVEMENT_CANCEL_STATUS_INVALID: "Không thể hủy phiếu ở trạng thái hiện tại",
   STOCK_MOVEMENT_COUNTED_QTY_REQUIRED: "Thiếu số lượng thực đếm cho một hoặc nhiều mặt hàng",
@@ -272,7 +285,7 @@ export const ERROR_MESSAGES = {
   ORDER_ASSIGNEE_REQUIRED: "Đơn đã xác nhận phải có người phụ trách",
   ORDER_ASSIGNEE_INVALID: "Người phụ trách không hợp lệ hoặc đã ngừng hoạt động",
   ORDER_ASSIGNEE_WRONG_LOCATION: "Người phụ trách phải làm việc tại nơi bán của đơn",
-  ORDER_SELLER_INVALID: "Nhân viên bán hàng không hợp lệ hoặc đã ngừng hoạt động",
+  ORDER_SELLER_INVALID: "Nhân viên bán hàng phải là chủ shop hoặc nhân viên đang làm tại nơi bán",
   ORDER_CANCEL_NOT_ALLOWED: "Đơn đã bàn giao, không huỷ được - hãy tạo đơn hoàn",
   ORDER_COMBO_INVALID: "Combo không hợp lệ",
   ORDER_EMPTY: "Đơn hàng chưa có sản phẩm",
@@ -305,17 +318,19 @@ export const ERROR_MESSAGES = {
   SUPPLIER_TYPE_LOCKED: "Không đổi được loại nhà cung cấp đã có phiếu nhập hoặc yêu cầu sản xuất",
   IMPORT_WORKSHOP_VIA_PRODUCTION_REQUEST: "Hàng của xưởng nhập qua yêu cầu sản xuất, không nhập bằng phiếu nhập thường",
   PRODUCTION_REQUEST_DUPLICATE_ITEM: "Mặt hàng này đã có trong yêu cầu sản xuất",
-  PRODUCTION_EXCEEDS_ORDER_SHORTAGE: "Số lượng đặt xưởng vượt quá phần còn thiếu (đã tính YCSX gắn dòng đơn và YCSX đặt chung cùng mặt hàng tại nơi xuất)",
+  PRODUCTION_EXCEEDS_ORDER_SHORTAGE: "Số lượng đặt xưởng nhiều hơn số đơn hàng còn thiếu (đã tính các yêu cầu sản xuất đang mở cho mặt hàng này). Xác nhận nếu vẫn muốn đặt dư.",
   PRODUCTION_REQUEST_ORDER_ITEM_INVALID: "Dòng đơn không hợp lệ: khác mặt hàng, không thuộc cửa hàng hoặc đã giao đi",
   PRODUCTION_REQUEST_LOCATION_DENIED: "Bạn chỉ thao tác được yêu cầu sản xuất giao về nơi mình làm việc",
   PRODUCTION_REQUEST_HAS_RECEIPTS: "Yêu cầu đã nhận hàng, không huỷ được",
   PRODUCTION_REQUEST_RECEIVE_EMPTY: "Phải nhận ít nhất một dòng với số lượng lớn hơn 0",
   PRODUCTION_REQUEST_CODE_UNAVAILABLE: "Không tạo được mã yêu cầu sản xuất, vui lòng thử lại",
   PRODUCTION_REQUEST_ITEM_NOT_PRODUCIBLE: "Chỉ đặt xưởng được sản phẩm thường (không phải combo hay dịch vụ)",
-  PRODUCTION_REQUEST_LINE_FIXED_BY_ORDER: "Dòng làm cho đơn hàng đi theo yêu cầu của dòng đơn - không đổi thuộc tính hay giá ở YCSX",
+  PRODUCTION_REQUEST_LINE_FIXED_BY_ORDER: "Dòng này làm theo đơn hàng nên không đổi thuộc tính hay giá ở đây được. Hãy sửa ở dòng đơn hàng.",
   PRODUCT_ATTRIBUTE_DUPLICATE: "Hai thuộc tính của hàng hoá trùng tên",
   PRODUCT_ATTRIBUTE_NOT_FOUND: "Thuộc tính không thuộc hàng hoá này - tải lại trang rồi thử lại",
   PRODUCT_ATTRIBUTE_VALUE_REQUIRED: "Giá trị thuộc tính không được để trống",
+  PRODUCT_EDIT_STALE: "Hàng hoá vừa được người khác sửa sau khi bạn mở - tải lại trang để xem bản mới rồi sửa lại",
+  PRODUCT_ATTRIBUTE_IN_USE: "Phiên bản khác của hàng hoá vẫn đang dùng thuộc tính này - xoá giá trị ở các phiên bản đó trước",
   PRODUCT_COMBO_INVALID:
     "Thành phần combo không hợp lệ: cần ít nhất một món, không trùng món, không chứa chính nó (kể cả qua combo khác), không lồng quá 5 tầng và không dùng hàng đã ngừng kinh doanh",
   PRODUCT_ITEM_IN_COMBO: "Mặt hàng đang là thành phần của một combo còn bán - gỡ khỏi combo trước",
@@ -401,7 +416,7 @@ export const ERROR_MESSAGES = {
   ORDER_RETURN_QTY_EXCEEDS: "Số lượng hoàn vượt quá số đã bán",
   ORDER_RETURN_STATUS_INVALID: "Đơn hoàn không ở trạng thái phù hợp",
   // Kênh bán & thanh toán (Phase 2)
-  CHANNEL_MAPPING_DUPLICATE: "Sản phẩm trên sàn này đã được nối với một SKU",
+  CHANNEL_MAPPING_DUPLICATE: "Sản phẩm trên sàn này đã được liên kết với một mặt hàng",
   CHANNEL_MAPPING_NOT_FOUND: "Không tìm thấy liên kết sản phẩm",
   PAYMENT_AMOUNT_EXCEEDS_DUE: "Số tiền vượt quá số còn phải thu",
   PAYMENT_NOT_FOUND: "Không tìm thấy khoản thanh toán",
@@ -411,6 +426,39 @@ export const ERROR_MESSAGES = {
   SALES_CHANNEL_AUTH_FAILED: "Kết nối với sàn thất bại",
   SALES_CHANNEL_NOT_CONFIGURED: "Kết nối sàn chưa được cấu hình trên máy chủ",
   SALES_CHANNEL_NOT_FOUND: "Không tìm thấy kênh bán",
+  // Theo dõi từng chiếc (serial)
+  STOCK_UNIT_NOT_FOUND: "Không tìm thấy chiếc hàng này",
+  STOCK_UNIT_WRONG_ITEM: "Serial này thuộc sản phẩm khác, không đúng mặt hàng đang thao tác",
+  STOCK_UNIT_NOT_AVAILABLE: "Chiếc này không còn sẵn sàng (đã bán, đang giao hoặc không ở nơi này)",
+  STOCK_UNIT_DUPLICATE_IN_REQUEST: "Có serial bị trùng trong cùng một lần quét",
+  STOCK_UNIT_COUNT_EXCEEDS: "Số serial quét vượt quá số lượng của dòng hàng",
+  STOCK_UNIT_COUNT_MISMATCH: "Số serial quét phải bằng đúng số lượng của dòng hàng",
+  STOCK_UNIT_SERIAL_TAKEN: "Serial này đã có trên một chiếc khác trong kho",
+  STOCK_UNIT_SERIAL_INVALID: "Mã serial không hợp lệ: không được để trống và tối đa 64 ký tự",
+  STOCK_UNIT_SERIAL_NOT_TRACKED: "Mặt hàng này chưa bật theo dõi từng chiếc (serial) nên không nhập serial của hãng được",
+  STOCK_UNIT_SERIAL_NOT_EDITABLE: "Chỉ sửa được serial của hãng, và chỉ khi chiếc còn trong kho hoặc là hàng hoàn",
+  STOCK_UNIT_STATE_CONFLICT: "Trạng thái chiếc hàng vừa thay đổi, vui lòng tải lại và thử lại",
+  STOCK_UNIT_TRACKING_IN_USE: "Không tắt được theo dõi từng chiếc vì vẫn còn chiếc đang tồn, đang đóng gói hoặc đang vận chuyển",
+  STOCK_UNIT_TRACKING_UNSUPPORTED: "Combo và dịch vụ không theo dõi được từng chiếc",
+  STOCK_UNIT_OPENING_TOO_LARGE: "Tồn hiện tại quá nhiều để bật theo dõi từng chiếc một lần (tối đa 5000 chiếc)",
+  // Sơ đồ kho
+  STORAGE_NODE_NOT_FOUND: "Không tìm thấy vị trí trong sơ đồ kho",
+  STORAGE_NODE_CODE_TAKEN: "Mã vị trí đã tồn tại trong sơ đồ này",
+  STORAGE_NODE_NOT_EMPTY: "Không thể xóa hoặc dựng lại vì vị trí vẫn còn hàng. Hãy chuyển hết hàng ra trước.",
+  STORAGE_NODE_NOT_HOLDING: "Vị trí này không thể nhận hàng. Hãy chọn một ô đang hoạt động.",
+  STORAGE_NODE_WRONG_LOCATION: "Vị trí này thuộc kho hoặc chi nhánh khác",
+  STORAGE_NODE_FULL: "Ô đã đầy, vượt quá sức chứa",
+  STORAGE_NODE_OVERLAP: "Vị trí đè lên một kệ hoặc khu khác",
+  STORAGE_NODE_OUTSIDE_FLOOR: "Vị trí nằm ra ngoài mặt sàn",
+  STORAGE_NODE_TOO_TALL: "Kệ hoặc khu cao hơn chiều cao mặt bằng",
+  STORAGE_NODE_TOO_BIG: "Kệ hoặc khu to hơn mặt bằng",
+  STORAGE_NODE_SIZE_FROM_RACK: "Kích thước tầng, ô và kệ tính từ thông số kệ. Hãy dùng «Dựng lại kệ»",
+  STORAGE_LAYOUT_TOO_SMALL: "Mặt bằng mới quá nhỏ, sẽ cắt mất kệ hoặc khu đang có",
+  STORAGE_LAYOUT_STALE: "Sơ đồ vừa được người khác chỉnh sửa. Hãy tải lại rồi sắp xếp lại",
+  STORAGE_LAYOUT_LOCATION_DENIED: "Bạn không có quyền thao tác sơ đồ của nơi này",
+  RACK_TEMPLATE_NOT_FOUND: "Không tìm thấy mẫu kệ",
+  RACK_TEMPLATE_INVALID: "Thông số mẫu kệ không hợp lệ",
+  RACK_TEMPLATE_NAME_TAKEN: "Đã có mẫu kệ cùng tên",
 } as const;
 
 export type ApiErrorCode = keyof typeof ERROR_MESSAGES;
@@ -432,6 +480,24 @@ interface ApiErrorBody {
   attemptsLeft?: number;
   /** `OTP_RESEND_TOO_SOON`: số giây phải đợi để gửi lại. */
   retryAfterSeconds?: number;
+  /** `CASH_DRAWER_INSUFFICIENT`: két còn, cần, thiếu bao nhiêu. Đọc qua `drawerShortageOf`. */
+  sessionId?: string;
+  balance?: number;
+  required?: number;
+  shortfall?: number;
+  /** `STORAGE_NODE_*` (sơ đồ kho): mã vị trí bị chặn và vị trí nó đè lên. */
+  nodeCode?: string;
+  conflictCode?: string;
+  /** `STORAGE_NODE_TOO_TALL`: chiều cao vật và chiều cao mặt bằng (m). */
+  height?: number;
+  maxHeight?: number;
+  /** `STORAGE_NODE_TOO_BIG`: kích thước vật và kích thước mặt bằng (m). */
+  width?: number;
+  depth?: number;
+  maxWidth?: number;
+  maxDepth?: number;
+  /** `STORAGE_LAYOUT_TOO_SMALL`: các vị trí sẽ bị cắt. */
+  nodeCodes?: string[];
 }
 
 /** Lấy thân lỗi ra khỏi một lỗi axios bất kỳ. */
@@ -541,4 +607,26 @@ export function importErrorsOf(error: unknown): { errors: ImportRowError[]; tota
   }
   const errors = body.errors.filter(isImportRowError);
   return { errors, total: body.errorCount ?? errors.length };
+}
+
+/** Một loại dữ liệu còn gắn với chi nhánh/kho nên chưa xoá được. */
+export interface LocationBlocker {
+  key: string;
+  label: string;
+  count: number;
+}
+
+function isLocationBlocker(value: unknown): value is LocationBlocker {
+  if (typeof value !== "object" || value === null) return false;
+  const v = value as Record<string, unknown>;
+  return typeof v.label === "string" && typeof v.count === "number";
+}
+
+/** Câu "chưa xoá được vì còn: ..." từ lỗi `LOCATION_HAS_DEPENDENTS`; `undefined` với lỗi khác. */
+export function locationBlockersMessage(error: unknown, noun: string): string | undefined {
+  const body = getApiErrorBody(error);
+  if (body?.code !== "LOCATION_HAS_DEPENDENTS" || !Array.isArray(body.errors)) return undefined;
+  const list = body.errors.filter(isLocationBlocker).map((b) => `${b.count} ${b.label}`);
+  if (list.length === 0) return undefined;
+  return `Chưa thể xoá ${noun} vì vẫn còn: ${list.join("; ")}. Hãy xử lý xong các mục này rồi thử lại.`;
 }

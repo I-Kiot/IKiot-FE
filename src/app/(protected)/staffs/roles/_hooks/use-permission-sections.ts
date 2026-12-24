@@ -1,15 +1,12 @@
 import { useMemo } from 'react'
-import { Boxes } from 'lucide-react'
 import type { PermissionResourceGroup } from '@/types/role'
 import {
   ALWAYS_ON_PERMISSIONS,
-  OTHER_SECTION_ID,
-  OTHER_SECTION_RESOURCES,
   PERMISSION_SECTIONS,
   type PermissionItem,
   type PermissionSection,
 } from '../_constants/permission-sections'
-import { actionLabel, permissionKey } from '../_types/role.types'
+import { permissionKey } from '../_types/role.types'
 
 export type ResolvedItem = PermissionItem & { id: string }
 export type ResolvedBlock = { title: string; items: ResolvedItem[] }
@@ -41,7 +38,6 @@ export function usePermissionSections(groups: PermissionResourceGroup[]) {
     const has = (key: string) => available.has(key)
 
     const alwaysOn = ALWAYS_ON_PERMISSIONS.filter((entry) => has(entry.key))
-    const placed = new Set<string>(alwaysOn.map((entry) => entry.key))
     const sections: ResolvedSection[] = []
 
     for (const section of PERMISSION_SECTIONS) {
@@ -52,7 +48,6 @@ export function usePermissionSections(groups: PermissionResourceGroup[]) {
             .map((item) => ({ ...item, keys: item.keys.filter(has), requires: item.requires?.filter(has) }))
             .filter((item) => item.keys.length > 0)
             .map((item) => {
-              item.keys.forEach((key) => placed.add(key))
               const first = available.get(item.keys[0])!
               return {
                 ...item,
@@ -69,39 +64,6 @@ export function usePermissionSections(groups: PermissionResourceGroup[]) {
         blocks,
         items,
         keys: [...new Set(items.flatMap((item) => item.keys))],
-      })
-    }
-
-    // Gom phần còn lại vào "Khác".
-    const otherBlocks = groups
-      .filter((group) => OTHER_SECTION_RESOURCES.includes(group.resource))
-      .map((group) => ({
-        title: group.label,
-        items: group.actions
-          .map((action) => permissionKey(group.resource, action))
-          .filter((key) => !placed.has(key))
-          .map((key) => {
-            const action = key.slice(key.indexOf(':') + 1)
-            return {
-              id: `${OTHER_SECTION_ID}:${key}`,
-              keys: [key],
-              label: actionLabel(action, group.resource),
-              hint: group.descriptions[action],
-            }
-          }),
-      }))
-      .filter((block) => block.items.length > 0)
-    if (otherBlocks.length > 0) {
-      const items = otherBlocks.flatMap((block) => block.items)
-      sections.push({
-        id: OTHER_SECTION_ID,
-        title: 'Khác',
-        summary:
-          'Quyền dành cho tính năng sắp có (kênh bán, đóng hàng) và các quyền nhân viên chưa xếp nhóm. Thường không cần chọn.',
-        icon: Boxes,
-        blocks: otherBlocks,
-        items,
-        keys: items.flatMap((item) => item.keys),
       })
     }
 

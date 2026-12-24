@@ -19,13 +19,26 @@ type CustomersContextType = {
   setSelectedIds: (ids: string[]) => void
   handleDeleteMany: (ids: string[]) => Promise<boolean>
   selectionVersion: number
+  refetch: () => Promise<void>
+  /** Đang bật lọc "Còn nợ" (lọc ở BE). */
+  hasDebtOnly: boolean
+  setHasDebtOnly: (value: boolean) => void
 }
 
 const CustomersContext = React.createContext<CustomersContextType | null>(null)
 
 export function CustomersProvider({ children }: { children: React.ReactNode }) {
-  const { customers, isLoading, handleAdd, handleEdit, handleDelete, handleDeleteMany } =
-    useCustomersMutations()
+  const {
+    customers,
+    isLoading,
+    hasDebtOnly,
+    setHasDebtOnly,
+    handleAdd,
+    handleEdit,
+    handleDelete,
+    handleDeleteMany,
+    fetchCustomers,
+  } = useCustomersMutations()
   const [open, setOpen] = useState<CustomersDialogType | null>(null)
   const [currentRow, setCurrentRow] = useState<Customer | null>(null)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -56,6 +69,9 @@ export function CustomersProvider({ children }: { children: React.ReactNode }) {
         setSelectedIds,
         handleDeleteMany: handleDeleteManyWrapper,
         selectionVersion,
+        refetch: fetchCustomers,
+        hasDebtOnly,
+        setHasDebtOnly,
       }}
     >
       {children}

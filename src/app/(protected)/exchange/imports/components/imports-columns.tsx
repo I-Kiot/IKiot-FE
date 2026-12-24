@@ -12,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { cn } from "@/lib/utils";
 import { MOVEMENT_STATUS_MAP } from "@/app/(protected)/exchange/shared/movement-labels";
-import { MOVEMENT_TYPE_MAP } from "@/app/(protected)/exchange/shared/movement-labels";
 import {
   getMovementNotePreview,
   hasAnyMovementNote,
@@ -86,20 +85,6 @@ export const importsColumns: ColumnDef<StockMovement>[] = [
         #{String(row.getValue("id")).slice(-6).toUpperCase()}
       </span>
     ),
-  },
-  {
-    id: "movementType",
-    header: "Loại",
-    cell: ({ row }) => {
-      const cfg = MOVEMENT_TYPE_MAP[row.original.movementType];
-      return (
-        <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-semibold ${cfg?.className ?? ""}`}>
-          {cfg?.label ?? row.original.movementType}
-        </span>
-      );
-    },
-    enableSorting: false,
-    size: 90,
   },
   {
     accessorKey: "supplierName",
@@ -214,11 +199,6 @@ export const importsColumns: ColumnDef<StockMovement>[] = [
     header: "",
     cell: ({ row }) => (
       <div className="flex items-center justify-end gap-2">
-        {row.getIsExpanded() ? (
-          <span className="text-[11px] font-medium text-muted-foreground">
-            Đang xem
-          </span>
-        ) : null}
         <ChevronRight
           className={cn(
             "size-4 text-muted-foreground transition-transform duration-200",

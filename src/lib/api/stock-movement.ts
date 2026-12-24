@@ -12,6 +12,7 @@ import type {
   StockMovementLocationOption,
   StockMovementProductItemOption,
   StockMovementSupplierOption,
+  StockMovementUnit,
 } from "@/types/stock-movement";
 import type { LocationRef } from "@/types/location";
 
@@ -35,6 +36,8 @@ type ApiMovementDetail = {
   receivedQuantity?: number | null;
   defectQuantity?: number | null;
   note?: string | null;
+  trackingMode?: "NONE" | "SERIAL";
+  units?: StockMovementUnit[];
 };
 
 /** Một đầu của phiếu kho. */
@@ -164,6 +167,8 @@ function mapDetail(raw: ApiMovementDetail) {
     receivedQuantity: raw.receivedQuantity ?? 0,
     defectQuantity: raw.defectQuantity ?? 0,
     note: normalizeNote(raw.note),
+    trackingMode: raw.trackingMode,
+    units: raw.units,
   };
 }
 
@@ -649,8 +654,12 @@ export const stockMovementApi = {
     return safeEnrichMovement(mapMovement(response.data?.data as ApiMovement));
   },
 
-  ship: async (id: string): Promise<StockMovement> => {
-    const response = await client.patch(`/stock-movements/${id}/ship`);
+  /** Xuất phiếu; `serials` tuỳ chọn (không gửi thì BE tự gán theo FIFO). */
+  ship: async (id: string, body?: { serials?: string[] }): Promise<StockMovement> => {
+    const response = await client.patch(
+      `/stock-movements/${id}/ship`,
+      body?.serials?.length ? { serials: body.serials } : undefined,
+    );
     return safeEnrichMovement(mapMovement(response.data?.data as ApiMovement));
   },
 

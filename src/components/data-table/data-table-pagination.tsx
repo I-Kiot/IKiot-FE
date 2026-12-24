@@ -31,7 +31,7 @@ type Props = {
   pageSizeOptions?: number[];
 };
 
-// Thanh phân trang dùng chung, luôn nằm ở chân trang.
+// Thanh phân trang dùng chung, nằm ngay dưới bảng.
 export function DataTablePagination({
   page,
   pageCount,

@@ -23,14 +23,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { branchApi } from "@/lib/api/branch";
 import { depositChangeOf, getApiErrorBody, messageForCode, totalBelowPaidOf, type MoneyGap } from "@/lib/api/error-codes";
 import { orderJourneyApi } from "@/lib/api/order-journey";
+import { getCachedUser } from "@/lib/auth";
+import { allows } from "@/components/sidebar/constants/role-permissions";
 import { useLineStockAt } from "../../shared/use-line-stock-at";
-import type { LocationType } from "@/types/location";
 import {
   FULFILLMENT_TYPE_LABELS,
   type OrderDetail,
+  type PaymentTerms,
   type SourceLocation,
   type UpdateOrderPayload,
 } from "@/types/order-flow";
@@ -89,10 +90,8 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
   );
   const [shippingFee, setShippingFee] = React.useState(String(order.shippingFee));
   const [note, setNote] = React.useState(order.note ?? "");
-  const [branchSource, setBranchSource] = React.useState<{
-    id: string;
-    type: LocationType;
-  } | null>(null);
+  const [paymentTerms, setPaymentTerms] = React.useState<PaymentTerms>(order.paymentTerms ?? "NORMAL");
+  const [debtDueDate, setDebtDueDate] = React.useState(order.debtDueDate ?? "");
   const [depositGap, setDepositGap] = React.useState<MoneyGap | null>(null);
   /** Lỗi chặn sửa do đã thanh toán: hiện ngay trong hộp thoại để người dùng đọc, không chỉ toast. */
   const [blocked, setBlocked] = React.useState<{ title: string; text: string } | null>(null);
@@ -100,13 +99,15 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
 
   // Đơn chỉ đóng gói được khi xuất từ một nơi, nên dòng thêm mới theo nguồn hàng của các dòng đang có.
   const existingSource = order.items.find((line) => line.sourceLocation)?.sourceLocation ?? null;
-  const hasSource = existingSource !== null;
   // Đọc tồn của dòng thêm mới tại nguồn hàng của đơn.
   const [sourceOptions, setSourceOptions] = React.useState<SourceLocation[]>([]);
   const [pickedSourceId, setPickedSourceId] = React.useState<string | null>(null);
   const picked = sourceOptions.find((location) => location.id === pickedSourceId);
   const current = picked ?? existingSource;
-  const stockLocation = current ? { id: current.id, type: current.type } : branchSource;
+  // Đơn chưa có nguồn hàng thì lấy chính nơi bán.
+  const stockLocation = current
+    ? { id: current.id, type: current.type }
+    : { id: order.branch.id, type: "BRANCH" as const };
   // Đóng gói xong hàng đã khoá tại nơi cũ nên chỉ đổi được khi còn CONFIRMED.
   const sourceChanged = picked !== undefined && picked.id !== existingSource?.id;
 
@@ -128,27 +129,6 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
     };
   }, [linesEditable]);
 
-  React.useEffect(() => {
-    if (!linesEditable || hasSource) return;
-    let stale = false;
-    branchApi
-      .getById(order.branch.id)
-      .then((branch) => {
-        if (stale) return;
-        setBranchSource(
-          branch.defaultFulfillmentLocationId
-            ? { id: branch.defaultFulfillmentLocationId, type: "WAREHOUSE" }
-            : { id: branch.id, type: "BRANCH" },
-        );
-      })
-      .catch(() => {
-        if (!stale) setBranchSource({ id: order.branch.id, type: "BRANCH" });
-      });
-    return () => {
-      stale = true;
-    };
-  }, [linesEditable, hasSource, order.branch.id]);
-
   const linesChanged = linesEditable && linesKey(lines) !== linesKey(initialLines);
   const pickup = fulfillmentType === "STORE_PICKUP";
   // Chỉ đổi hình thức nhận hàng khi chưa ai mang hàng đi.
@@ -159,6 +139,14 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
   const collectedAtCounter =
     order.fulfillmentType === "STORE_PICKUP" && order.paymentStatus === "PAID" && order.amountDue > 0;
   const shippedOff = !(order.status === "CONFIRMED" || (order.status === "PACKED" && !hasOpenShipment));
+  // Chỉ đổi được hình thức thanh toán khi hàng chưa giao tới khách; cần quyền bán chịu.
+  const termsEditable =
+    ["CONFIRMED", "PACKED", "PICKED_UP"].includes(order.status) &&
+    allows(getCachedUser()?.role, "orders", "sell_on_credit");
+  const currentTerms: PaymentTerms = order.paymentTerms ?? "NORMAL";
+  const walkIn = order.customer.name === "Khách vãng lai";
+  const termsChanged = termsEditable && paymentTerms !== currentTerms;
+  const dueChanged = termsEditable && paymentTerms === "CREDIT" && debtDueDate !== (order.debtDueDate ?? "");
   const typeLocked = shippedOff || collectedAtCounter;
   const fee = pickup ? 0 : Number(shippingFee);
   // Chỉ kiểm tra ngày khi người dùng đổi ngày: đơn đã quá ngày hẹn vẫn phải sửa được các trường khác.
@@ -189,6 +177,11 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
       shippingFee: Math.round(fee),
       note: note.trim() || undefined,
       ...(sourceChanged ? { sourceLocationId: picked.id } : {}),
+      // Chỉ gửi khi người dùng thật sự đổi: gửi lúc đơn đã giao thì BE trả 409.
+      ...(termsChanged ? { paymentTerms } : {}),
+      ...(dueChanged || (termsChanged && paymentTerms === "CREDIT" && debtDueDate)
+        ? { debtDueDate: debtDueDate || null }
+        : {}),
       // Chỉ gửi dòng khi có thay đổi: gửi dòng là server tính lại giá đơn.
       ...(linesChanged
         ? {
@@ -198,7 +191,7 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
               quantity: line.quantity,
               unitPrice: line.unitPrice,
               discountAmount: line.discountAmount,
-              ...(!line.id && current ? { sourceLocationId: current.id } : {}),
+              ...(!line.id ? { sourceLocationId: stockLocation.id } : {}),
             })),
           }
         : {}),
@@ -350,6 +343,45 @@ export function EditOrderDialog({ order, open, onOpenChange, onSaved }: Props) {
                   />
                 </div>
               </>
+            )}
+            {(termsEditable || currentTerms === "CREDIT") && (
+              <div className="grid gap-2 sm:col-span-2">
+                <Label>Hình thức thanh toán</Label>
+                <Select
+                  value={paymentTerms}
+                  onValueChange={(value) => setPaymentTerms(value as PaymentTerms)}
+                  disabled={!termsEditable}
+                >
+                  <SelectTrigger className="w-full" aria-label="Hình thức thanh toán">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="NORMAL">Bình thường</SelectItem>
+                    <SelectItem value="CREDIT" disabled={walkIn}>
+                      Tính công nợ
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                {!termsEditable && (
+                  <p className="text-xs text-muted-foreground">
+                    Đơn đã giao nên không đổi được hình thức thanh toán.
+                  </p>
+                )}
+                {termsEditable && paymentTerms === "CREDIT" && (
+                  <>
+                    <p className="text-xs text-muted-foreground">
+                      Hoá đơn và doanh thu ghi lúc giao hàng; phần khách chưa trả thành công nợ, shipper không thu tiền.
+                    </p>
+                    <Label htmlFor="edit-debt-due-date">Hạn trả nợ (không bắt buộc)</Label>
+                    <Input
+                      id="edit-debt-due-date"
+                      type="date"
+                      value={debtDueDate}
+                      onChange={(e) => setDebtDueDate(e.target.value)}
+                    />
+                  </>
+                )}
+              </div>
             )}
             <div className="grid gap-2">
               <Label>Ghi chú</Label>

@@ -14,12 +14,17 @@ import {
   SalesResultReport,
 } from './sales-reports'
 import { CashflowReport, InventoryReport, PaymentMethodReport } from './finance-reports'
+import { FinancialStatementReport } from './financial-statement-report'
+
+/** Tab có bộ lọc kỳ riêng (tháng / quý / năm), không theo khoảng ngày của thanh công cụ. */
+export const FINANCIAL_TAB = 'financial'
 
 /** Trang báo cáo: mỗi tab một bảng có dòng cộng. */
 export function DashboardGrid() {
   const { overview, activeTab, setActiveTab, location } = useDashboard()
 
   const tabs: { value: string; label: string; content: React.ReactNode }[] = [
+    { value: FINANCIAL_TAB, label: 'Báo cáo tài chính', content: <FinancialStatementReport /> },
     { value: 'result', label: 'Kết quả bán hàng', content: <SalesResultReport /> },
     { value: 'time', label: 'Theo thời gian', content: <SalesByTimeReport /> },
     { value: 'product', label: 'Theo hàng hóa', content: <SalesByProductReport /> },

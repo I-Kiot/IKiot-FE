@@ -26,7 +26,7 @@ const REASSIGNABLE_STATUSES: readonly OrderStatus[] = ["CONFIRMED", "PACKED", "P
 /** Đổi shipper khi chưa lấy hàng. */
 const DRIVER_CHANGEABLE: readonly ShipmentStatus[] = ["CREATED"];
 
-const WHO_REASSIGN = "Chủ shop, người đang phụ trách đơn, hoặc nhân viên có quyền này mới đổi được.";
+const WHO_REASSIGN = "Chủ shop, hoặc nhân viên có quyền này mới đổi được.";
 const WHO_DRIVER = "Chủ shop, người phụ trách đơn, hoặc nhân viên có quyền này tại kho xuất mới đổi được.";
 
 interface Option {
@@ -129,10 +129,8 @@ export function AssigneeCell({ order }: { order: OrderListItem }) {
   if (!editable) return <span className="text-sm">{order.assignee?.name ?? "-"}</span>;
 
   const me = getSessionUserId();
-  const allowed =
-    isOwner() ||
-    (me !== undefined && order.assignee?.id === me) ||
-    allows(getSessionRole(), "orders", "update");
+  // Không có ngoại lệ cho người đang phụ trách (BE `reassignAccess`, 2026-12-04): chuyển đơn đi là mất quyền với đơn.
+  const allowed = isOwner() || allows(getSessionRole(), "orders", "update");
 
   return (
     <PersonSelect

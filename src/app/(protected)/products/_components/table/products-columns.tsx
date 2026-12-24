@@ -18,6 +18,8 @@ import {
   STATUS_MAP,
   STATUS_ORDER,
 } from "../../_constants/product.constants";
+import { CopyableText } from "../copyable-text";
+import { StockLocationsPopover } from "./stock-locations-popover";
 
 function SortableHeader({
   label,
@@ -63,7 +65,9 @@ export function getProductsColumns(
               table.getIsAllPageRowsSelected() ||
               (table.getIsSomePageRowsSelected() && "indeterminate")
             }
-            onCheckedChange={(value) => table.toggleAllPageRowsSelected(!!value)}
+            onCheckedChange={(value) =>
+              table.toggleAllPageRowsSelected(!!value)
+            }
             aria-label="Chọn tất cả"
           />
         </div>
@@ -109,7 +113,11 @@ export function getProductsColumns(
         <SortableHeader label="Tên hàng hóa" column={column} />
       ),
       cell: ({ row }) => (
-        <span className="font-medium">{row.original.name}</span>
+        <CopyableText
+          value={row.original.name}
+          label="tên hàng hoá"
+          className="max-w-full font-medium"
+        />
       ),
     },
     {
@@ -201,17 +209,23 @@ export function getProductsColumns(
         }
         return (
           <div className="flex flex-col leading-tight">
-            <span
-              className={cn(
-                "font-semibold tabular-nums",
-                stock === 0
-                  ? "text-destructive"
-                  : stock < 10
-                    ? "text-orange-500 dark:text-orange-400"
-                    : "text-emerald-600 dark:text-emerald-400",
+            <span className="flex items-center gap-0.5">
+              <span
+                className={cn(
+                  "font-semibold tabular-nums",
+                  stock === 0
+                    ? "text-destructive"
+                    : stock < 10
+                      ? "text-orange-500 dark:text-orange-400"
+                      : "text-emerald-600 dark:text-emerald-400",
+                )}
+              >
+                {stock.toLocaleString("vi-VN")}
+              </span>
+              {/* Combo không có tồn riêng ở vị trí nào (tồn là số bộ ráp được), nên không có danh sách nơi chứa. */}
+              {row.original.productType !== "COMBO" && (
+                <StockLocationsPopover productId={row.original.id} />
               )}
-            >
-              {stock.toLocaleString("vi-VN")}
             </span>
             {isLocationScoped && allLocations !== stock && (
               <span className="text-xs text-muted-foreground tabular-nums">

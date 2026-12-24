@@ -9,6 +9,7 @@ import { warehouseApi } from "@/lib/api/warehouse"
 import { getSessionRole } from "@/lib/auth"
 import { locationFilter, parseLocationKey } from "@/lib/location-key"
 import { useAuthStore } from "@/store/auth-store"
+import { ALL_LOCATIONS_LABEL } from "@/hooks/use-location-label"
 
 export interface ReportLocationOption {
   /** Khoá `branch-<id>` / `warehouse-<id>`. */
@@ -125,6 +126,8 @@ export function useReportLocation() {
     isAll: locationKey === ALL_LOCATIONS,
     isWarehouse: Boolean(warehouseId),
     locationName,
+    /** Nhãn cho tiêu đề màn, "Tổng" khi xem toàn chuỗi - trùng với ô chọn nơi ở thanh bên. */
+    titleLabel: locationKey === ALL_LOCATIONS ? ALL_LOCATIONS_LABEL : locationName,
     branches,
     warehouses,
   }

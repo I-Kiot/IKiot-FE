@@ -41,6 +41,8 @@ export function DeliverDialog({ shipment, open, onClose, onDelivered, onNeedsRel
   const { pending: livePending } = useLiveHold(open, [shipment.id, shipment.order.id]);
   const amountDue = shipment.order.amountDue;
   const nothingDue = amountDue === 0;
+  // Đơn công nợ cũng có `amountDue` = 0 nhưng không phải vì đã cọc đủ.
+  const creditOrder = shipment.order.paymentTerms === "CREDIT";
 
   const [photoUrls, setPhotoUrls] = useState<string[]>([]);
   const [uploading, setUploading] = useState(0);
@@ -106,7 +108,11 @@ export function DeliverDialog({ shipment, open, onClose, onDelivered, onNeedsRel
         <DialogHeader>
           <DialogTitle>Đã giao đơn {shipment.order.code}</DialogTitle>
           <DialogDescription>
-            {nothingDue ? "Đơn đã cọc đủ, không còn gì phải thu." : `Còn phải thu: ${formatVND(amountDue)}.`}
+            {creditOrder
+              ? "Đơn công nợ: không thu tiền khi giao, phần khách chưa trả ghi vào công nợ."
+              : nothingDue
+                ? "Đơn đã cọc đủ, không còn gì phải thu."
+                : `Còn phải thu: ${formatVND(amountDue)}.`}
           </DialogDescription>
         </DialogHeader>
 

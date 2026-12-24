@@ -26,7 +26,7 @@ const ACTIONS: QuickAction[] = [
   { label: "Sản phẩm", href: "/products", icon: Boxes, tone: "violet", permission: ["products", "read"] },
   { label: "Nhập hàng", href: "/exchange/imports", icon: PackagePlus, tone: "emerald", permission: ["stock_movement", "read"] },
   { label: "Khuyến mãi", href: "/promotions", icon: TicketPercent, tone: "red", permission: ["promotions", "read"] },
-  { label: "Báo cáo", href: "/reports", icon: BarChart3, tone: "blue", permission: ["reports", "read"] },
+  { label: "Báo cáo", href: "/reports", icon: BarChart3, tone: "blue", permission: ["reports", "summary"] },
   { label: "Cài đặt cửa hàng", href: "/settings", icon: Settings, tone: "slate", permission: null },
 ];
 

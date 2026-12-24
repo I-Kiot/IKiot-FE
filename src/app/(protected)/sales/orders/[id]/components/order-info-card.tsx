@@ -53,7 +53,10 @@ export function OrderInfoCard({ order }: { order: OrderDetail }) {
           label="Hình thức nhận"
           value={FULFILLMENT_TYPE_LABELS[order.fulfillmentType] ?? order.fulfillmentType}
         />
-        <InfoRow label={order.fulfillmentType === "STORE_PICKUP" ? "Khách hẹn lấy" : "Khách hẹn giao"} value={formatPlainDate(order.requestedDeliveryDate)} />
+        {/* Bán tại quầy giao ngay, không có ngày hẹn. */}
+        {order.fulfillmentType !== "TAKEAWAY" && (
+          <InfoRow label={order.fulfillmentType === "STORE_PICKUP" ? "Khách hẹn lấy" : "Khách hẹn giao"} value={formatPlainDate(order.requestedDeliveryDate)} />
+        )}
         <div className="my-2 border-t" />
         <InfoRow label="Người phụ trách" value={person(order.assignee)} />
         <InfoRow label="Nhân viên bán hàng" value={person(order.seller ?? null)} />
@@ -61,6 +64,9 @@ export function OrderInfoCard({ order }: { order: OrderDetail }) {
         <InfoRow label="Người xác nhận" value={person(order.confirmedBy, order.confirmedAt)} />
         {order.shippedBy && (
           <InfoRow label="Xác nhận xuất kho" value={person(order.shippedBy, order.shippedAt)} />
+        )}
+        {order.deliveredAt && (
+          <InfoRow label="Đã giao lúc" value={formatDateTime(order.deliveredAt)} />
         )}
         {order.note && (
           <>

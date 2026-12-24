@@ -28,7 +28,7 @@ export const sidebarItems = {
     url: "/dashboard",
     icon: LayoutDashboard,
   },
-  // Nhóm Báo cáo, mọi mục cần `reports:read`.
+  // Nhóm Báo cáo, mỗi mục một quyền `reports:*` riêng (nav-leaf-permissions.ts).
   baoCao: {
     title: "Báo cáo",
     url: "#",
@@ -37,9 +37,11 @@ export const sidebarItems = {
       { title: "Tổng hợp", url: "/reports" },
       { title: "Nhân viên", url: "/reports/staff" },
       { title: "Sổ doanh thu", url: "/reports/sales-journal" },
-      // URL `/cashflow`, cần `reports:read`.
+      // URL `/cashflow`, cần `reports:cashflow`.
       { title: "Sổ thu chi", url: "/cashflow" },
       { title: "Đối soát tiền", url: "/reports/unreconciled" },
+      { title: "Nhập – xuất – tồn", url: "/reports/inventory-movement" },
+      { title: "Công nợ", url: "/reports/debts" },
     ],
   },
   // Biểu đồ tăng trưởng, tách khỏi trang Báo cáo (2026-11-23).
@@ -89,10 +91,11 @@ export const sidebarItems = {
     items: [
       { title: "Nhà cung cấp", url: "/exchange/suppliers" },
       // Trang tạo mới chung cho đơn nhập NCC và yêu cầu sản xuất; trang tự chọn nguồn tài khoản được tạo.
-      { title: "Tạo đơn nhập/YCSX", url: "/exchange/imports/new" },
+      { title: "Tạo phiếu nhập / yêu cầu sản xuất", url: "/exchange/imports/new" },
       { title: "Danh sách đơn nhập", url: "/exchange/imports" },
       { title: "Chuyển kho", url: "/exchange/exports" },
       { title: "Điều chỉnh tồn kho", url: "/exchange/adjustments" },
+      { title: "Sơ đồ kho", url: "/exchange/warehouse-layout" },
     ],
   },
   // Menu thu gọn theo quyền.

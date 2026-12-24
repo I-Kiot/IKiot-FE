@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import { ChevronRight, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -22,6 +22,14 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   SidebarGroup,
   SidebarGroupLabel,
   SidebarMenu,
@@ -30,7 +38,72 @@ import {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  useSidebar,
 } from "@/components/ui/sidebar";
+
+/** Grace period for the pointer to cross the gap between the icon and its submenu. */
+const HOVER_CLOSE_DELAY_MS = 150;
+
+/**
+ * Submenu of a collapsed-sidebar icon that opens on hover rather than on click.
+ * - `modal={false}`: a modal menu sets `pointer-events: none` on the page, which fires
+ *   mouseleave on the icon and closes the menu the moment it opens.
+ * - A mouse press is swallowed so clicking an icon that is already open from hover does not
+ *   toggle it shut; touch and the keyboard keep Radix's own open/close.
+ * - No tooltip on the icon: the menu's label already names it.
+ * - `onCloseAutoFocus` is prevented: handing focus back to the icon would open its focus
+ *   styles/tooltip after an item was picked, until the next click elsewhere.
+ */
+function HoverDropdown({ trigger, children }: { trigger: React.ReactElement; children: React.ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
+    }
+  }, []);
+  const show = useCallback(() => {
+    cancelClose();
+    setOpen(true);
+  }, [cancelClose]);
+  const hideSoon = useCallback(() => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => setOpen(false), HOVER_CLOSE_DELAY_MS);
+  }, [cancelClose]);
+
+  useEffect(() => cancelClose, [cancelClose]);
+
+  return (
+    <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
+      <DropdownMenuTrigger
+        asChild
+        onMouseEnter={show}
+        onMouseLeave={hideSoon}
+        onPointerDown={(e) => {
+          if (e.pointerType === "mouse") {
+            e.preventDefault();
+            show();
+          }
+        }}
+      >
+        {trigger}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side="right"
+        align="start"
+        sideOffset={8}
+        className="min-w-52"
+        onMouseEnter={show}
+        onMouseLeave={hideSoon}
+        onCloseAutoFocus={(e) => e.preventDefault()}
+      >
+        {children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
 
 const ORDERS_URL = "/sales/orders";
 const IMPORTS_URL = "/exchange/imports";
@@ -74,6 +147,9 @@ export function NavMain({
   }[];
 }) {
   const pathname = usePathname();
+  // Thu gọn còn icon thì danh sách con bị ẩn, nên mục cha mở một menu bật sang phải thay vì xổ xuống.
+  const { state: sidebarState, isMobile } = useSidebar();
+  const iconOnly = sidebarState === "collapsed" && !isMobile;
   const activeUrl = activeMenuUrl(
     pathname,
     items.flatMap((item) => [item.url, ...(item.items ?? []).map((subItem) => subItem.url)]),
@@ -141,9 +217,9 @@ export function NavMain({
     void fetchProductionNeed();
   }, [hasProductionNeedEntry, fetchProductionNeed]);
 
-  // `GET /stats/unreconciled` cần `reports:read`; theo chi nhánh đang chọn như màn Đối soát.
+  // `GET /stats/unreconciled` cần `reports:unreconciled`; theo chi nhánh đang chọn như màn Đối soát.
   const refreshReconcile = useCallback(() => {
-    if (!hasReconcileEntry || !allows(getSessionRole(), "reports", "read")) return;
+    if (!hasReconcileEntry || !allows(getSessionRole(), "reports", "unreconciled")) return;
     const scope = parseLocationKey(locationKey);
     void fetchReconcileCount(scope?.locationType === "BRANCH" ? scope.locationId : undefined);
   }, [hasReconcileEntry, locationKey, fetchReconcileCount]);
@@ -230,7 +306,43 @@ export function NavMain({
             className="group/collapsible"
           >
             <SidebarMenuItem>
-              {item.items?.length ? (
+              {item.items?.length && iconOnly ? (
+                <HoverDropdown
+                  trigger={
+                    <SidebarMenuButton
+                      className="relative cursor-pointer"
+                      isActive={item.items.some((subItem) => subItem.url === activeUrl)}
+                    >
+                      {item.icon && <item.icon />}
+                      <span>{item.title}</span>
+                      {parentAlertCount(item.items) > 0 && (
+                        <span className="absolute top-1 right-1 h-2 w-2 rounded-full bg-rose-500" />
+                      )}
+                    </SidebarMenuButton>
+                  }
+                >
+                    <DropdownMenuLabel>{item.title}</DropdownMenuLabel>
+                    <DropdownMenuSeparator />
+                    {item.items.map((subItem) => (
+                      <DropdownMenuItem
+                        key={subItem.title}
+                        asChild
+                        className={`cursor-pointer ${subItem.url === activeUrl ? "bg-accent font-medium" : ""}`}
+                      >
+                        <Link href={subItem.url}>
+                          <span className="min-w-0 flex-1">{subItem.title}</span>
+                          {alertByUrl[subItem.url] && (
+                            <CountBadge
+                              className="ml-auto"
+                              count={alertByUrl[subItem.url].count}
+                              label={alertByUrl[subItem.url].label}
+                            />
+                          )}
+                        </Link>
+                      </DropdownMenuItem>
+                    ))}
+                </HoverDropdown>
+              ) : item.items?.length ? (
                 <>
                   <CollapsibleTrigger asChild>
                     <SidebarMenuButton tooltip={item.title} className="cursor-pointer">
@@ -259,7 +371,8 @@ export function NavMain({
                               target={(item.title === "Auth Pages" || item.title === "Errors") ? "_blank" : undefined}
                               rel={(item.title === "Auth Pages" || item.title === "Errors") ? "noopener noreferrer" : undefined}
                             >
-                              <span className="min-w-0 flex-1 leading-snug">{subItem.title}</span>
+                              {/* !: SidebarMenuSubButton cắt chữ của span cuối (truncate), nên phải ghi đè mới xuống dòng được. */}
+                              <span className="min-w-0 flex-1 leading-snug !overflow-visible !whitespace-normal !text-clip">{subItem.title}</span>
                               {alertByUrl[subItem.url] && (
                                 <CountBadge
                                   className="ml-auto"

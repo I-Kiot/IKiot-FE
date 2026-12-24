@@ -598,6 +598,25 @@ export interface Unreconciled {
   journalCoverage: { firstJournalAt: string | null; ordersWithoutJournal: number };
 }
 
+/** `GET /stats/product-items/:id/sales`: lượng bán ra của một phiên bản, đủ mọi mốc trong khoảng. */
+export type ProductItemSalesGroupBy = 'day' | 'month';
+
+export interface ProductItemSalesPoint {
+  bucket: string;
+  soldQuantity: number;
+  /** Số lượng khách trả lại, ghi vào ngày trả (số dương). */
+  returnedQuantity: number;
+  revenue: number;
+}
+
+export interface ProductItemSales {
+  groupBy: ProductItemSalesGroupBy;
+  from: string;
+  to: string;
+  totals: { soldQuantity: number; returnedQuantity: number; revenue: number };
+  series: ProductItemSalesPoint[];
+}
+
 async function getStats<T, P extends object = object>(path: string, params?: P): Promise<T> {
   const res = await client.get<{ success: boolean; data: T }>(path, { params });
   return res.data.data;
@@ -624,6 +643,11 @@ export const statsApi = {
 
   getRevenue: (params?: StatsDateRangeParams & { groupBy?: RevenueGroupBy }) =>
     getStats<RevenueSeries>('/stats/revenue', params),
+
+  getProductItemSales: (
+    itemId: string,
+    params?: Omit<StatsDateRangeParams, 'warehouseId'> & { groupBy?: ProductItemSalesGroupBy },
+  ) => getStats<ProductItemSales>(`/stats/product-items/${itemId}/sales`, params),
 
   getOrderPipeline: (params?: { branchId?: string }) =>
     getStats<OrderPipeline>('/stats/order-pipeline', params),

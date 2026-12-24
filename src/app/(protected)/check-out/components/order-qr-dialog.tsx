@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { getSocket } from "@/lib/socket";
 import { orderApi } from "@/lib/api/order";
 import { getApiErrorBody } from "@/lib/api/error-codes";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { useCountdown } from "@/hooks/use-countdown";
 import { QrCountdown } from "@/components/qr-countdown";
 import type { Order, OrderPaidEvent } from "@/types/order";
@@ -90,6 +91,7 @@ export function OrderQrDialog({
   onPaidOffline,
   onRestart,
 }: OrderQrDialogProps) {
+  const { handleShortage, shortageDialog } = useDrawerShortage();
   const [rawStatus, setStatus] = useState<QrStatus>("pending");
   const [cancelReason, setCancelReason] = useState<"manual" | "expired">("manual");
   const [confirmCancel, setConfirmCancel] = useState(false);
@@ -238,6 +240,16 @@ export function OrderQrDialog({
         setIsSubmitting(false);
         return;
       }
+      if (
+        handleShortage(err, {
+          retry: () => void handleCancelOrder(),
+          action: "hủy đơn",
+          reason: "Hoàn tiền đơn bị hủy",
+          hint: "Hoặc đổi sang hoàn bằng chuyển khoản.",
+        })
+      ) {
+        return;
+      }
       if (!(await resyncOrder(err))) {
         toast.error(getApiErrorBody(err)?.message || "Không hủy được đơn, vui lòng thử lại");
       }
@@ -270,6 +282,16 @@ export function OrderQrDialog({
     } catch (err) {
       paidOfflineRef.current = false;
       setIsSubmitting(false);
+      if (
+        handleShortage(err, {
+          retry: () => void handleConfirmCash(),
+          action: "thanh toán",
+          reason: "Thêm tiền lẻ để thối khách",
+          hint: "Hoặc thu vừa đủ tiền.",
+        })
+      ) {
+        return;
+      }
       if (await resyncOrder(err)) return;
       const apiMessage = (err as { response?: { data?: { message?: string } } })?.response?.data
         ?.message;
@@ -633,6 +655,7 @@ export function OrderQrDialog({
           </div>
         )}
       </DialogContent>
+      {shortageDialog}
     </Dialog>
   );
 }

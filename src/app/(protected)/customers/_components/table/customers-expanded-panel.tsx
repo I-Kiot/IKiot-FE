@@ -1,9 +1,11 @@
 'use client'
 
 import { useLayoutEffect, useRef, useState } from 'react'
-import { Pencil, Trash2 } from 'lucide-react'
+import Link from 'next/link'
+import { Banknote, BookOpen, Pencil, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { PermissionButton } from '@/components/permission-button'
 import { Separator } from '@/components/ui/separator'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
@@ -21,6 +23,8 @@ import {
   GENDER_MAP,
   PAYMENT_LABEL,
 } from '../../_constants/customer.constants'
+import { getCachedUser } from '@/lib/auth'
+import { allows, canDeleteCustomer, canUpdateCustomer } from '@/components/sidebar/constants/role-permissions'
 import { useCustomers } from '../../_context/customers-provider'
 import { orderStatusDisplay } from '@/app/(protected)/sales/orders/shared/order-display'
 
@@ -39,6 +43,9 @@ export function CustomersExpandedPanel({
   isLastRow,
 }: CustomersExpandedPanelProps) {
   const { setOpen, setCurrentRow } = useCustomers()
+  const role = getCachedUser()?.role
+  const canEdit = canUpdateCustomer(role)
+  const canDelete = canDeleteCustomer(role)
   const [loading, setLoading] = useState(false)
   const wasExpandedRef = useRef(false)
 
@@ -142,6 +149,17 @@ export function CustomersExpandedPanel({
               <span className="text-xs text-muted-foreground">Số đơn hàng</span>
               <span className="font-medium">{customer.orders.length}</span>
             </div>
+            <div className="flex flex-col gap-0.5">
+              <span className="text-xs text-muted-foreground">Công nợ</span>
+              <span
+                className={cn(
+                  'font-medium tabular-nums',
+                  (customer.outstandingDebt ?? 0) > 0 ? 'text-destructive' : 'text-muted-foreground',
+                )}
+              >
+                {formatVND(customer.outstandingDebt ?? 0)}
+              </span>
+            </div>
             {customer.address && (
               <div className="flex flex-col gap-0.5 col-span-2 md:col-span-4">
                 <span className="text-xs text-muted-foreground">Địa chỉ</span>
@@ -150,33 +168,75 @@ export function CustomersExpandedPanel({
             )}
           </div>
           <Separator className="mt-4" />
-          <div className="flex items-center justify-between mt-3">
+          <div className="mt-3 flex flex-wrap items-center gap-2">
             <Button
-              variant="destructive"
+              variant="outline"
               size="sm"
               className="cursor-pointer"
               onClick={(e) => {
                 e.stopPropagation()
                 setCurrentRow(customer)
-                setOpen('delete')
+                setOpen('debtLedger')
               }}
             >
-              <Trash2 className="mr-2 size-4" />
-              Xóa
+              <BookOpen className="mr-2 size-4" />
+              Sổ công nợ
             </Button>
-            <Button
-              size="sm"
-              className="cursor-pointer"
-              onClick={(e) => {
-                e.stopPropagation()
-                setCurrentRow(customer)
-                setOpen('edit')
-              }}
-            >
-              <Pencil className="mr-2 size-4" />
-              Chỉnh sửa
-            </Button>
+            {(customer.outstandingDebt ?? 0) > 0 && (
+              <PermissionButton
+                allowed={allows(role, 'customers', 'collect_debt')}
+                permission="customers:collect_debt"
+                variant="outline"
+                size="sm"
+                className="cursor-pointer border-orange-400 text-orange-600 hover:bg-orange-50 hover:text-orange-700 dark:border-orange-500 dark:text-orange-400 dark:hover:bg-orange-950"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setCurrentRow(customer)
+                  setOpen('collectDebt')
+                }}
+              >
+                <Banknote className="mr-2 size-4" />
+                Thu nợ
+              </PermissionButton>
+            )}
           </div>
+          {(canEdit || canDelete) && (
+            <>
+              <div className="flex items-center justify-between mt-3">
+                {canDelete ? (
+                  <Button
+                    variant="destructive"
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setCurrentRow(customer)
+                      setOpen('delete')
+                    }}
+                  >
+                    <Trash2 className="mr-2 size-4" />
+                    Xóa
+                  </Button>
+                ) : (
+                  <span />
+                )}
+                {canEdit && (
+                  <Button
+                    size="sm"
+                    className="cursor-pointer"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      setCurrentRow(customer)
+                      setOpen('edit')
+                    }}
+                  >
+                    <Pencil className="mr-2 size-4" />
+                    Chỉnh sửa
+                  </Button>
+                )}
+              </div>
+            </>
+          )}
         </TabsContent>
 
         <TabsContent value="history">
@@ -200,7 +260,16 @@ export function CustomersExpandedPanel({
                   <TableBody>
                     {customer.orders.map((order) => (
                       <TableRow key={order.id} className="text-sm">
-                        <TableCell className="font-mono text-xs">{order.id}</TableCell>
+                        <TableCell>
+                          {/* Như cột "Mã đơn" ở màn Đơn hàng: mở chi tiết đơn. */}
+                          <Link
+                            href={`/sales/orders/${order.id}`}
+                            onClick={(event) => event.stopPropagation()}
+                            className="font-mono text-sm font-medium text-primary underline-offset-2 hover:underline"
+                          >
+                            {order.code || order.id}
+                          </Link>
+                        </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {order.createdAt}
                         </TableCell>

@@ -42,7 +42,7 @@ function Statistics() {
     <div className="flex-1 space-y-6 px-4 pb-8 lg:px-6">
       <PageHeader
         breadcrumbs={[{ label: "Trang chủ", href: "/dashboard" }, { label: "Thống kê" }]}
-        title="Thống kê"
+        title={`Thống kê - ${location.titleLabel}`}
         description="Tăng trưởng và cơ cấu doanh thu theo kỳ; số liệu dạng bảng và file Excel ở menu Báo cáo"
       />
 

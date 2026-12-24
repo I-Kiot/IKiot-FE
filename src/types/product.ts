@@ -83,7 +83,7 @@ export interface ProductItemSupplier {
   phoneNumber?: string;
 }
 
-/** Món lá của combo làm riêng được (PRODUCT, sản phẩm bật "Có thể sản xuất"). */
+/** Món lá của combo: làm riêng được (`madeToOrderComponents`) hoặc theo dõi serial (`serialComponents`). */
 export interface MadeToOrderComponent {
   productItemId: string;
   sku: string | null;
@@ -109,9 +109,13 @@ export interface ProductItem {
   productDetails?: ProductDetail[];
   suppliers?: ProductItemSupplier[];
   itemType?: ProductItemType;
+  /** Theo dõi từng chiếc (serial); thiếu = NONE. */
+  trackingMode?: 'NONE' | 'SERIAL';
   comboComponents?: ComboComponent[];
   /** Chỉ combo, chỉ trong `GET /products/search`: các món lá làm riêng được khi tạo đơn. Rỗng = không có nút làm riêng. */
   madeToOrderComponents?: MadeToOrderComponent[];
+  /** Chỉ combo, chỉ trong `GET /products/search`: các món lá theo dõi serial, quét được ở quầy (không bắt buộc). */
+  serialComponents?: MadeToOrderComponent[];
   // Tồn tại địa điểm đang xem (tổng stockDetails); không lọc địa điểm thì bằng stockAllLocations.
   stock?: number;
   // Tồn ở mọi chi nhánh / kho.
@@ -241,6 +245,8 @@ export interface ProductItemCreatePayload {
 }
 
 export interface ProductItemUpdatePayload {
+  /** `updatedAt` của phiên bản lúc mở form: người khác đã lưu sau đó thì BE trả 409 `PRODUCT_EDIT_STALE`. */
+  expectedUpdatedAt?: string;
   productName?: string;
   productCode?: string;
   sku?: string;
@@ -270,6 +276,8 @@ export interface ProductCreatePayload {
 }
 
 export interface ProductUpdatePayload {
+  /** `updatedAt` của sản phẩm lúc mở form: người khác đã lưu sau đó thì BE trả 409 `PRODUCT_EDIT_STALE`. */
+  expectedUpdatedAt?: string;
   name?: string;
   brandId?: string | null;
   categoryId?: string | null;

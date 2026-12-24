@@ -34,6 +34,8 @@ export const ORDER_EVENT_TYPES = [
   "PRODUCTION_REQUESTED",
   "PRODUCTION_STARTED",
   "PRODUCTION_RECEIVED",
+  "DEBT_CHARGED",
+  "DEBT_PAID",
 ] as const;
 export type OrderEventType = (typeof ORDER_EVENT_TYPES)[number];
 
@@ -70,6 +72,8 @@ export const ORDER_EVENT_TYPE_LABELS: Record<OrderEventType, string> = {
   PRODUCTION_REQUESTED: "Gửi yêu cầu sản xuất",
   PRODUCTION_STARTED: "Xưởng nhận làm",
   PRODUCTION_RECEIVED: "Nhận hàng từ xưởng",
+  DEBT_CHARGED: "Ghi công nợ khi giao",
+  DEBT_PAID: "Thu nợ",
 };
 
 export type OrderEventSource = "USER" | "SYSTEM" | "WEBHOOK";

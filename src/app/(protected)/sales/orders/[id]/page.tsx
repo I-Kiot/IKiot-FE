@@ -178,7 +178,8 @@ export default function OrderDetailPage() {
         </div>
         <div className="space-y-6">
           <OrderInfoCard order={order} />
-          <OrderDeliveryCard order={order} />
+          {/* Bán tại quầy: khách nhận hàng ngay, không có người nhận, địa chỉ hay lần giao. */}
+          {order.fulfillmentType !== "TAKEAWAY" && <OrderDeliveryCard order={order} />}
         </div>
       </div>
     </div>

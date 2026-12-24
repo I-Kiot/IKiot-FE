@@ -4,8 +4,12 @@ import { getSessionBranchId, getSessionWarehouseId } from "@/lib/auth";
 
 export type ScheduleListScope = "all" | "branch" | "warehouse" | "own";
 
+/**
+ * Ai cũng xem được lịch của chính mình: BE cấp `schedules:read_own` cho mọi STAFF
+ * (STAFF_BASE_PERMISSIONS), không cần tick trong vai trò.
+ */
 export function canViewSchedule(userRole?: string | null): boolean {
-  return allows(userRole, 'schedules', 'read');
+  return allows(userRole, 'schedules', 'read') || allows(userRole, 'schedules', 'read_own');
 }
 
 export function canCreateSchedule(userRole?: string | null): boolean {
@@ -74,20 +78,26 @@ export function canManageShiftTemplates(userRole?: string | null): boolean {
 
 export function canFilterScheduleByStaff(userRole?: string | null): boolean {
   // Ai xem được nhiều hơn ca của mình thì được lọc theo nhân viên.
-  return allows(userRole, 'schedules', 'read_all') ||
-    allows(userRole, 'schedules', 'readBR') ||
-    allows(userRole, 'schedules', 'readWH');
+  const scope = getScheduleListScope(userRole);
+  return scope !== null && scope !== "own";
 }
 
 export function getScheduleListScope(
   userRole?: string | null,
 ): ScheduleListScope | null {
   if (!userRole) return null;
-  // Nơi làm việc quyết định phạm vi; chủ shop không gắn với nơi nào nên thấy tất cả.
-  if (getSessionBranchId()) return "branch";
-  if (getSessionWarehouseId()) return "warehouse";
+  // Chủ shop không gắn với nơi nào nên thấy tất cả.
   if (userRole === "TENANT_OWNER" || userRole === "ADMIN") return "all";
-  return "own";
+  // Mặc định chỉ ca của mình (`/working-schedules/me`). Xem cả người khác ở nơi mình làm cần
+  // `readBR` / `readWH`: trước 2026-12-02 cứ gắn chi nhánh là gọi `/branches`, thiếu `readBR` thì 403.
+  if (getSessionBranchId()) {
+    return allows(userRole, 'schedules', 'readBR') ? "branch" : "own";
+  }
+  if (getSessionWarehouseId()) {
+    return allows(userRole, 'schedules', 'readWH') ? "warehouse" : "own";
+  }
+  // Không gắn nơi nào: `read_all` mới xem được toàn cửa hàng.
+  return allows(userRole, 'schedules', 'read_all') ? "all" : "own";
 }
 
 export function getScheduleScopeLabel(userRole?: string | null): string | null {

@@ -1,26 +1,39 @@
 "use client";
 
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useRef } from "react";
 import { toast } from "sonner";
 import { CheckoutTabs } from "./checkout-tabs";
-import { ProductSearch } from "./product-search";
+import { ProductSearch, toSearchProduct, type Product as SearchProduct } from "./product-search";
 import { SalesBranchSelect } from "./sales-branch-select";
 import { CancelCartDialog } from "./cancel-cart-dialog";
 import { OverdueDrawerBanner } from "@/components/cash-drawer/overdue-drawer-banner";
 import type { SalesBranch } from "../_hooks/use-sales-branch";
-import { CartItems } from "./cart-items";
+import { CartItems, pricedLine } from "./cart-items";
+import {
+  CartSerialDialog,
+  lookupTillSerial,
+  serialPayloadOf,
+  trimSerials,
+  type CartSerialLine,
+} from "./cart-serial-dialog";
+import { getApiErrorBody, messageForCode } from "@/lib/api/error-codes";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { CheckoutSidebar } from "./checkout-sidebar";
 import { CustomerDialog } from "./customer-dialog";
 import { ReceiptDialog } from "./receipt-dialog";
 import { OrderQrDialog } from "./order-qr-dialog";
 import { PromotionPickerDialog } from "@/components/promotion-picker-dialog";
-import { orderApi } from "@/lib/api/order";
+import { orderApi, sellerLabel } from "@/lib/api/order";
+import type { CameraScanFeedback } from "@/app/(protected)/exchange/shared/serial-camera-dialog";
 import { productApi } from "@/lib/api/product";
 import { promotionApi } from "@/lib/api/promotion";
 import { getMyTenant } from "@/lib/api/tenant";
 import type { PromotionCalculateResponse } from "@/types/promotion";
 import { getCachedUser } from "@/lib/auth";
 import { ResizablePanelGroup, ResizablePanel, ResizableHandle } from "@/components/ui/resizable";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { SellerOption } from "@/types/order";
 
 interface Customer {
   id: string;
@@ -31,14 +44,17 @@ interface Customer {
   gender: "MALE" | "FEMALE" | "OTHER";
 }
 
-interface CartItem {
+interface CartItem extends CartSerialLine {
   productItemId: string;
   productCode: string;
   sku: string;
   barcode: string;
   name: string;
   quantity: number;
+  /** Đơn giá bán, thu ngân sửa được (giá thoả thuận); gửi lên BE dưới `items[].unitPrice`. */
   unitPrice: number;
+  /** Giá niêm yết lúc thêm vào giỏ. */
+  retailPrice: number;
   discountAmount: number;
   imageUrl?: string;
   stock: number;
@@ -60,6 +76,8 @@ interface InvoiceState {
   note: string;
   /** Khuyến mãi gán tay qua picker "Gán giảm giá": tối đa 2, và nếu có 2 thì cả hai phải cộng dồn được. */
   selectedPromotionIds: string[];
+  /** Nhân viên bán hàng (tính doanh số); "" là người thu ngân. */
+  sellerId: string;
 }
 
 // Định dạng tiền cho thông báo lỗi thanh toán, cùng cách hiển thị với giỏ hàng.
@@ -78,14 +96,62 @@ const createNewInvoice = (id: string, name: string): InvoiceState => ({
   customerPay: 0,
   note: "",
   selectedPromotionIds: [],
+  sellerId: "",
+});
+
+/** Giá trị của lựa chọn "người thu ngân" trong ô nhân viên bán hàng (Select không nhận chuỗi rỗng). */
+const SELF_SELLER = "__self__";
+
+/** Dòng giỏ mới từ một kết quả của ô tìm hàng. */
+const toCartItem = (product: SearchProduct): CartItem => ({
+  productItemId: product.id,
+  productCode: product.productCode,
+  sku: product.sku,
+  barcode: product.barcode,
+  name: product.name,
+  quantity: 1,
+  unitPrice: product.retailPrice,
+  retailPrice: product.retailPrice,
+  discountAmount: 0,
+  imageUrl: product.imageUrl,
+  stock: product.stock,
+  stockAllLocations: product.stockAllLocations,
+  availableStock: product.availableStock,
+  trackingMode: product.trackingMode,
+  serialComponents: product.serialComponents,
 });
 
 export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
   const { branches, branchId: salesBranchId } = sales;
+  const { handleShortage, shortageDialog, isShortageOpen } = useDrawerShortage();
   const [invoices, setInvoices] = useState<InvoiceState[]>([
     createNewInvoice("1", "Hóa đơn 1"),
   ]);
   const [activeTabId, setActiveTabId] = useState<string>("1");
+  // Giỏ mới nhất, cho các thao tác chờ mạng (quét serial) đọc sau khi chờ.
+  const invoicesRef = useRef(invoices);
+  useEffect(() => {
+    invoicesRef.current = invoices;
+  }, [invoices]);
+  // Nhớ kèm chi nhánh để không hiện người bán của chi nhánh cũ.
+  const [sellerList, setSellerList] = useState<{ branchId: string; list: SellerOption[] } | null>(null);
+  // Tài khoản đang thu ngân đã là lựa chọn mặc định "Tôi", không lặp lại trong danh sách.
+  const [myUserId] = useState(() => getCachedUser()?.id ?? "");
+
+  useEffect(() => {
+    if (!salesBranchId) return;
+    let stale = false;
+    orderApi
+      .getSellers(salesBranchId)
+      .then((list) => !stale && setSellerList({ branchId: salesBranchId, list }))
+      // Không tải được thì chỉ còn "Tôi"; BE vẫn kiểm người bán khi ghi đơn.
+      .catch(() => !stale && setSellerList(null));
+    return () => {
+      stale = true;
+    };
+  }, [salesBranchId]);
+  const sellersReady = sellerList !== null && sellerList.branchId === salesBranchId;
+  const sellers = sellersReady ? sellerList.list : [];
   const [sepayNotLinked, setSepayNotLinked] = useState(false);
 
   // Không đọc được thì để nguyên: BE vẫn từ chối phát QR khi chưa liên kết.
@@ -158,9 +224,11 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
           prev.map((invoice) => ({
             ...invoice,
             items: invoice.items.map((line) => {
+              // Serial đã quét được kiểm ở nơi bán cũ: đổi nơi bán thì bỏ, chiếc ở nơi mới quét lại hoặc tự gán.
+              const cleared = { ...line, serials: undefined, componentSerials: undefined };
               const fresh = freshById.get(line.productItemId);
-              if (!fresh) return line;
-              return { ...line, ...fresh };
+              if (!fresh) return cleared;
+              return { ...cleared, ...fresh };
             }),
           })),
         );
@@ -220,6 +288,11 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     return invoices.find((inv) => inv.id === activeTabId) || invoices[0];
   }, [invoices, activeTabId]);
 
+  // Người bán đã chọn mà không thuộc chi nhánh đang bán (vừa đổi chi nhánh) thì quay về "Tôi".
+  const isSellerFromElsewhere =
+    sellersReady && !sellers.some((seller) => seller.id === activeInvoice.sellerId);
+  const chosenSellerId = isSellerFromElsewhere ? "" : activeInvoice.sellerId;
+
   const updateActiveInvoice = (updates: Partial<InvoiceState>) => {
     setInvoices((prev) =>
       prev.map((inv) =>
@@ -261,7 +334,8 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
           items: activeInvoice.items.map((item) => ({
             productItemId: item.productItemId,
             quantity: item.quantity,
-            unitPrice: item.unitPrice,
+            // Khuyến mãi tính theo giá niêm yết.
+            unitPrice: item.retailPrice,
           })),
           promotionIds,
         })
@@ -285,6 +359,11 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     promotionResult?.signature === promotionSignature ? promotionResult : null;
   const promotionDiscount = activePromotionResult?.totalDiscount ?? 0;
   const hasPromotionApplied = activeInvoice.selectedPromotionIds.length > 0;
+  // Dòng như BE sẽ tính tiền: đang áp khuyến mãi thì giá niêm yết, không giảm tay.
+  const pricedItems = useMemo(
+    () => activeInvoice.items.map((item) => pricedLine(item, hasPromotionApplied)),
+    [activeInvoice.items, hasPromotionApplied],
+  );
 
   const handleTabAdd = () => {
     if (invoices.length >= 10) {
@@ -336,7 +415,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     toast.info("Đã xóa hóa đơn nháp.");
   };
 
-  const handleProductSelect = (product: any) => {
+  const handleProductSelect = (product: SearchProduct) => {
     const existingIndex = activeInvoice.items.findIndex(
       (item) => item.productItemId === product.id,
     );
@@ -353,24 +432,95 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
       updateActiveInvoice({ items: updatedItems });
       toast.success(`Đã tăng số lượng ${product.name}`);
     } else {
-      const newItem: CartItem = {
-        productItemId: product.id,
-        productCode: product.productCode,
-        sku: product.sku,
-        barcode: product.barcode,
-        name: product.name,
-        quantity: 1,
-        unitPrice: product.retailPrice,
-        discountAmount: 0,
-        imageUrl: product.imageUrl,
-        stock: product.stock,
-        stockAllLocations: product.stockAllLocations,
-        availableStock: product.availableStock,
-      };
+      const newItem = toCartItem(product);
       updateActiveInvoice({ items: [...activeInvoice.items, newItem] });
       toast.success(`Đã thêm ${product.name} vào giỏ hàng`);
     }
   };
+
+  /**
+   * Quét serial ở ô tìm hàng: tra ở BE (bán được ở chi nhánh này không), rồi gán serial vào dòng của mặt hàng đó -
+   * tăng số lượng khi dòng đã quét đủ, thêm dòng mới khi chưa có. Trả false khi không có serial đó, để ô tìm chọn
+   * hàng như cũ. Serial của một thành phần combo vào dòng lẻ của SKU đó; muốn gán cho combo thì quét trong dialog.
+   */
+  /**
+   * Thêm chiếc mang serial `code` vào giỏ, chung cho ô tìm hàng (máy quét / Enter) và camera. Không tự báo:
+   * trả `null` khi mã không phải serial nào, còn lại là câu báo để nơi gọi hiện (toast hoặc dưới khung camera).
+   */
+  const addSerialToCart = async (code: string): Promise<CameraScanFeedback | null> => {
+    if (!salesBranchId) {
+      return { ok: false, text: "Chọn chi nhánh bán trước khi quét serial" };
+    }
+    const found = await lookupTillSerial(code, salesBranchId);
+    if (!found.ok) {
+      if (found.notFound) return null;
+      return { ok: false, text: found.message };
+    }
+    const { serialCode, productItemId } = found.unit;
+    // Đọc giỏ sau lần chờ, không phải giỏ lúc bấm Enter.
+    const items = invoicesRef.current.find((inv) => inv.id === activeTabId)?.items ?? [];
+    const owner = items.find(
+      (item) =>
+        item.serials?.includes(serialCode) ||
+        Object.values(item.componentSerials ?? {}).some((codes) => codes.includes(serialCode)),
+    );
+    if (owner) {
+      return { ok: false, text: `Serial ${serialCode} đã có trong giỏ (${owner.name})` };
+    }
+
+    const line = items.find((item) => item.productItemId === productItemId);
+    if (line) {
+      const scanned = line.serials?.length ?? 0;
+      const quantity = scanned < line.quantity ? line.quantity : line.quantity + 1;
+      if (quantity > line.availableStock) {
+        return { ok: false, text: `${line.name} chỉ còn ${line.availableStock} trên kệ` };
+      }
+      updateActiveInvoice({
+        items: items.map((item) =>
+          item === line ? { ...item, quantity, serials: [...(item.serials ?? []), serialCode] } : item,
+        ),
+      });
+      return { ok: true, text: `Đã thêm serial ${serialCode} vào ${line.name}` };
+    }
+
+    try {
+      const res = await productApi.search({
+        itemIds: productItemId,
+        locationId: salesBranchId,
+        locationType: "BRANCH",
+        limit: 1,
+      });
+      const product = res.data.find((p) => p.items?.some((item) => item.id === productItemId));
+      const item = product?.items?.find((i) => i.id === productItemId);
+      if (!product || !item) {
+        return { ok: false, text: `Không tải được mặt hàng của serial ${serialCode}` };
+      }
+      const picked = toSearchProduct(product, item);
+      if (picked.status !== "ACTIVE") {
+        return { ok: false, text: `${picked.name} đang ngừng bán` };
+      }
+      const latest = invoicesRef.current.find((inv) => inv.id === activeTabId)?.items ?? [];
+      updateActiveInvoice({ items: [...latest, { ...toCartItem(picked), serials: [serialCode] }] });
+      return { ok: true, text: `Đã thêm ${picked.name} · serial ${serialCode}` };
+    } catch {
+      return { ok: false, text: `Không tải được mặt hàng của serial ${serialCode}` };
+    }
+  };
+
+  // Ô tìm hàng: mã không phải serial thì để ô tìm xử lý như mã hàng.
+  const handleSerialScan = async (code: string): Promise<boolean> => {
+    const result = await addSerialToCart(code);
+    if (!result) return false;
+    if (result.ok) toast.success(result.text);
+    else toast.warning(result.text);
+    return true;
+  };
+
+  // Camera chỉ đọc QR nhãn chiếc, nên mã không khớp serial nào là lỗi.
+  const handleCameraSerial = async (code: string): Promise<CameraScanFeedback> =>
+    (await addSerialToCart(code)) ?? { ok: false, text: `Không tìm thấy serial ${code}` };
+
+
 
   const handleItemQuantityChange = (
     productItemId: string,
@@ -382,8 +532,35 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
       toast.warning(`${target.name} chỉ còn ${target.availableStock} trên kệ`);
       quantity = target.availableStock;
     }
+    // Giảm số lượng thì bỏ serial thừa (giữ những chiếc quét trước).
     const updated = activeInvoice.items.map((item) =>
-      item.productItemId === productItemId ? { ...item, quantity } : item,
+      item.productItemId === productItemId ? trimSerials({ ...item, quantity }) : item,
+    );
+    updateActiveInvoice({ items: updated });
+  };
+
+  // Dòng giỏ đang mở dialog quét serial.
+  const [serialLineId, setSerialLineId] = useState<string | null>(null);
+  const serialLine = activeInvoice.items.find((item) => item.productItemId === serialLineId) ?? null;
+  // Serial đã quét ở các dòng khác của hoá đơn: một chiếc không nằm trên hai dòng.
+  const scannedElsewhere = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of activeInvoice.items) {
+      if (item.productItemId === serialLineId) continue;
+      for (const code of item.serials ?? []) map.set(code, item.name);
+      for (const codes of Object.values(item.componentSerials ?? {})) {
+        for (const code of codes) map.set(code, item.name);
+      }
+    }
+    return map;
+  }, [activeInvoice.items, serialLineId]);
+
+  const handleItemSerialsChange = (
+    productItemId: string,
+    patch: Pick<CartSerialLine, "serials" | "componentSerials">,
+  ) => {
+    const updated = activeInvoice.items.map((item) =>
+      item.productItemId === productItemId ? { ...item, ...patch } : item,
     );
     updateActiveInvoice({ items: updated });
   };
@@ -418,12 +595,12 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
 
   // Mỗi dòng không âm.
   const subtotal = useMemo(() => {
-    return activeInvoice.items.reduce(
+    return pricedItems.reduce(
       (acc, item) =>
         acc + Math.max(0, item.quantity * (item.unitPrice - item.discountAmount)),
       0,
     );
-  }, [activeInvoice.items]);
+  }, [pricedItems]);
 
   // Khuyến mãi gán thì bỏ qua giảm giá tay.
   const grandTotal = useMemo(() => {
@@ -469,7 +646,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     }
 
     // Từ chối giảm giá vượt đơn giá.
-    const overDiscounted = activeInvoice.items.filter(
+    const overDiscounted = pricedItems.filter(
       (item) => item.discountAmount > item.unitPrice,
     );
     if (overDiscounted.length > 0) {
@@ -530,12 +707,17 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     const payload = {
       customerId: activeInvoice.selectedCustomer?.id,
       branchId: resolvedBranchId,
+      ...(chosenSellerId ? { sellerId: chosenSellerId } : {}),
       paymentMethod: activeInvoice.paymentMethod,
       // Giảm giá theo cái nhân số lượng thành giảm cả dòng.
-      items: activeInvoice.items.map((item) => ({
+      items: pricedItems.map((item) => ({
         productItemId: item.productItemId,
         quantity: item.quantity,
+        // Giá thoả thuận; đang áp khuyến mãi thì để BE lấy giá niêm yết của nó (giá trong giỏ có thể đã cũ).
+        ...(hasPromotionApplied ? {} : { unitPrice: item.unitPrice }),
         discountAmount: item.discountAmount * item.quantity,
+        // Serial quét (không bắt buộc); chiếc chưa quét BE tự gán.
+        ...serialPayloadOf(item),
       })),
       customerPay: activeInvoice.customerPay,
       note: activeInvoice.note,
@@ -550,9 +732,12 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
       orderCode: createdOrder.paymentReference || `HD-${orderId.slice(-6).toUpperCase()}`,
       createdAt: createdOrder.createdAt || new Date().toISOString(),
       branchName: branches.find((b) => b.id === resolvedBranchId)?.name || "Chi nhánh chính",
-      sellerName: getCachedUser()?.full_name || "Quản trị viên (Admin)",
+      sellerName: (() => {
+        const chosen = sellers.find((seller) => seller.id === chosenSellerId);
+        return chosen ? sellerLabel(chosen) : getCachedUser()?.full_name || "Quản trị viên (Admin)";
+      })(),
       customer: activeInvoice.selectedCustomer,
-      items: activeInvoice.items.map((item) => ({
+      items: pricedItems.map((item) => ({
         productName: item.name,
         sku: item.sku,
         quantity: item.quantity,
@@ -607,7 +792,26 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
       },
       error: (err: any) => {
         console.error("Lỗi thanh toán:", err);
-        return err?.response?.data?.message || err?.message || "Thanh toán đơn hàng thất bại";
+        // Két chưa mở / không đủ tiền thối: mở hộp nạp tiền nhanh, nạp xong bán lại đúng đơn này.
+        if (
+          handleShortage(err, {
+            retry: handleCheckoutSubmit,
+            action: "thanh toán",
+            reason: "Thêm tiền lẻ để thối khách",
+            hint: "Hoặc thu vừa đủ tiền, hoặc cho khách quét mã QR.",
+          })
+        ) {
+          return getApiErrorBody(err)?.code === "CASH_DRAWER_NONE_OPEN"
+            ? "Chưa thanh toán: chi nhánh chưa mở két"
+            : "Chưa thanh toán: két không có đủ tiền để thối";
+        }
+        // Lỗi có mã (serial không còn, quét trùng...) thì hiện câu tiếng Việt của mã; message của BE là tiếng Anh.
+        return (
+          messageForCode(getApiErrorBody(err)?.code) ||
+          err?.response?.data?.message ||
+          err?.message ||
+          "Thanh toán đơn hàng thất bại"
+        );
       },
     });
   };
@@ -633,6 +837,8 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
 
   useEffect(() => {
     const handleShortcuts = (e: KeyboardEvent) => {
+      // Đang hỏi nạp tiền cho đơn này: phím tắt không được bán thêm lần nữa phía sau hộp thoại.
+      if (isShortageOpen) return;
       if (e.ctrlKey && e.key.toLowerCase() === "i") {
         e.preventDefault();
         handleTabAdd();
@@ -649,7 +855,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     window.addEventListener("keydown", handleShortcuts);
     return () => window.removeEventListener("keydown", handleShortcuts);
     // `salesBranchId` phải có ở đây: thiếu thì F9 ngay sau khi đổi nơi bán vẫn gửi đơn theo nơi bán cũ.
-  }, [activeInvoice, grandTotal, salesBranchId]);
+  }, [activeInvoice, grandTotal, salesBranchId, isShortageOpen]);
 
   // Staff quay lại danh sách sản phẩm, các role khác quay lại trang chủ
 
@@ -657,6 +863,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
     <div className="h-full w-full flex flex-col gap-4 p-4 overflow-hidden bg-background">
       {/* Két chi nhánh còn mở từ ngày trước: cảnh báo, không chặn bán. */}
       <OverdueDrawerBanner branchId={salesBranchId} className="shrink-0" />
+      {shortageDialog}
       <ResizablePanelGroup direction={direction} className="flex-1 min-h-0 gap-4">
         <ResizablePanel defaultSize={65} minSize={30}>
           <div className="h-full flex flex-col gap-4 min-h-0">
@@ -674,6 +881,8 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
 
               <ProductSearch
                 onProductSelect={handleProductSelect}
+                onSerialScan={handleSerialScan}
+                onCameraSerial={handleCameraSerial}
                 location={salesBranchId ? { id: salesBranchId, type: "BRANCH" } : null}
               />
             </div>
@@ -681,10 +890,20 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
             <div className="flex-1 min-h-0 overflow-y-auto">
               <CartItems
                 items={activeInvoice.items}
+                priceLocked={hasPromotionApplied}
                 onQuantityChange={handleItemQuantityChange}
                 onUnitPriceChange={handleItemUnitPriceChange}
                 onDiscountChange={handleItemDiscountChange}
                 onItemRemove={handleItemRemove}
+                onSerialOpen={setSerialLineId}
+              />
+              <CartSerialDialog
+                key={serialLineId ?? "none"}
+                line={serialLine}
+                branchId={salesBranchId || undefined}
+                scannedElsewhere={scannedElsewhere}
+                onChange={handleItemSerialsChange}
+                onClose={() => setSerialLineId(null)}
               />
             </div>
           </div>
@@ -702,7 +921,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
               subtotal={subtotal}
               canCheckout={
                 subtotal > 0 ||
-                activeInvoice.items.some((item) => item.discountAmount > item.unitPrice)
+                pricedItems.some((item) => item.discountAmount > item.unitPrice)
               }
               grandTotal={grandTotal}
               discount={activeInvoice.discount}
@@ -717,6 +936,31 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
               customerPay={activeInvoice.customerPay}
               note={activeInvoice.note}
               selectedCustomer={activeInvoice.selectedCustomer}
+              sellerSelect={
+                <div className="space-y-1.5">
+                  <Label className="font-semibold text-base text-muted-foreground">Nhân viên bán hàng</Label>
+                  <Select
+                    value={chosenSellerId || SELF_SELLER}
+                    onValueChange={(value) =>
+                      updateActiveInvoice({ sellerId: value === SELF_SELLER ? "" : value })
+                    }
+                  >
+                    <SelectTrigger className="w-full" aria-label="Nhân viên bán hàng">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={SELF_SELLER}>Tôi (người thu ngân)</SelectItem>
+                      {sellers
+                        .filter((seller) => seller.id !== myUserId)
+                        .map((seller) => (
+                          <SelectItem key={seller.id} value={seller.id}>
+                            {sellerLabel(seller)}
+                          </SelectItem>
+                        ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              }
               onCustomerChange={(customer) =>
                 updateActiveInvoice({ selectedCustomer: customer })
               }
@@ -768,7 +1012,7 @@ export function DirectSaleTab({ sales }: { sales: SalesBranch }) {
         items={activeInvoice.items.map((item) => ({
           productItemId: item.productItemId,
           quantity: item.quantity,
-          unitPrice: item.unitPrice,
+          unitPrice: item.retailPrice,
         }))}
         selectedPromotionIds={activeInvoice.selectedPromotionIds}
         onConfirm={(selectedPromotionIds) => updateActiveInvoice({ selectedPromotionIds })}

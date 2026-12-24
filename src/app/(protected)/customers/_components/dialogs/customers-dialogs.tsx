@@ -3,9 +3,11 @@
 import { useCustomers } from '../../_context/customers-provider'
 import { CustomersMutateDialog } from './customers-mutate-dialog'
 import { CustomersDeleteDialog } from './customers-delete-dialog'
+import { CustomersDebtLedgerDialog } from './customers-debt-ledger-dialog'
+import { CollectDebtDialog } from '@/components/customer-debt/collect-debt-dialog'
 
 export function CustomersDialogs() {
-  const { open, setOpen, currentRow, setCurrentRow, selectedIds } = useCustomers()
+  const { open, setOpen, currentRow, setCurrentRow, selectedIds, refetch } = useCustomers()
 
   return (
     <>
@@ -27,6 +29,31 @@ export function CustomersDialogs() {
             }
           }}
           currentRow={currentRow}
+        />
+      )}
+      <CustomersDebtLedgerDialog
+        open={open === 'debtLedger'}
+        onOpenChange={(v) => {
+          if (!v) {
+            setOpen(null)
+            setCurrentRow(null)
+          }
+        }}
+        customer={currentRow}
+      />
+      {currentRow && (
+        <CollectDebtDialog
+          open={open === 'collectDebt'}
+          onOpenChange={(v) => {
+            if (!v) {
+              setOpen(null)
+              setCurrentRow(null)
+            }
+          }}
+          customerId={currentRow.id}
+          customerName={currentRow.name}
+          outstanding={currentRow.outstandingDebt ?? 0}
+          onDone={refetch}
         />
       )}
       <CustomersDeleteDialog

@@ -12,9 +12,12 @@ import { OrdersTable } from "./components/orders-table";
 import { OrdersCopyButton } from "./components/orders-copy-button";
 import { OrdersImportDialog } from "./components/orders-import-dialog";
 import { OrdersExportButton } from "./components/orders-export-button";
+import { useLocationLabel } from "@/hooks/use-location-label";
 
 /** Danh sách hành trình đơn (D-1, `GET /orders`, contract §2); cùng quyền với mục sidebar. */
 export default function OrdersPage() {
+  const locationLabel = useLocationLabel({ branchOnly: true });
+
   const role = getSessionRole();
   const canView = allows(role, "orders", "read");
   const canCreate = allows(role, "orders", "create");
@@ -31,7 +34,7 @@ export default function OrdersPage() {
               { label: "Đơn hàng" },
               { label: "Danh sách đơn" },
             ]}
-            title="Đơn hàng"
+            title={`Đơn hàng - ${locationLabel}`}
             description="Theo dõi đơn theo trạng thái, mức ưu tiên và tình trạng hàng trên kệ"
             actions={
               <div className="flex items-center gap-2">

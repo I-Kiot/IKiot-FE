@@ -19,6 +19,29 @@ export interface InvoiceLineDto {
   /** Thành tiền sau chiết khấu dòng; âm với ADJUSTMENT. */
   amount: number;
   position: number;
+  /** Serial chốt theo lúc phát hành; combo ghi kèm SKU món bên trong. Thiếu ở BE cũ. */
+  serials?: InvoiceLineSerial[];
+  /** Các món bên trong combo, mỗi món kèm serial của nó; rỗng với dòng thường. Thiếu ở BE cũ. */
+  components?: InvoiceLineComponent[];
+}
+
+export interface InvoiceLineComponent {
+  id: string;
+  sku: string | null;
+  productName: string | null;
+  /** Số lượng món theo dòng hoá đơn (âm trên hoá đơn điều chỉnh). */
+  quantity: number;
+  serials: InvoiceLineSerial[];
+}
+
+export interface InvoiceLineSerial {
+  serialCode: string;
+  serialSource: "GENERATED" | "MANUFACTURER";
+  sku: string | null;
+  productName: string | null;
+  /** True khi serial thuộc một món bên trong combo. Thiếu ở BE cũ. */
+  component?: boolean;
+  componentId?: string | null;
 }
 
 export interface InvoiceDto {

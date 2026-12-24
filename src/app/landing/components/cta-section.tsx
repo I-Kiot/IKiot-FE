@@ -4,7 +4,6 @@ import Link from "next/link";
 import { ArrowRight, TrendingUp, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Separator } from "@/components/ui/separator";
 import { useLandingSession } from "../hooks/use-landing-session";
 
 export function CTASection() {
@@ -24,12 +23,8 @@ export function CTASection() {
                 <div className="text-muted-foreground flex items-center gap-4 text-sm">
                   <span className="flex items-center gap-1">
                     <div className="size-2 rounded-full bg-green-500" />
-                    Dùng thử 14 ngày
+                    Dùng thử miễn phí
                   </span>
-                  <Separator orientation="vertical" className="!h-4" />
-                  <span>10M+ Giao dịch/tháng</span>
-                  <Separator orientation="vertical" className="!h-4" />
-                  <span>4.9★ Đánh giá tốt</span>
                 </div>
               </div>
 
@@ -48,9 +43,9 @@ export function CTASection() {
                 </h1>
 
                 <p className="text-muted-foreground mx-auto max-w-2xl text-balance lg:text-xl">
-                  Không còn đau đầu vì chênh lệch tồn kho hay thiếu nguồn hàng
-                  xu hướng. Hãy để iKiot cùng công nghệ AI hỗ trợ quản trị và
-                  đồng hành cùng chuỗi cửa hàng của bạn.
+                  Không còn đau đầu vì chênh lệch tồn kho giữa các chi nhánh.
+                  Hãy để iKiot hỗ trợ quản trị và đồng hành cùng chuỗi cửa hàng
+                  của bạn.
                 </p>
               </div>
 

@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/select'
 import type { Customer } from '@/types/customer'
 import { COLUMN_LABELS } from '../../_constants/customer.constants'
+import { useCustomers } from '../../_context/customers-provider'
 
 type CustomersToolbarProps = {
   table: Table<Customer>
@@ -45,6 +46,8 @@ export function CustomersToolbar({
   onSpendingToChange,
 }: CustomersToolbarProps) {
   const genderFilter = table.getColumn('gender')?.getFilterValue() as string
+  // "Còn nợ" lọc ở BE: bật/tắt thì tải lại danh sách, không lọc trên 100 khách đã tải.
+  const { hasDebtOnly, setHasDebtOnly } = useCustomers()
 
   return (
     <div className="flex items-center justify-between">
@@ -75,6 +78,16 @@ export function CustomersToolbar({
             <SelectItem value="OTHER">Khác</SelectItem>
           </SelectContent>
         </Select>
+
+        <Button
+          variant={hasDebtOnly ? 'default' : 'outline'}
+          size="sm"
+          className="h-9 cursor-pointer text-sm"
+          aria-pressed={hasDebtOnly}
+          onClick={() => setHasDebtOnly(!hasDebtOnly)}
+        >
+          Còn nợ
+        </Button>
 
         <div className="flex items-center gap-1.5">
           <CalendarIcon className="size-4 text-muted-foreground shrink-0" />

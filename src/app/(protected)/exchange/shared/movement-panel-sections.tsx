@@ -424,6 +424,9 @@ export function MovementActionBar({
   lockedActions,
   showReceiveForm,
   setShowReceiveForm,
+  receiveShortfall,
+  receiveNote,
+  setReceiveNote,
   isActionLoading,
   isSender,
   receiveTitle,
@@ -452,6 +455,10 @@ export function MovementActionBar({
   lockedActions: readonly { label: string; who: string }[];
   showReceiveForm: boolean;
   setShowReceiveForm: (v: boolean) => void;
+  /** Tổng số nhận thiếu so với số gửi (chuyển kho). */
+  receiveShortfall: number;
+  receiveNote: string;
+  setReceiveNote: (v: string) => void;
   isActionLoading: boolean;
   isSender: boolean;
   receiveTitle?: string;
@@ -479,7 +486,7 @@ export function MovementActionBar({
         </div>
       )}
 
-      {/* PENDING: chỉ Giao hàng (+ Huỷ). Nhận hàng chỉ sau IN_TRANSIT. */}
+      {/* PENDING: chủ shop có Giao hàng (+ Huỷ). Nhận hàng chỉ hiện sau IN_TRANSIT. */}
       {mode === "import" && isPending && canShipImportPending && (
         <div className="mb-3 flex gap-3">
           <Button
@@ -587,7 +594,9 @@ export function MovementActionBar({
       )}
 
       {/* IN_TRANSIT: người gửi (fromLocation) được hủy - hoàn tồn do BE. */}
-      {isInTransit && canCancel && !canReceiveTransit && (
+      {(isInTransit || (mode === "import" && isPending && !canShipImportPending)) &&
+        canCancel &&
+        !canReceiveTransit && (
         <div className="flex gap-3">
           <Button
             variant="outline"
@@ -625,7 +634,8 @@ export function MovementActionBar({
               Trả hàng
             </Button>
           )}
-          {canCancel && (
+          {/* Khối "Giao hàng" phía trên đã có nút huỷ. */}
+          {canCancel && !canShipImportPending && (
             <Button
               variant="outline"
               className="flex-1 cursor-pointer"
@@ -646,6 +656,26 @@ export function MovementActionBar({
               ? "Xác nhận nhận hàng"
               : (receiveTitle ?? "Xác nhận nhận hàng")}
           </h4>
+          {mode === "transfer" && receiveShortfall > 0 && (
+            <div
+              className="space-y-1.5 rounded-md border border-amber-300 bg-amber-50 p-3 dark:border-amber-700 dark:bg-amber-950/30"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <p className="text-sm font-medium">
+                Nhận thiếu {receiveShortfall.toLocaleString("vi-VN")} sản phẩm so với số gửi
+              </p>
+              <p className="text-xs text-muted-foreground">
+                Phần thiếu được ghi vào sổ kho của nơi gửi. Hãy nhập lý do (hàng vỡ, thất lạc khi vận chuyển, gửi nhầm...).
+              </p>
+              <Input
+                aria-label="Lý do nhận thiếu"
+                placeholder="Lý do nhận thiếu (bắt buộc)"
+                value={receiveNote}
+                maxLength={300}
+                onChange={(e) => setReceiveNote(e.target.value)}
+              />
+            </div>
+          )}
           <div className="flex flex-wrap gap-2">
             <Button
               className="flex-1 cursor-pointer"

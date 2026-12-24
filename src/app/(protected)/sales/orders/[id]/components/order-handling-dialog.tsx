@@ -36,7 +36,7 @@ type Props = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: (order: OrderDetail) => void;
-  /** Đổi ưu tiên cần `orders:update`; người đang phụ trách không có quyền này chỉ giao lại đơn được. */
+  /** Đổi ưu tiên cần `orders:update`. */
   canSetPriority: boolean;
 };
 

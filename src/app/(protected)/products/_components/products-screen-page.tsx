@@ -1,6 +1,9 @@
 'use client'
 
+import { useEffect } from 'react'
 import { getCachedUser } from '@/lib/auth'
+import { parseLocationKey } from '@/lib/location-key'
+import { useAuthStore } from '@/store/auth-store'
 import { canViewProducts } from '@/components/sidebar/constants/role-permissions'
 import { PageHeader } from '@/components/page-header'
 import { useProducts } from '../_context/products-provider'
@@ -9,8 +12,21 @@ import { ProductsTable } from './table/products-table'
 
 /** Thân trang của `/products` và `/combos` - tiêu đề lấy từ màn (ProductScreen) của provider. */
 export function ProductsScreenPage() {
-  const { screen } = useProducts()
+  const { screen, branchOptions, warehouseOptions, ensureLocationOptionsLoaded } = useProducts()
   const canView = canViewProducts(getCachedUser()?.role)
+  const locationKey = useAuthStore((s) => s.locationKey)
+
+  // Tiêu đề kèm nơi đang xem ("Hàng hóa - Tổng", "Hàng hóa - Chi nhánh Cầu Giấy"), như ô chọn nơi ở thanh bên.
+  useEffect(() => {
+    if (locationKey !== 'all') ensureLocationOptionsLoaded()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locationKey])
+  const parsed = parseLocationKey(locationKey)
+  const locationLabel = !parsed
+    ? 'Tổng'
+    : ((parsed.locationType === 'BRANCH' ? branchOptions : warehouseOptions).find(
+        (option) => option.value === parsed.locationId,
+      )?.label ?? (parsed.locationType === 'BRANCH' ? 'Chi nhánh' : 'Kho'))
 
   if (!canView) {
     return (
@@ -33,7 +49,7 @@ export function ProductsScreenPage() {
           { label: 'Quản lý bán hàng' },
           { label: screen.breadcrumb },
         ]}
-        title={screen.title}
+        title={`${screen.title} - ${locationLabel}`}
         description={screen.description}
         actions={<ProductsButtonGroup />}
       />

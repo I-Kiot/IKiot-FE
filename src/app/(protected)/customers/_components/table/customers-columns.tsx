@@ -123,6 +123,19 @@ export const customersColumns: ColumnDef<Customer>[] = [
     ),
   },
   {
+    id: 'outstandingDebt',
+    accessorFn: (row) => row.outstandingDebt,
+    header: ({ column }) => <SortableHeader label="Công nợ" column={column} />,
+    cell: ({ getValue }) => {
+      const debt = getValue() as number
+      return (
+        <span className={cn('tabular-nums font-medium', debt > 0 ? 'text-destructive' : 'text-muted-foreground')}>
+          {formatVND(debt)}
+        </span>
+      )
+    },
+  },
+  {
     accessorKey: 'createdAt',
     header: ({ column }) => <SortableHeader label="Ngày tạo" column={column} />,
     cell: ({ row }) => (

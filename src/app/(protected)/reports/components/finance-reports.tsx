@@ -120,7 +120,7 @@ export function InventoryReport() {
     ? [
         { label: "Giá trị hàng tồn kho (theo giá vốn)", value: formatVND(inventory.stockValue) },
         { label: "Tổng số lượng tồn", value: formatNumber(inventory.totalUnits) },
-        { label: "Số mặt hàng (SKU) đang có tồn", value: formatNumber(inventory.skuCount) },
+        { label: "Số mặt hàng đang còn tồn", value: formatNumber(inventory.skuCount) },
         { label: "Số mặt hàng hết hàng", value: formatNumber(inventory.outOfStock) },
       ]
     : []

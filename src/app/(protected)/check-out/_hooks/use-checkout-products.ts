@@ -32,6 +32,9 @@ export function useCheckoutProducts(searchQuery: string, location?: CheckoutLoca
       return "";
     };
 
+    // Huỷ request cũ khi từ khoá / nơi bán đổi, để kết quả về muộn không ghi đè kết quả mới.
+    const controller = new AbortController()
+
     const delayDebounceFn = setTimeout(async () => {
       setLoading(true)
       try {
@@ -46,17 +49,22 @@ export function useCheckoutProducts(searchQuery: string, location?: CheckoutLoca
           params.locationId = branchId
           params.locationType = 'BRANCH'
         }
-        const res = await productApi.search(params)
+        const res = await productApi.search(params, controller.signal)
+        if (controller.signal.aborted) return
         setProducts(res.data)
       } catch (error) {
+        if (controller.signal.aborted) return
         console.error('Search products failed:', error)
         toast.error('Không thể tìm kiếm sản phẩm')
       } finally {
-        setLoading(false)
+        if (!controller.signal.aborted) setLoading(false)
       }
     }, 300)
 
-    return () => clearTimeout(delayDebounceFn)
+    return () => {
+      clearTimeout(delayDebounceFn)
+      controller.abort()
+    }
   }, [searchQuery, locationKey, location?.id, location?.type])
 
   return { products, loading }

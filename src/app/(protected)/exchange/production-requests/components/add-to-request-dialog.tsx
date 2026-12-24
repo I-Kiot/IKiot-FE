@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { OverOrderConfirmDialog, overOrderOf, type OverOrder } from "./over-order-confirm-dialog";
 import { productionRequestApi } from "@/lib/api/production-request";
 import { getApiErrorBody } from "@/lib/api/error-codes";
 import type { ProductionListRow, ProductionRequest } from "@/types/order-flow";
@@ -69,7 +70,9 @@ export function AddToRequestDialog({ row, open, onOpenChange, onAdded }: Props) 
 
   const valid = !!supplierId && !!locationId && Number.isInteger(quantity) && quantity >= 1;
 
-  async function submit() {
+  const [overOrder, setOverOrder] = React.useState<OverOrder | null>(null);
+
+  async function submit(confirmOverOrder = false) {
     if (!valid) return;
     setSaving(true);
     const line = {
@@ -77,16 +80,25 @@ export function AddToRequestDialog({ row, open, onOpenChange, onAdded }: Props) 
       quantity,
       orderItemId: row.customOrderItemId ?? undefined,
     };
+    const flag = confirmOverOrder ? { confirmOverOrder: true } : {};
     try {
       const saved =
         target === NEW_REQUEST
-          ? await productionRequestApi.create({ supplierId, locationId, items: [line] })
-          : await productionRequestApi.addItem(target, line);
+          ? await productionRequestApi.create({ supplierId, locationId, items: [line], ...flag })
+          : await productionRequestApi.addItem(target, { ...line, ...flag });
       toast.success(`Đã thêm vào ${saved.code}`);
       // Dòng vừa đặt thôi thiếu: làm mới badge ngay, không chờ lần poll sau.
       void useProductionListAlertsStore.getState().fetchNeed();
+      setOverOrder(null);
       onAdded(saved);
     } catch (error) {
+      // Đặt nhiều hơn phần đơn còn thiếu: hỏi lại, đồng ý thì gửi lại kèm cờ xác nhận.
+      const over = overOrderOf(error);
+      if (over && !confirmOverOrder) {
+        setOverOrder(over);
+        return;
+      }
+      setOverOrder(null);
       toast.error(getApiErrorBody(error)?.message ?? "Không thêm được vào yêu cầu");
     } finally {
       setSaving(false);
@@ -188,11 +200,17 @@ export function AddToRequestDialog({ row, open, onOpenChange, onAdded }: Props) 
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>
             Huỷ
           </Button>
-          <Button onClick={submit} disabled={!valid || saving || drafts === null}>
+          <Button onClick={() => void submit()} disabled={!valid || saving || drafts === null}>
             {saving ? "Đang thêm..." : "Thêm"}
           </Button>
         </DialogFooter>
       </DialogContent>
+      <OverOrderConfirmDialog
+        info={overOrder}
+        isLoading={saving}
+        onCancel={() => setOverOrder(null)}
+        onConfirm={() => void submit(true)}
+      />
     </Dialog>
   );
 }

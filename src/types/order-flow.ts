@@ -110,7 +110,8 @@ export type CollectionMethod = "CASH" | "BANK_TRANSFER_QR" | "NONE";
 export const COLLECTION_METHOD_LABELS: Record<CollectionMethod, string> = {
   CASH: "Tiền mặt",
   BANK_TRANSFER_QR: "Chuyển khoản QR",
-  NONE: "Không phải thu (đã cọc đủ)",
+  // Trung tính: đơn cọc đủ và đơn công nợ đều không thu khi giao. Chỗ nào biết loại đơn thì tự nói lý do.
+  NONE: "Không phải thu",
 };
 
 export type OrderLineType = "PRODUCT" | "COMBO" | "COMBO_COMPONENT" | "SERVICE";
@@ -253,6 +254,10 @@ export interface OrderItemSpec {
 }
 
 export interface OrderItemCustomization {
+  /** Tên phiên bản đặt cho SKU làm riêng (chỉ gửi lên); bỏ trống thì SKU mới lấy tên SKU gốc. */
+  variantName?: string;
+  /** SKU đặt cho SKU làm riêng (chỉ gửi lên); bỏ trống thì tự sinh. */
+  variantSku?: string;
   lengthCm?: number | null;
   widthCm?: number | null;
   heightCm?: number | null;
@@ -286,6 +291,10 @@ export interface OrderLine {
   production: LineProduction;
   /** Sản phẩm có đặt xưởng được không. */
   isManufacturable: boolean;
+  /** SERIAL = SKU theo dõi từng chiếc: quét được serial khi đóng gói (không bắt buộc). */
+  trackingMode?: "NONE" | "SERIAL";
+  /** Kho xuất của dòng; null với dòng COMBO / SERVICE. */
+  sourceLocationId?: string | null;
 }
 
 /** Tiến độ một YCSX gắn dòng đơn (mọi trạng thái trừ CANCELLED). Ngày là chuỗi ISO. */
@@ -329,9 +338,26 @@ export interface LineProduction {
 }
 
 /** Dòng như `GET /orders/:id` trả về: thêm nơi xuất hàng và thông số đặt riêng. */
+export type OrderLineSerialStatus = "PACKED" | "SOLD" | "RETURNED";
+
+export const ORDER_LINE_SERIAL_STATUS_LABELS: Record<OrderLineSerialStatus, string> = {
+  PACKED: "Đã đóng gói",
+  SOLD: "Đã bán",
+  RETURNED: "Đã trả về",
+};
+
+/** Một chiếc gắn với dòng đơn, dựng từ lịch sử chiếc hàng. */
+export interface OrderLineSerial {
+  serialCode: string;
+  serialSource: "GENERATED" | "MANUFACTURER";
+  status: OrderLineSerialStatus;
+}
+
 export interface OrderDetailLine extends OrderLine {
   sourceLocation: (LocationRef & { type: SourceLocation["type"] }) | null;
   customization: OrderItemCustomization | null;
+  /** Chỉ dòng có chiếc theo dõi serial; thiếu ở BE cũ. */
+  serials?: OrderLineSerial[];
 }
 
 export interface StockCheck {
@@ -352,6 +378,16 @@ export interface OrderCollection {
   remittanceConfirmedAt: string | null;
 }
 
+export type PaymentTerms = "NORMAL" | "CREDIT";
+
+/** Công nợ của một đơn CREDIT (`outstanding` = amount − paid − returned). */
+export interface OrderDebt {
+  amount: number;
+  paid: number;
+  returned: number;
+  outstanding: number;
+}
+
 export interface OrderListItem {
   id: string;
   code: string;
@@ -370,6 +406,8 @@ export interface OrderListItem {
   /** Ai xác nhận SHIPPING (trừ tồn), và lúc nào. */
   shippedBy: UserRef | null;
   shippedAt: string | null;
+  /** Lúc giao thành công (doanh thu và hoá đơn ghi theo mốc này); null khi chưa giao. */
+  deliveredAt: string | null;
   fulfillmentType: FulfillmentType;
   /** Khách tới lấy, đã đóng gói, quá ngày hẹn lấy mà chưa tới. */
   pickupOverdue: boolean;
@@ -386,6 +424,12 @@ export interface OrderListItem {
   amountDue: number;
   collection: OrderCollection | null;
   paymentStatus: OrderPaymentStatus;
+  /** Hình thức thanh toán: CREDIT là đơn tính công nợ; thiếu ở đơn cũ thì coi là NORMAL. */
+  paymentTerms?: PaymentTerms;
+  /** Hạn trả nợ `YYYY-MM-DD` của đơn CREDIT; null khi không đặt. */
+  debtDueDate?: string | null;
+  /** Công nợ của đơn CREDIT; null ở đơn thường. */
+  debt?: OrderDebt | null;
   recipientName: string | null;
   recipientPhone: string | null;
   deliveryAddress: string | null;
@@ -472,6 +516,8 @@ export interface RefundSuggestion {
   shippingFee: number;
   received: number;
   refunded: number;
+  /** Đơn công nợ: phần hàng trả được trừ vào nợ (max / suggested chỉ là phần khách trả dư). */
+  debtOffset?: number;
 }
 
 export const ORDER_SORTS = ["createdAt", "requestedDeliveryDate", "priority"] as const;
@@ -497,6 +543,8 @@ export interface OrderJourneyQuery extends PageQuery {
   status?: OrderStatus;
   channel?: OrderChannel;
   assigneeId?: string;
+  /** Đơn có dòng là phiên bản này (kể cả món trong combo). */
+  productItemId?: string;
   branchId?: string;
   priority?: OrderPriority;
   /** Lọc theo hình thức giao, vd `STORE_PICKUP` cho đơn chờ khách lấy. */
@@ -597,6 +645,10 @@ export interface CreateOrderJourneyPayload {
   deliveryAddress?: string;
   requestedDeliveryDate?: string;
   note?: string;
+  /** Hình thức thanh toán; CREDIT cần quyền `orders:sell_on_credit` và khách có tên. */
+  paymentTerms?: PaymentTerms;
+  /** Hạn trả nợ `YYYY-MM-DD`; null để xoá hạn. */
+  debtDueDate?: string | null;
 }
 
 /** Một dòng khi sửa đơn. */
@@ -649,6 +701,8 @@ export interface ProductionRequestLine {
   productId: string;
   sku: string | null;
   productName: string;
+  /** SERIAL = nhận hàng có thể nhập serial hãng cho từng chiếc. */
+  trackingMode: "NONE" | "SERIAL";
   retailPrice: number;
   /** Thuộc tính của SKU - xưởng làm đúng bộ này. */
   attributes: SkuAttributeValue[];
@@ -754,6 +808,7 @@ export interface ProductionDelivery {
     productItemId: string;
     sku: string | null;
     productName: string;
+    trackingMode: "NONE" | "SERIAL";
     /** Số xưởng ghi là giao. */
     quantity: number;
     receivedQuantity: number | null;
@@ -799,6 +854,12 @@ export interface ProductionRequestLinePayload {
   retailPrice?: number;
   /** Ảnh gửi xưởng, đã tải qua POST /uploads. */
   attachmentUrls?: string[];
+  /** Tên phiên bản cho SKU mới tạo khi đổi thuộc tính; bỏ trống thì lấy tên SKU gốc. */
+  variantName?: string;
+  /** SKU đặt cho SKU mới; bỏ trống thì tự sinh. */
+  variantSku?: string;
+  /** Chỉ khi thêm một dòng vào YCSX có sẵn; tạo / sửa cả YCSX thì gửi ở cấp YCSX. */
+  confirmOverOrder?: boolean;
 }
 
 export interface CreateProductionRequestPayload {
@@ -807,6 +868,8 @@ export interface CreateProductionRequestPayload {
   /** `YYYY-MM-DD`. */
   expectedReadyDate?: string;
   note?: string;
+  /** Đã được hỏi và đồng ý đặt nhiều hơn phần đơn còn thiếu. */
+  confirmOverOrder?: boolean;
   items: ProductionRequestLinePayload[];
 }
 
@@ -825,6 +888,8 @@ export interface ReceiveProductionPayload {
     defectQuantity?: number;
     /** Giá xưởng cho mỗi đơn vị; để trống = giá vốn của SKU. */
     unitCost?: number;
+    /** SKU theo dõi từng chiếc: serial thật của hãng, gán cho hàng đạt trước rồi tới hàng lỗi. */
+    manufacturerSerials?: string[];
   }[];
   note?: string;
 }
@@ -963,13 +1028,31 @@ export interface PackableOrder {
   createdAt: string;
   branch: LocationRef;
   customer: { id: string; name: string; phone: string | null };
-  items: { id: string; productName: string | null; sku: string | null; quantity: number }[];
+  items: {
+    id: string;
+    productItemId: string;
+    productName: string | null;
+    sku: string | null;
+    quantity: number;
+    lineType: OrderLineType;
+    parentItemId: string | null;
+    trackingMode?: "NONE" | "SERIAL";
+    sourceLocationId?: string | null;
+  }[];
+}
+
+/** Serial quét cho một dòng lúc đóng gói; dòng không có trong danh sách thì hệ thống tự gán hết. */
+export interface PackUnitsInput {
+  orderItemId: string;
+  serials: string[];
 }
 
 /** Kết quả `POST /orders/:id/pack` - phần màn hình cần (BE trả cả Fulfillment kèm items). */
 export interface PackResult {
   id: string;
   packages: { id: string; code: string }[];
+  /** Chiếc đã đóng theo dòng (chỉ SKU theo dõi từng chiếc); `autoAssigned` = hệ thống tự gán. */
+  units: { orderItemId: string; serialCode: string; autoAssigned: boolean }[];
 }
 
 /** Một người trong payload của BE: `{ id, phoneNumber, profile }` (`withNestedProfile`). */
@@ -1004,7 +1087,15 @@ export interface ShipmentSummary {
   carrierType: CarrierType;
   carrierName: string | null;
   trackingCode: string | null;
-  order: { id: string; code: string; status: OrderStatus; customerName: string; amountDue: number };
+  order: {
+    id: string;
+    code: string;
+    status: OrderStatus;
+    customerName: string;
+    amountDue: number;
+    /** CREDIT: shipper không thu (`amountDue` = 0), phần chưa trả thành công nợ. BE cũ không gửi. */
+    paymentTerms?: PaymentTerms;
+  };
   fulfillmentId: string;
   driver: PersonRef | null;
   recipientName: string | null;
@@ -1027,6 +1118,8 @@ export interface ShipmentCollection {
   amount: number;
   /** PAID = đã thu; PENDING = QR đã tạo, chờ tiền về. */
   status: string;
+  /** PENDING = tiền mặt còn ở shipper (chưa nộp); RECEIVED = chủ shop đã nhận; NOT_APPLICABLE = không qua tay shipper. */
+  remittanceStatus: string;
 }
 
 /** Một dòng lịch sử giao của tôi. */
@@ -1043,6 +1136,8 @@ export interface ShipmentHistorySummary {
   returned: number;
   cancelled: number;
   collectedTotal: number;
+  /** Tiền mặt đã thu mà chủ shop chưa xác nhận nhận (shipper còn đang giữ). */
+  unremittedTotal: number;
 }
 
 export interface ShipmentHistoryQuery extends PageQuery {
@@ -1058,7 +1153,32 @@ export interface ShipmentHistoryPage extends Paginated<ShipmentHistoryItem> {
 }
 
 /** `GET /shipments/:id` và kết quả mọi thao tác ghi – kèm nhật trình. */
-export interface Shipment extends ShipmentSummary {
+/** Một dòng hàng trong kiện của lần giao. */
+export interface ShipmentItem {
+  orderItemId: string;
+  productName: string | null;
+  sku: string | null;
+  variantLabel: string | null;
+  quantity: number;
+  /** Tên combo khi dòng là món trong combo. */
+  comboName: string | null;
+  isCustom: boolean;
+  customization: {
+    note: string | null;
+    specs: { name: string; value: string; unit: string | null }[];
+  } | null;
+}
+
+export interface Shipment extends Omit<ShipmentSummary, "order"> {
+  order: ShipmentSummary["order"] & {
+    grandTotal: number;
+    shippingFee: number;
+    /** Khách đã trả (cọc + các khoản đã nhận). */
+    paidAmount: number;
+    note: string | null;
+  };
+  /** Hàng trong kiện của lần giao này. */
+  items: ShipmentItem[];
   events: ShipmentEvent[];
   /** Khoản thu QR lúc giao (nếu đã chọn QR), để mở lại mã QR; `null` khi không có. */
   payment: ShipmentQrPayment | null;
@@ -1068,6 +1188,8 @@ export interface ShipmentQuery extends PageQuery {
   status?: ShipmentStatus;
   carrierType?: CarrierType;
   driverId?: string;
+  /** Nơi xuất hàng của kiện (chi nhánh hoặc kho), theo ô chọn nơi ở thanh bên. */
+  locationId?: string;
   /** `YYYY-MM-DD`, trọn ngày theo giờ Việt Nam. */
   from?: string;
   to?: string;
@@ -1119,6 +1241,15 @@ export interface HandOverReadyOrder {
   driver: UserRef | null;
 }
 
+/**
+ * Một dòng của tab Chờ vận chuyển. Tách khỏi `HandOverReadyOrder` vì dialog giao hàng còn nhận
+ * `OrderDetail` (không có trường này) từ trang chi tiết đơn.
+ */
+export interface HandOverReadyListItem extends HandOverReadyOrder {
+  /** Lần giao mới nhất - cần `id` để shipper xác nhận đã lấy hàng ngay trên danh sách. */
+  latestShipment: { id: string; status: ShipmentStatus; carrierType: CarrierType } | null;
+}
+
 /** Cách shipper thu tiền khi giao. */
 export type DeliveryCollectionMethod = "CASH" | "BANK_TRANSFER_QR" | "NONE";
 
@@ -1155,6 +1286,10 @@ export interface OrderReturnLine {
   condition: ReturnCondition | null;
   location: LocationRef | null;
   note: string | null;
+  /** Các chiếc đã bán của dòng (đơn hoàn chờ nhận hoặc đang kiểm), để chọn chiếc nhận lại; chỉ có ở chi tiết. */
+  soldSerials?: { serialCode: string; serialSource: "GENERATED" | "MANUFACTURER" }[];
+  /** Các chiếc đã nhận lại khi đơn hoàn COMPLETED; chỉ có ở chi tiết. */
+  returnedSerials?: { serialCode: string; serialSource: "GENERATED" | "MANUFACTURER" }[];
 }
 
 export interface OrderReturn {
@@ -1182,6 +1317,8 @@ export interface OrderReturn {
 export interface OrderReturnQuery extends PageQuery {
   status?: OrderReturnStatus;
   orderId?: string;
+  /** Chi nhánh bán của đơn gốc. */
+  branchId?: string;
 }
 
 export interface CreateOrderReturnPayload {
@@ -1193,7 +1330,13 @@ export interface CreateOrderReturnPayload {
 }
 
 export interface InspectOrderReturnPayload {
-  items: { orderItemId: string; condition: ReturnCondition; locationId?: string }[];
+  items: {
+    orderItemId: string;
+    condition: ReturnCondition;
+    locationId?: string;
+    /** Serial các chiếc nhận lại (SKU theo dõi từng chiếc); bỏ trống thì BE tự chọn trong các chiếc đã bán. */
+    serials?: string[];
+  }[];
   /** Bắt buộc khi đơn đang giữ tiền (thiếu thì BE trả ORDER_RETURN_REFUND_REQUIRED). */
   refund?: RefundInput;
 }

@@ -71,10 +71,10 @@ function Unreconciled() {
           { label: 'Báo cáo', href: '/reports' },
           { label: 'Đối soát tiền' },
         ]}
-        title="Đối soát tiền"
+        title={`Đối soát tiền - ${location.titleLabel}`}
         description={
           data
-            ? `Tình trạng lúc ${formatDateTime(data.asOf)}${data.scope === 'BRANCH' ? ' · chỉ chi nhánh đang chọn' : ' · toàn cửa hàng'}`
+            ? `Tình trạng lúc ${formatDateTime(data.asOf)}`
             : 'Tiền còn nằm ngoài sổ két và ngân hàng, cần người xử lý'
         }
         actions={

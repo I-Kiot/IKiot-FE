@@ -108,6 +108,8 @@ export function useProductsMutations(screen: ProductScreen) {
     setIsLoading(true)
     try {
       const product = await productApi.update(id, {
+        // Bản đang hiện trong danh sách: người khác đã lưu sau đó thì BE từ chối (PRODUCT_EDIT_STALE), không đè.
+        expectedUpdatedAt: products.find((p) => p.id === id)?.updatedAt,
         name: data.name,
         brandId: data.brandId ?? undefined,
         categoryId: data.categoryId ?? undefined,

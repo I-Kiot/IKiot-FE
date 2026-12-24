@@ -7,6 +7,9 @@ import type {
   OrderStatus,
   OrderPaymentMethod,
   PosQrResponse,
+  PosSerialLookup,
+  PosSerialSuggestion,
+  SellerOption,
 } from '@/types/order';
 import { useAuthStore } from '@/store/auth-store';
 import { branchIdOf } from '@/lib/location-key';
@@ -40,11 +43,43 @@ export interface PayOfflinePayload {
   note?: string;
 }
 
+/** Tên hiển thị của một người bán: họ tên, chưa có tên thì số điện thoại. */
+export function sellerLabel(seller: SellerOption): string {
+  return [seller.profile.lastName, seller.profile.firstName].filter(Boolean).join(' ') || seller.phoneNumber;
+}
+
 export const orderApi = {
   /** Bán tại quầy (POS). `POST /orders` giờ là tạo đơn tay của hành trình đơn hàng (A-2). */
   create: async (payload: OrderCreatePayload): Promise<OrderCreateResponse> => {
     const res = await client.post<OrderCreateResponse>('/orders/pos', payload);
     return res.data;
+  },
+  /** Chủ shop và nhân viên của nơi bán (người bán, người phụ trách); chỉ cần `orders:create`. */
+  getSellers: async (branchId: string): Promise<SellerOption[]> => {
+    const res = await client.get<{ success: boolean; data: SellerOption[] }>('/orders/sellers', {
+      params: { branchId },
+    });
+    return res.data.data;
+  },
+  /** Tra serial vừa quét ở quầy: mặt hàng nào, bán được ở chi nhánh này không. */
+  lookupPosSerial: async (serial: string, branchId: string): Promise<PosSerialLookup> => {
+    const res = await client.get<{ success: boolean; data: PosSerialLookup }>(
+      `/orders/pos/serials/${encodeURIComponent(serial)}`,
+      { params: { branchId } },
+    );
+    return res.data.data;
+  },
+  /** Gợi ý serial bán được ở chi nhánh (dialog serial của quầy). */
+  suggestPosSerials: async (params: {
+    branchId: string;
+    productItemId?: string;
+    q?: string;
+    limit?: number;
+  }): Promise<PosSerialSuggestion[]> => {
+    const res = await client.get<{ success: boolean; data: PosSerialSuggestion[] }>('/orders/pos/serials', {
+      params,
+    });
+    return res.data.data;
   },
   /** Khách bỏ QR SePay và trả tại quầy - chốt đơn theo phương thức offline. */
   payOffline: async (id: string, payload: PayOfflinePayload = {}): Promise<Order> => {

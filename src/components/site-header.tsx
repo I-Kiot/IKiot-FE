@@ -6,6 +6,7 @@ import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { CommandSearch, SearchTrigger } from "@/components/command-search";
 import { ModeToggle } from "@/components/mode-toggle";
+import { Logo } from "@/components/logo";
 import { ShoppingCart } from "lucide-react";
 import { useAuthStore } from "@/store/auth-store";
 import { NotificationBell } from "@/components/notification-bell";
@@ -64,6 +65,15 @@ export function SiteHeader() {
             )}
             {user?.role === "ADMIN" ? <AdminNotificationBell /> : <NotificationBell />}
             <ModeToggle />
+            {/* Thương hiệu ngoài cùng bên phải: tên rồi đến logo, giống thanh điều hướng trang landing. */}
+            <Separator
+              orientation="vertical"
+              className="mx-1 data-[orientation=vertical]:h-4"
+            />
+            <div className="flex items-center gap-2">
+              <span className="hidden font-bold sm:inline">iKiot</span>
+              <Logo size={28} />
+            </div>
           </div>
         </div>
       </header>

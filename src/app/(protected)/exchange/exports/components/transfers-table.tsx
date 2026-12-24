@@ -47,6 +47,8 @@ import { useAuthStore } from "@/store/auth-store";
 import { MovementExpandedPanel } from "@/app/(protected)/exchange/shared/movement-expanded-panel";
 import { useTransfers } from "./transfers-provider";
 import { createTransfersColumns } from "./transfers-columns";
+import { useFocusMovementRow } from "@/app/(protected)/exchange/shared/use-focus-movement-row";
+import { confirmLeave, isLeaveGuarded } from "@/lib/leave-guard";
 
 export function TransfersTable() {
   const {
@@ -185,6 +187,8 @@ export function TransfersTable() {
     },
   });
 
+  useFocusMovementRow(table, setExpanded, transfers, isLoading);
+
   const columnCount = table.getVisibleLeafColumns().length;
 
   return (
@@ -303,8 +307,13 @@ export function TransfersTable() {
                 return (
                   <Fragment key={row.id}>
                     <TableRow
+                      data-row-id={row.id}
                       data-state={row.getIsSelected() ? "selected" : undefined}
-                      onClick={() => row.toggleExpanded()}
+                      onClick={() => {
+                        // Thu gọn phiếu này hoặc mở phiếu khác (phiếu này đóng lại) làm mất serial đang quét dở.
+                        if (!isLeaveGuarded()) return row.toggleExpanded();
+                        void confirmLeave().then((leave) => leave && row.toggleExpanded());
+                      }}
                       className={cn(
                         "cursor-pointer transition-colors",
                         isExpanded
@@ -331,7 +340,7 @@ export function TransfersTable() {
                       ))}
                     </TableRow>
                     {isExpanded ? (
-                      <TableRow className="border-transparent bg-muted/40 hover:bg-muted/40">
+                      <TableRow className="bg-muted/40 hover:bg-muted/40">
                         <TableCell
                           colSpan={row.getVisibleCells().length}
                           className="p-0"

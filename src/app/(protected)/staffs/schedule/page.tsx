@@ -11,8 +11,11 @@ import {
 } from "@/app/(protected)/staffs/shared/schedule-permissions";
 import { ScheduleButtonGroup } from "./components/schedule-button-group";
 import { ScheduleCalendar } from "./components/schedule-calendar";
+import { useLocationLabel } from "@/hooks/use-location-label";
 
 export default function StaffSchedulePage() {
+  const locationLabel = useLocationLabel();
+
   const userRole = getSessionRole();
   const canView = canViewSchedule(userRole);
   const isReadOnly = canView && !canCreateSchedule(userRole);
@@ -40,7 +43,7 @@ export default function StaffSchedulePage() {
           { label: "Nhân viên", href: "/staffs" },
           { label: "Lịch làm" },
         ]}
-        title="Lịch làm việc"
+        title={`Lịch làm việc - ${locationLabel}`}
         actions={
           <div className="flex items-center gap-2">
             {scopeLabel && userRole !== "TENANT_OWNER" && (

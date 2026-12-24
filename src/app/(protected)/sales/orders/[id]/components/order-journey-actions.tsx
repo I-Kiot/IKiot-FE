@@ -14,12 +14,13 @@ import { orderJourneyApi } from "@/lib/api/order-journey";
 import { orderReturnApi } from "@/lib/api/order-return";
 import { shipmentApi } from "@/lib/api/shipment";
 import { isStorePickup } from "@/lib/order-pickup";
-import { isDeliveryFailed, type OrderDetail } from "@/types/order-flow";
+import { isDeliveryFailed, type OrderDetail, type RefundInput } from "@/types/order-flow";
 import { PackOrderDialog } from "../../../../fulfillments/components/pack-order-dialog";
 import { HandOverDialog } from "../../../../shipments/components/hand-over-dialog";
 import { ShipmentNoteDialog } from "../../../../shipments/components/shipment-detail-sheet";
 import { reportShipmentError } from "../../../../shipments/components/shipment-ui";
 import { DeliverySheet } from "../../../../shipper/components/delivery-sheet";
+import { useDrawerShortage } from "@/components/cash-drawer/use-drawer-shortage";
 import { ConfirmReturnedDialog } from "./confirm-returned-dialog";
 import { ConfirmRemittanceDialog } from "./confirm-remittance-dialog";
 import { PickupCollectDialog } from "./pickup-collect-dialog";
@@ -110,6 +111,7 @@ interface OrderJourneyActionsProps {
 export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJourneyActionsProps) {
   const router = useRouter();
   const pathname = usePathname();
+  const { handleShortage, shortageDialog } = useDrawerShortage();
   const wantsRemittance = useSearchParams().get("confirmCash") === "1";
   const permissions = stepPermissions(order);
   // Đơn RETURNED vẫn nhận tiền shipper nộp.
@@ -147,8 +149,10 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
   const showPickUp = showAwaitingPickUp;
   // Khách tới lấy: thu tiền trước rồi giao hàng.
   const pickupWaiting = pickup && order.status === "PACKED";
-  const showPickupCollect = pickupWaiting && order.paymentStatus !== "PAID";
-  const showPickupHandOver = pickupWaiting && order.paymentStatus === "PAID";
+  // Đơn công nợ giao được dù còn tiền: phần chưa trả ghi thành nợ.
+  const creditOrder = order.paymentTerms === "CREDIT";
+  const showPickupCollect = pickupWaiting && order.paymentStatus !== "PAID" && !creditOrder;
+  const showPickupHandOver = pickupWaiting && (order.paymentStatus === "PAID" || creditOrder);
   const showShip = order.status === "PICKED_UP";
   const showDeliver = order.status === "SHIPPING" && onTheRoad !== undefined;
   const failedShipment = order.shipments.find((shipment) => shipment.status === "FAILED");
@@ -211,8 +215,45 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
       },
     );
 
+  /** Hàng giao thất bại đã về shop; hoàn tiền mặt mà két thiếu thì hỏi nạp thêm rồi làm lại. */
+  const confirmReturned = (
+    shipmentId: string,
+    note: string | undefined,
+    refund: RefundInput | undefined,
+  ): Promise<void> =>
+    orderReturnApi.confirmFailedDelivery(shipmentId, note, refund).then(
+      () => {
+        toast.success(`Đơn ${order.code} đã hoàn trả về shop`);
+        closeAndReload();
+      },
+      (error: unknown) => {
+        if (
+          handleShortage(error, {
+            retry: () => void confirmReturned(shipmentId, note, refund),
+            action: "hoàn tiền",
+            reason: `Hoàn tiền đơn ${order.code}`,
+            hint: "Hoặc đổi sang hoàn bằng chuyển khoản.",
+          })
+        ) {
+          return;
+        }
+        if (reportShipmentError(error, "Xác nhận hoàn hàng thất bại, vui lòng thử lại")) {
+          closeAndReload();
+        }
+      },
+    );
+
+  // Đơn đã giao, chờ tiền về: doanh thu đã ghi theo ngày giao.
+  const revenueNote =
+    order.status === "RECEIVED"
+      ? order.collection?.method === "BANK_TRANSFER_QR"
+        ? "Doanh thu và hoá đơn đã ghi theo ngày giao; chờ tiền chuyển khoản về."
+        : "Doanh thu và hoá đơn đã ghi theo ngày giao; chờ nhận tiền từ shipper."
+      : null;
+
   return (
     <>
+      {revenueNote && <p className="text-xs text-muted-foreground">{revenueNote}</p>}
       {hasRow && (
         <div className="flex flex-col gap-3 border-t pt-4 sm:flex-row sm:items-center">
           {/* Trái: trạng thái đang chờ - để đọc, không bấm được. */}
@@ -225,6 +266,8 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
             <Badge variant="info" className="self-start sm:self-auto">
               {order.paymentStatus === "PAID"
                 ? "Đã thu đủ tiền, chờ giao hàng cho khách"
+                : creditOrder
+                ? "Đơn công nợ, chờ giao hàng cho khách"
                 : "Chờ khách tới lấy và thanh toán phần còn lại"}
             </Badge>
           )}
@@ -400,19 +443,7 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
           held={order.paymentSummary.net}
           orderId={order.id}
           onClose={closeStep}
-          onConfirm={(note, refund) =>
-            orderReturnApi.confirmFailedDelivery(failedShipment.id, note, refund).then(
-              () => {
-                toast.success(`Đơn ${order.code} đã hoàn trả về shop`);
-                closeAndReload();
-              },
-              (error: unknown) => {
-                if (reportShipmentError(error, "Xác nhận hoàn hàng thất bại, vui lòng thử lại")) {
-                  closeAndReload();
-                }
-              },
-            )
-          }
+          onConfirm={(note, refund) => confirmReturned(failedShipment.id, note, refund)}
         />
       )}
       {openStep === "remittance" && (
@@ -426,6 +457,7 @@ export function OrderJourneyActions({ order, onChanged, onNeedsReload }: OrderJo
           }}
         />
       )}
+      {shortageDialog}
       {sheetShipmentId !== null && (
         <DeliverySheet
           key={sheetShipmentId}

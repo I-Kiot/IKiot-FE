@@ -20,6 +20,12 @@ const STEPS: Step[] = [
   { status: "COMPLETED", label: "Hoàn thành" },
 ];
 
+// Bán tại quầy: không qua đóng gói hay giao, chỉ chờ thanh toán (SePay) rồi hoàn thành.
+const TILL_STEPS: Step[] = [
+  { status: "PENDING", label: "Bán tại quầy" },
+  { status: "COMPLETED", label: "Đã thanh toán" },
+];
+
 // Bước của đơn khách tới lấy.
 const PICKUP_STEPS: Step[] = [
   { status: "CONFIRMED", label: "Xác nhận" },
@@ -31,6 +37,8 @@ const PICKUP_STEPS: Step[] = [
 /** Thời điểm từng bước xảy ra, lấy từ các mốc thời gian của đơn. */
 function stepTime(order: OrderDetail, status: Step["status"]): string | null {
   switch (status) {
+    case "PENDING":
+      return order.createdAt;
     case "PENDING_CONFIRMATION":
       return order.createdAt;
     case "CONFIRMED":
@@ -43,6 +51,8 @@ function stepTime(order: OrderDetail, status: Step["status"]): string | null {
     case "RECEIVED":
       return order.collection?.collectedAt ?? null;
     case "COMPLETED":
+      // Bán tại quầy trả tiền mặt hoàn thành ngay lúc tạo.
+      if (order.fulfillmentType === "TAKEAWAY") return order.completedAt ?? order.createdAt;
       // Khách tới lấy: giao tại quầy là xong, mốc là lúc giao (BE ghi shippedAt).
       return isStorePickup(order)
         ? order.shippedAt
@@ -68,7 +78,9 @@ export function OrderJourneySteps({ order }: { order: OrderDetail }) {
   // Cả đơn đã về sau giao thất bại: cùng track, nay đã hoàn tất.
   const returnedAfterFailure =
     order.status === "RETURNED" && order.latestShipmentStatus === "RETURNED";
-  const steps = (isStorePickup(order)
+  const steps = (order.fulfillmentType === "TAKEAWAY"
+    ? TILL_STEPS
+    : isStorePickup(order)
     ? PICKUP_STEPS
     : failed || returnedAfterFailure
     ? [

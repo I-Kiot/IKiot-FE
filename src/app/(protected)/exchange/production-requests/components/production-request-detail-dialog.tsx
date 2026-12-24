@@ -318,13 +318,14 @@ export function ProductionRequestDetailDialog({
                 <PermissionButton
                   allowed={canDelete}
                   permission="production_requests:delete"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => setPending("delete")}
                 >
-                  Xoá
+                  Xoá bản nháp
                 </PermissionButton>
               )}
-              {(isDraft || (request.status === "SENT" && !hasReceipts)) && (
+              {request.status === "SENT" && !hasReceipts && (
+                // Bản nháp chưa gửi xưởng nên chỉ xoá được, không có "huỷ".
                 // Xưởng đã nhận làm thì nút vẫn hiện nhưng khoá, bấm vào nói chỉ xưởng huỷ được (BE cũng chặn).
                 <PermissionButton
                   allowed={canUpdate && !acceptedByWorkshop}
@@ -334,7 +335,7 @@ export function ProductionRequestDetailDialog({
                       ? "Xưởng đã xác nhận đang làm, chỉ xưởng mới huỷ được. Liên hệ xưởng nếu cần dừng."
                       : undefined
                   }
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => setPending("cancel")}
                 >
                   Huỷ yêu cầu
@@ -344,7 +345,7 @@ export function ProductionRequestDetailDialog({
                 <PermissionButton
                   allowed={canUpdate}
                   permission="production_requests:update"
-                  variant="ghost"
+                  variant="outline"
                   onClick={() => setPending("close")}
                 >
                   Đóng (nhận thiếu)

@@ -73,6 +73,8 @@ interface CheckoutSidebarProps {
   onClearPromotion: () => void;
   /** "Nơi bán" selector, drawn right under the payment block. */
   branchSelect?: React.ReactNode;
+  /** Ô "Nhân viên bán hàng", vẽ ngay dưới ô khách hàng. */
+  sellerSelect?: React.ReactNode;
 }
 
 const formatVND = (value: number) =>
@@ -108,6 +110,7 @@ export function CheckoutSidebar({
   onOpenPromotionPicker,
   onClearPromotion,
   branchSelect,
+  sellerSelect,
 }: CheckoutSidebarProps) {
   const [customerQuery, setCustomerQuery] = useState("");
   const [customerResults, setCustomerResults] = useState<Customer[]>([]);
@@ -287,6 +290,8 @@ export function CheckoutSidebar({
             </div>
           )}
         </div>
+
+        {sellerSelect}
 
         <Separator className="my-2" />
 

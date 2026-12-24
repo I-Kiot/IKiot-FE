@@ -28,6 +28,8 @@ import { DataTablePagination } from '@/components/data-table/data-table-paginati
 import { cn } from '@/lib/utils'
 import { useCustomers } from '../../_context/customers-provider'
 import { customersColumns } from './customers-columns'
+import { getCachedUser } from '@/lib/auth'
+import { canDeleteCustomer } from '@/components/sidebar/constants/role-permissions'
 import { CustomersToolbar } from './customers-toolbar'
 import { CustomersExpandedPanel } from './customers-expanded-panel'
 
@@ -63,9 +65,16 @@ export function CustomersTable() {
     [customers, dateFrom, dateTo, spendingFrom, spendingTo],
   )
 
+  // Chọn dòng chỉ để xoá nhiều, nên không có quyền xoá thì bỏ cột chọn.
+  const canDelete = canDeleteCustomer(getCachedUser()?.role)
+  const columns = useMemo(
+    () => (canDelete ? customersColumns : customersColumns.filter((column) => column.id !== 'select')),
+    [canDelete],
+  )
+
   const table = useReactTable({
     data: filteredCustomers,
-    columns: customersColumns,
+    columns,
     onSortingChange: setSorting,
     onColumnFiltersChange: setColumnFilters,
     getCoreRowModel: getCoreRowModel(),

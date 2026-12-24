@@ -14,7 +14,7 @@ import {
   getSortedRowModel,
   useReactTable,
 } from "@tanstack/react-table";
-import { Download, Funnel, Printer, Search, Trash2 } from "lucide-react";
+import { Funnel, Printer, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,6 +68,8 @@ function mapInvoice(dto: InvoiceDto): Invoice {
       // Phần giảm của cả dòng = giá gốc × số lượng - thành tiền.
       discountAmount: Math.max(0, gross - lineTotal),
       lineTotal,
+      serials: line.serials ?? [],
+      components: line.components ?? [],
     };
   });
 
@@ -254,10 +256,6 @@ export function InvoicesTable() {
     toast.success(`Đang in ${selectedRows.length} hóa đơn`);
   };
 
-  const handleBulkExport = () => {
-    toast.success(`Đã xuất file thành công cho ${selectedRows.length} hóa đơn`);
-  };
-
   const statusFilter = table.getColumn("status")?.getFilterValue() as string;
   const paymentMethodFilter = table.getColumn("paymentMethod")?.getFilterValue() as string;
 
@@ -362,15 +360,6 @@ export function InvoicesTable() {
               >
                 <Printer className="size-3.5 mr-1" />
                 In hóa đơn
-              </Button>
-              <Button
-                variant="ghost"
-                size="sm"
-                className="h-7 px-2 text-xs cursor-pointer hover:bg-muted text-green-600"
-                onClick={handleBulkExport}
-              >
-                <Download className="size-3.5 mr-1" />
-                Xuất file excel
               </Button>
               <Button
                 variant="ghost"

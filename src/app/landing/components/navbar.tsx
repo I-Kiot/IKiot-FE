@@ -50,10 +50,8 @@ const solutionsItems = [
   { name: "Nhân viên & Ca làm", href: "#features" },
   { name: "Quản lý khuyến mãi", href: "#features" },
   { name: "Gói dịch vụ", href: "#features" },
-  { title: "Dữ liệu & AI thông minh" },
+  { title: "Dữ liệu & Báo cáo" },
   { name: "Báo cáo thống kê", href: "#features" },
-  { name: "Tổng hợp dữ liệu", href: "#features" },
-  { name: "AI dự báo xu hướng", href: "#features" },
 ];
 
 const smoothScrollTo = (targetId: string) => {
